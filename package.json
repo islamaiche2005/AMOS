@@ -1,0 +1,39 @@
+{
+  "name": "amos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AMOS — Multi-tenant SaaS e-commerce operations platform for the Algerian market",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "db:generate": "npm run generate --workspace=@amos/database",
+    "db:migrate": "npm run migrate:dev --workspace=@amos/database",
+    "db:seed": "npm run seed --workspace=@amos/database",
+    "db:studio": "npm run studio --workspace=@amos/database"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.0",
+    "prettier": "^3.3.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "packageManager": "npm@10.8.0",
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "prisma@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "bcrypt@5.1.1": true,
+    "@nestjs/core@10.4.22": true
+  }
+}
