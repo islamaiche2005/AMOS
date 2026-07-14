@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import { INestApplication, VersioningType } from '@nestjs/common';
+import request from 'supertest';
 import { AppModule } from './../src/app.module';
 
 describe('Tenant Isolation & Auth (e2e)', () => {
@@ -12,6 +12,18 @@ describe('Tenant Isolation & Auth (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    
+    app.setGlobalPrefix('api');
+    app.enableVersioning({
+      type: VersioningType.URI,
+      defaultVersion: '1',
+    });
+
+    
+    // Required for cookie checks
+    const cookieParser = require('cookie-parser');
+    app.use(cookieParser());
+    
     await app.init();
   });
 

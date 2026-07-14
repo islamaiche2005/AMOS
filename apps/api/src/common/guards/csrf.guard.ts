@@ -26,6 +26,8 @@ export class CsrfGuard implements CanActivate {
       context.getClass(),
     ]);
 
+    // console.log(`[CsrfGuard] handler: ${context.getHandler()?.name}, isExempt: ${isExempt}`);
+
     if (isExempt) {
       return true;
     }

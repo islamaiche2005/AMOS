@@ -8,14 +8,14 @@ async function main() {
   console.log('🌱 Starting database seed...');
 
   // 1. Core Plans
-  const starterPlan = await prisma.plan.upsert({
+  await prisma.plan.upsert({
     where: { slug: 'starter' },
     update: {},
     create: {
       name: 'Starter Plan',
       slug: 'starter',
       price: 0,
-      features: ['Up to 100 products', 'Basic analytics'],
+      hasAnalytics: true,
     },
   });
 
@@ -26,20 +26,21 @@ async function main() {
       name: 'Pro Plan',
       slug: 'pro',
       price: 5000,
-      features: ['Unlimited products', 'Advanced analytics', 'Custom domains'],
+      hasAnalytics: true,
+      hasCustomDomain: true,
     },
   });
 
   // 2. Default Wilayas (Algerian Provinces)
   const wilayasData = [
-    { code: '01', name: 'Adrar' },
-    { code: '02', name: 'Chlef' },
-    { code: '03', name: 'Laghouat' },
-    { code: '04', name: 'Oum El Bouaghi' },
-    { code: '05', name: 'Batna' },
-    { code: '06', name: 'Béjaïa' },
-    { code: '16', name: 'Alger' },
-    { code: '31', name: 'Oran' },
+    { code: 1, nameAr: 'أدرار', nameFr: 'Adrar', nameEn: 'Adrar' },
+    { code: 2, nameAr: 'الشلف', nameFr: 'Chlef', nameEn: 'Chlef' },
+    { code: 3, nameAr: 'الأغواط', nameFr: 'Laghouat', nameEn: 'Laghouat' },
+    { code: 4, nameAr: 'أم البواقي', nameFr: 'Oum El Bouaghi', nameEn: 'Oum El Bouaghi' },
+    { code: 5, nameAr: 'باتنة', nameFr: 'Batna', nameEn: 'Batna' },
+    { code: 6, nameAr: 'بجاية', nameFr: 'Béjaïa', nameEn: 'Béjaïa' },
+    { code: 16, nameAr: 'الجزائر', nameFr: 'Alger', nameEn: 'Algiers' },
+    { code: 31, nameAr: 'وهران', nameFr: 'Oran', nameEn: 'Oran' },
     // Abridged for seed, real app will have all 58
   ];
 

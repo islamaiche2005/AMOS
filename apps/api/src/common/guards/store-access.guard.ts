@@ -11,12 +11,12 @@ export class StoreAccessGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const { user, params } = request;
 
-    if (!user) return false;
-
     const storeId = params.storeId as string;
     if (!storeId) {
       return true; // No storeId param in route, bypass check
     }
+
+    if (!user) return false;
 
     if (user.isSuperAdmin) {
       return true;
