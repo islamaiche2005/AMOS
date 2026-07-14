@@ -25,6 +25,8 @@ export enum Permission {
   SETTINGS_VIEW = 'SETTINGS_VIEW',
   SETTINGS_MANAGE = 'SETTINGS_MANAGE',
   AUDIT_VIEW = 'AUDIT_VIEW',
+  INVENTORY_VIEW = 'INVENTORY_VIEW',
+  INVENTORY_MANAGE = 'INVENTORY_MANAGE',
 }
 
 export enum OrderStatus {
@@ -86,4 +88,16 @@ export interface TenantScopedEntity extends BaseEntity {
 
 export interface SoftDeletableEntity {
   deletedAt: string | null;
+}
+
+export enum StockMovementType {
+  RECEIPT = 'RECEIPT',
+  ADJUSTMENT_IN = 'ADJUSTMENT_IN',
+  ADJUSTMENT_OUT = 'ADJUSTMENT_OUT',
+  RESERVATION = 'RESERVATION',
+  RELEASE = 'RELEASE',
+  FULFILLMENT = 'FULFILLMENT',
+  RETURN = 'RETURN',
+  TRANSFER_IN = 'TRANSFER_IN',
+  TRANSFER_OUT = 'TRANSFER_OUT',
 }

@@ -45,6 +45,10 @@ describe('Products API (e2e)', () => {
     prisma = app.get<PrismaService>(PrismaService);
     
     // Cleanup
+    await prisma.stockMovement.deleteMany();
+    await prisma.inventoryLevel.deleteMany();
+    await prisma.warehouse.deleteMany();
+    await prisma.productVariant.deleteMany();
     await prisma.product.deleteMany();
     await prisma.store.deleteMany();
     await prisma.tenantMembership.deleteMany();

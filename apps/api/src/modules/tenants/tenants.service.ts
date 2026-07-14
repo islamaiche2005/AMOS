@@ -166,7 +166,7 @@ export class TenantsService {
 
       if (permissions.length > 0) {
         await tx.tenantMemberPermission.createMany({
-          data: permissions.map((p) => ({ membershipId, permission: p })),
+          data: permissions.map((p) => ({ membershipId, permission: p as any })),
         });
       }
     });

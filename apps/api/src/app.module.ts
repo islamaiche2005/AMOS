@@ -19,6 +19,8 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { PermissionGuard } from './common/guards/permission.guard';
 import { StoreAccessGuard } from './common/guards/store-access.guard';
 import { CsrfGuard } from './common/guards/csrf.guard';
+import { WarehousesModule } from './modules/warehouses/warehouses.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
 
 @Module({
   imports: [
@@ -39,6 +41,8 @@ import { CsrfGuard } from './common/guards/csrf.guard';
     DeliveryModule,
     AnalyticsModule,
     PrismaModule,
+    WarehousesModule,
+    InventoryModule,
   ],
   controllers: [AppController],
   providers: [

@@ -41,9 +41,9 @@ export class PermissionGuard implements CanActivate {
       select: { permission: true },
     });
 
-    const userPerms = memberPermissions.map((mp) => mp.permission);
+    const userPerms = memberPermissions.map((mp) => mp.permission as any);
 
-    const hasAllRequired = requiredPermissions.every((perm) => userPerms.includes(perm));
+    const hasAllRequired = requiredPermissions.every((perm) => userPerms.includes(perm as any));
     
     if (!hasAllRequired) {
       throw new ForbiddenException('Insufficient specific permissions');

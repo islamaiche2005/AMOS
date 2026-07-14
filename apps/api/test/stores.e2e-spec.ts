@@ -53,6 +53,9 @@ describe('Stores API (e2e)', () => {
     prisma = app.get(PrismaService);
 
     // Clean up test state from previous runs
+    await prisma.stockMovement.deleteMany();
+    await prisma.inventoryLevel.deleteMany();
+    await prisma.warehouse.deleteMany();
     await prisma.store.deleteMany();
 
     // Setup Test Data
