@@ -1,12 +1,32 @@
-import { Controller, Get, Post, Patch, Version } from '@nestjs/common';
+import { Controller, Get, Patch, Body, Req } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AuthenticatedRequest } from '../auth/interfaces/authenticated-request.interface';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private usersService: UsersService) {}
 
-  @Version('1') @Get('me') async getProfile() { return { message: 'User profile — Phase 2' }; }
-  @Version('1') @Get() async findAll() { return { message: 'Users list — Phase 2' }; }
-  @Version('1') @Post() async create() { return { message: 'User create — Phase 2' }; }
-  @Version('1') @Patch(':id') async update() { return { message: 'User update — Phase 2' }; }
+  @Get('me')
+  getProfile(@CurrentUser() user: any) {
+    return this.usersService.findById(user.userId);
+  }
+
+  @Patch('me')
+  updateProfile(
+    @CurrentUser() user: any,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ) {
+    return this.usersService.updateProfile(user.userId, updateProfileDto);
+  }
+
+  @Patch('me/password')
+  changePassword(
+    @CurrentUser() user: any,
+    @Body() changePasswordDto: ChangePasswordDto,
+  ) {
+    return this.usersService.changePassword(user.userId, changePasswordDto);
+  }
 }

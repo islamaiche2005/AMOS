@@ -31,6 +31,8 @@ export const metadata: Metadata = {
   ],
 };
 
+import { AuthProvider } from '../providers/auth-provider';
+
 export default function RootLayout({
   children,
 }: {
@@ -39,7 +41,9 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={`${inter.variable} ${cairo.variable}`}>
       <body className="min-h-screen bg-surface-50 font-sans antialiased dark:bg-surface-950">
-        {children}
+        <AuthProvider>
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

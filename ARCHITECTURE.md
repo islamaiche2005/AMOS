@@ -65,10 +65,11 @@ All tenant-scoped tables include a `tenantId` foreign key. Every database query 
 ## Module Architecture
 
 ### 1. Authentication & Users Module
-- JWT-based authentication (access + refresh tokens)
-- User registration and login
+- JWT-based authentication with HttpOnly cookies
+- RefreshSession model for multi-device token rotation and revocation
+- Anti-CSRF protection using synchronizer token pattern
+- User registration, login, and tenant switching
 - Password hashing with bcrypt
-- Session management via Redis
 
 ### 2. Tenants / Organizations Module
 - Tenant CRUD operations
@@ -134,15 +135,15 @@ All tenant-scoped tables include a `tenantId` foreign key. Every database query 
 
 ```
 SUPER_ADMIN          (Platform-level, manages all tenants)
-  └── TENANT_ADMIN   (Tenant owner, full tenant access)
+  └── OWNER          (Tenant owner, full tenant access)
        └── MANAGER   (Can manage stores, orders, team)
             └── AGENT (Can process orders, limited access)
 ```
 
 ### Permission Matrix
 
-| Resource | Super Admin | Tenant Admin | Manager | Agent |
-|----------|:-----------:|:------------:|:-------:|:-----:|
+| Resource | Super Admin | Owner | Manager | Agent |
+|----------|:-----------:|:-----:|:-------:|:-----:|
 | Platform Settings | ✅ | ❌ | ❌ | ❌ |
 | Tenant Settings | ✅ | ✅ | ❌ | ❌ |
 | Team Management | ✅ | ✅ | ✅ | ❌ |
@@ -176,7 +177,8 @@ New Order → Confirmation Queue → Confirmed
 ## API Design Conventions
 
 - **Base URL**: `/api/v1`
-- **Authentication**: Bearer JWT in Authorization header
+- **Authentication**: HttpOnly Cookies (`amos-access-token`, `amos-refresh-token`)
+- **CSRF Protection**: Header `X-CSRF-Token` required for mutating requests
 - **Pagination**: `?page=1&limit=20`
 - **Filtering**: `?status=confirmed&wilaya=16`
 - **Sorting**: `?sort=createdAt&order=desc`

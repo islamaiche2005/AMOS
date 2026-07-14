@@ -16,11 +16,33 @@ datasource db {
 // ENUMS
 // ============================================
 
-enum UserRole {
-  SUPER_ADMIN
-  TENANT_ADMIN
+enum TenantRole {
+  OWNER
   MANAGER
   AGENT
+}
+
+enum Permission {
+  STORES_VIEW
+  STORES_MANAGE
+  PRODUCTS_VIEW
+  PRODUCTS_CREATE
+  PRODUCTS_EDIT
+  PRODUCTS_DELETE
+  ORDERS_VIEW
+  ORDERS_CREATE
+  ORDERS_CONFIRM
+  ORDERS_EDIT
+  ORDERS_DELETE
+  ORDERS_EXPORT
+  DELIVERY_VIEW
+  DELIVERY_MANAGE
+  ANALYTICS_VIEW
+  TEAM_VIEW
+  TEAM_MANAGE
+  SETTINGS_VIEW
+  SETTINGS_MANAGE
+  AUDIT_VIEW
 }
 
 enum OrderStatus {
@@ -110,7 +132,7 @@ model Tenant {
   subscriptionStatus SubscriptionStatus @default(TRIALING)
   isActive   Boolean  @default(true)
   deletedAt  DateTime?
-  users              User[]
+  memberships        TenantMembership[]
   stores             Store[]
   products           Product[]
   orders             Order[]
@@ -132,22 +154,84 @@ model User {
   lastName      String
   phone         String?
   avatarUrl     String?
-  role          UserRole @default(AGENT)
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
-  refreshToken  String?
+  isSuperAdmin  Boolean  @default(false)
+  memberships   TenantMembership[]
+  refreshSessions RefreshSession[]
   lastLoginAt   DateTime?
   isActive  Boolean   @default(true)
   deletedAt DateTime?
   auditLogs     AuditLog[]
-  assignedOrders Order[] @relation("OrderAssignee")
-  confirmedOrders Order[] @relation("OrderConfirmer")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  @@index([tenantId])
   @@index([email])
-  @@index([tenantId, role])
   @@map("users")
+}
+
+model RefreshSession {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  family     String
+  deviceInfo String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  @@index([userId])
+  @@index([family])
+  @@index([expiresAt])
+  @@map("refresh_sessions")
+}
+
+model TenantMembership {
+  id        String     @id @default(uuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  role      TenantRole @default(AGENT)
+  isActive  Boolean    @default(true)
+  joinedAt  DateTime   @default(now())
+  invitedBy String?
+
+  storeAccess       UserStoreAccess[]
+  permissions       TenantMemberPermission[]
+  assignedOrders    Order[] @relation("OrderAssignee")
+  confirmedOrders   Order[] @relation("OrderConfirmer")
+  auditLogs         AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([userId, tenantId])
+  @@index([userId])
+  @@index([tenantId])
+  @@index([tenantId, role])
+  @@map("tenant_memberships")
+}
+
+model UserStoreAccess {
+  id           String           @id @default(uuid())
+  membershipId String
+  membership   TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  storeId      String
+  store        Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt    DateTime         @default(now())
+  @@unique([membershipId, storeId])
+  @@index([membershipId])
+  @@index([storeId])
+  @@map("user_store_access")
+}
+
+model TenantMemberPermission {
+  id           String           @id @default(uuid())
+  membershipId String
+  membership   TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  permission   Permission
+  createdAt    DateTime         @default(now())
+  @@unique([membershipId, permission])
+  @@index([membershipId])
+  @@map("tenant_member_permissions")
 }
 
 model Store {
@@ -162,6 +246,7 @@ model Store {
   isActive  Boolean   @default(true)
   deletedAt DateTime?
   products Product[]
+  userAccess UserStoreAccess[]
   orders   Order[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -227,9 +312,9 @@ model Order {
   cancelledAt   DateTime?
   cancellationReason String?
   assigneeId  String?
-  assignee    User?  @relation("OrderAssignee", fields: [assigneeId], references: [id])
+  assignee    TenantMembership? @relation("OrderAssignee", fields: [assigneeId], references: [id])
   confirmerId String?
-  confirmer   User?  @relation("OrderConfirmer", fields: [confirmerId], references: [id])
+  confirmer   TenantMembership? @relation("OrderConfirmer", fields: [confirmerId], references: [id])
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id])
   storeId  String
@@ -330,6 +415,8 @@ model AuditLog {
   entityId   String
   userId   String?
   user     User?   @relation(fields: [userId], references: [id])
+  membershipId  String?
+  membership    TenantMembership? @relation(fields: [membershipId], references: [id])
   tenantId  String
   tenant    Tenant @relation(fields: [tenantId], references: [id])
   description String?

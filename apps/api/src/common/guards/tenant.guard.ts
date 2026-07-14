@@ -1,11 +1,42 @@
-import { Injectable, CanActivate, ExecutionContext, Logger } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { AuthenticatedRequest } from '../../modules/auth/interfaces/authenticated-request.interface';
 
 @Injectable()
 export class TenantGuard implements CanActivate {
-  private readonly logger = new Logger(TenantGuard.name);
+  constructor(private prisma: PrismaService) {}
 
-  canActivate(context: ExecutionContext): boolean {
-    // Phase 2: Extract tenantId from JWT claims and verify
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const user = request.user;
+
+    if (!user) {
+      return true; // handled by AuthGuard
+    }
+
+    if (user.isSuperAdmin) {
+      const headerTenantId = request.headers['x-tenant-id'] as string;
+      if (headerTenantId) {
+        request.user.tenantId = headerTenantId;
+        return true;
+      }
+      // SUPER_ADMIN without explicit header needs to specify one, but we might allow it for platform routes
+      // if they don't provide a tenant context.
+      return true; 
+    }
+
+    if (!user.tenantId || !user.membershipId) {
+      throw new ForbiddenException('Tenant context missing');
+    }
+
+    const membership = await this.prisma.tenantMembership.findUnique({
+      where: { id: user.membershipId },
+    });
+
+    if (!membership || !membership.isActive || membership.tenantId !== user.tenantId) {
+      throw new ForbiddenException('Invalid or inactive tenant membership');
+    }
+
     return true;
   }
 }

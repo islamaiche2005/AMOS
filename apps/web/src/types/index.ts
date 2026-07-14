@@ -1,6 +1,5 @@
-export enum UserRole {
-  SUPER_ADMIN = 'SUPER_ADMIN',
-  TENANT_ADMIN = 'TENANT_ADMIN',
+export enum TenantRole {
+  OWNER = 'OWNER',
   MANAGER = 'MANAGER',
   AGENT = 'AGENT',
 }
@@ -34,8 +33,9 @@ export interface AuthUser {
   email: string;
   firstName: string;
   lastName: string;
-  role: UserRole;
-  tenantId: string;
+  membershipId: string;
+  role: TenantRole;
+  isSuperAdmin: boolean;
   avatarUrl?: string;
 }
 
