@@ -57,6 +57,12 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
 enum SubscriptionStatus {
   ACTIVE
   TRIALING
@@ -135,6 +141,8 @@ model Tenant {
   memberships        TenantMembership[]
   stores             Store[]
   products           Product[]
+  productVariants    ProductVariant[]
+  productImages      ProductImage[]
   orders             Order[]
   deliveryCompanies  DeliveryCompany[]
   deliveryPricings   DeliveryPricing[]
@@ -260,32 +268,84 @@ model Store {
 model Product {
   id          String  @id @default(uuid())
   name        String
+  slug        String
   description String?
-  sku         String?
+  status      ProductStatus @default(DRAFT)
   price       Decimal @db.Decimal(10, 2)
+  compareAtPrice Decimal? @db.Decimal(10, 2)
   costPrice   Decimal? @db.Decimal(10, 2)
-  imageUrl    String?
-  images      Json?
   category    String?
   tags        Json?
   metadata    Json?
-  quantity    Int     @default(0)
-  lowStockThreshold Int @default(5)
-  trackInventory    Boolean @default(true)
+  
   tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   storeId  String
-  store    Store  @relation(fields: [storeId], references: [id])
-  isActive  Boolean   @default(true)
-  deletedAt DateTime?
+  store    Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  variants   ProductVariant[]
+  images     ProductImage[]
   orderItems OrderItem[]
+  
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  
+  @@unique([storeId, slug])
   @@index([tenantId])
   @@index([tenantId, storeId])
-  @@index([tenantId, category])
-  @@index([sku])
+  @@index([tenantId, storeId, status])
   @@map("products")
+}
+
+model ProductVariant {
+  id          String  @id @default(uuid())
+  sku         String?
+  barcode     String?
+  color       String?
+  size        String?
+  price       Decimal? @db.Decimal(10, 2)
+  compareAtPrice Decimal? @db.Decimal(10, 2)
+  costPrice   Decimal? @db.Decimal(10, 2)
+  isActive    Boolean  @default(true)
+  
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  
+  images      ProductImage[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([productId])
+  @@index([tenantId])
+  @@map("product_variants")
+}
+
+model ProductImage {
+  id          String  @id @default(uuid())
+  url         String
+  altText     String?
+  position    Int      @default(0)
+  
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId   String?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([productId])
+  @@index([variantId])
+  @@index([tenantId])
+  @@map("product_images")
 }
 
 model Order {

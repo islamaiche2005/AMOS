@@ -123,6 +123,12 @@ AMOS is designed as a multi-tenant platform from day one:
 - Audit logging on sensitive actions
 - Soft deletes (no silent data destruction)
 
+## Testing
+
+- E2E tests are located in `apps/api/test/`.
+- **Technical Debt**: Currently, E2E tests use the shared local `amos_dev` database. Because multiple E2E test suites (like `stores.e2e-spec.ts` and `products.e2e-spec.ts`) modify shared tables concurrently, running them in parallel causes data collision and intermittent test failures. As a temporary mitigation, tests are executed sequentially using `--runInBand`. 
+- **Future Improvement**: We must implement isolated databases per test suite, wrap each test suite in an isolated Prisma transaction, or spin up independent Docker test environments for parallel execution.
+
 ## Documentation
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture and module design

@@ -47,6 +47,12 @@ export enum SubscriptionStatus {
   EXPIRED = 'EXPIRED',
 }
 
+export enum ProductStatus {
+  DRAFT = 'DRAFT',
+  ACTIVE = 'ACTIVE',
+  ARCHIVED = 'ARCHIVED',
+}
+
 export interface ApiResponse<T> {
   data: T;
   meta?: PaginationMeta;
