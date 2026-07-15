@@ -8,8 +8,10 @@ import {
   IsNumber,
   Min,
   Matches,
+  IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { DeliveryType } from '@amos/shared';
 
 export class CreateOrderItemDto {
   @IsUUID()
@@ -48,14 +50,13 @@ export class CreateOrderDto {
   @IsUUID()
   wilayaId!: string;
 
-  @IsOptional()
   @IsUUID()
-  deliveryCompanyId?: string;
+  @IsNotEmpty()
+  storeShippingProviderId!: string;
 
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  deliveryPrice?: number;
+  @IsEnum(DeliveryType)
+  @IsNotEmpty()
+  deliveryType!: DeliveryType;
 
   @IsOptional()
   @IsNumber()

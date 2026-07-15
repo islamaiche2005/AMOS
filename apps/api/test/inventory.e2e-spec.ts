@@ -59,6 +59,11 @@ describe('Inventory API (e2e)', () => {
 
   async function setupData() {
     // Clear everything
+    await prisma.shipmentStatusHistory.deleteMany();
+    await prisma.shipment.deleteMany();
+    await prisma.shippingRate.deleteMany();
+    await prisma.storeShippingProvider.deleteMany();
+    await prisma.shippingProvider.deleteMany({ where: { code: { not: 'MANUAL' } } });
     await prisma.orderStatusHistory.deleteMany();
     await prisma.orderItem.deleteMany();
     await prisma.order.deleteMany();

@@ -5,7 +5,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { TransitionOrderDto } from './dto/transition-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
-import { OrderStatus, Prisma, StockMovementType } from '@prisma/client';
+import { OrderStatus, Prisma, StockMovementType, DeliveryType } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 @Injectable()
@@ -42,9 +42,29 @@ export class OrdersService {
     let customerPhone2 = dto.customerPhone2;
     if (customerPhone2) customerPhone2 = this.normalizePhone(customerPhone2);
 
-    // Validate delivery price and discount
-    const deliveryPrice = new Decimal(dto.deliveryPrice || 0);
     const discount = new Decimal(dto.discount || 0);
+
+    const rate = await this.prisma.shippingRate.findUnique({
+      where: {
+        storeShippingProviderId_wilayaId: {
+          storeShippingProviderId: dto.storeShippingProviderId,
+          wilayaId: dto.wilayaId,
+        }
+      }
+    });
+
+    if (!rate) {
+      throw new BadRequestException('Shipping rate not configured for the selected wilaya and provider.');
+    }
+
+    if (dto.deliveryType === DeliveryType.HOME && !rate.homeDeliveryEnabled) {
+      throw new BadRequestException('Home delivery is not enabled for this rate.');
+    }
+    if (dto.deliveryType === DeliveryType.OFFICE && !rate.officeDeliveryEnabled) {
+      throw new BadRequestException('Office delivery is not enabled for this rate.');
+    }
+
+    const deliveryPrice = dto.deliveryType === DeliveryType.HOME ? rate.homeDeliveryPrice : rate.officeDeliveryPrice;
 
     // Validate products and variants
     const productIds = dto.items.map(i => i.productId);
@@ -143,7 +163,8 @@ export class OrdersService {
           customerAddress: dto.customerAddress,
           customerNotes: dto.customerNotes,
           wilayaId: dto.wilayaId,
-          deliveryCompanyId: dto.deliveryCompanyId,
+          deliveryType: dto.deliveryType,
+          storeShippingProviderId: dto.storeShippingProviderId,
           subtotal,
           deliveryPrice,
           discount,
@@ -225,14 +246,44 @@ export class OrdersService {
       updateData.customerPhone2 = this.normalizePhone(dto.customerPhone2);
     }
 
+    if (dto.storeShippingProviderId || dto.wilayaId || dto.deliveryType || dto.discount !== undefined) {
+      const newWilayaId = dto.wilayaId || order.wilayaId;
+      const newProviderId = dto.storeShippingProviderId || order.storeShippingProviderId;
+      const newDeliveryType = dto.deliveryType || order.deliveryType;
+      const newDiscount = dto.discount !== undefined ? new Decimal(dto.discount) : order.discount;
+
+      const rate = await this.prisma.shippingRate.findUnique({
+        where: {
+          storeShippingProviderId_wilayaId: {
+            storeShippingProviderId: newProviderId,
+            wilayaId: newWilayaId,
+          }
+        }
+      });
+
+      if (!rate) {
+        throw new BadRequestException('Shipping rate not configured for the selected wilaya and provider.');
+      }
+
+      const deliveryPrice = newDeliveryType === 'HOME' ? rate.homeDeliveryPrice : rate.officeDeliveryPrice;
+      const subtotal = order.subtotal;
+      const totalPrice = subtotal.add(deliveryPrice).sub(newDiscount);
+      
+      if (totalPrice.lt(0)) throw new BadRequestException('Final total cannot be negative');
+
+      updateData.deliveryPrice = deliveryPrice;
+      updateData.totalPrice = totalPrice;
+      updateData.profit = totalPrice.sub(order.totalCost || new Decimal(0));
+    }
+
     return this.prisma.order.update({
       where: { id: orderId },
       data: updateData,
     });
   }
 
-  async transition(tenantId: string, storeId: string, orderId: string, dto: TransitionOrderDto, membershipId: string) {
-    return this.prisma.$transaction(async (tx) => {
+  async transition(tenantId: string, storeId: string, orderId: string, dto: TransitionOrderDto, membershipId: string, providedTx?: Prisma.TransactionClient) {
+    const runTransition = async (tx: Prisma.TransactionClient) => {
       const order = await tx.order.findFirst({
         where: { id: orderId, tenantId, storeId, deletedAt: null },
         include: { items: true }
@@ -360,7 +411,13 @@ export class OrdersService {
         }
       });
 
-      return this.prisma.order.findUnique({ where: { id: orderId } });
-    });
+      return tx.order.findUnique({ where: { id: orderId } });
+    };
+
+    if (providedTx) {
+      return runTransition(providedTx);
+    } else {
+      return this.prisma.$transaction(runTransition);
+    }
   }
 }

@@ -9,6 +9,8 @@ export class UpdateOrderDto extends PartialType(
     'customerAddress',
     'customerNotes',
     'wilayaId',
-    'deliveryCompanyId',
+    'deliveryType',
+    'storeShippingProviderId',
+    'discount',
   ] as const),
 ) {}

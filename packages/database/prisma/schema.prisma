@@ -37,6 +37,12 @@ enum Permission {
   ORDERS_EXPORT
   DELIVERY_VIEW
   DELIVERY_MANAGE
+  SHIPPING_VIEW
+  SHIPPING_MANAGE
+  SHIPPING_RATES_MANAGE
+  SHIPMENTS_VIEW
+  SHIPMENTS_CREATE
+  SHIPMENTS_UPDATE_STATUS
   ANALYTICS_VIEW
   TEAM_VIEW
   TEAM_MANAGE
@@ -61,6 +67,22 @@ enum ProductStatus {
   DRAFT
   ACTIVE
   ARCHIVED
+}
+
+enum DeliveryType {
+  HOME
+  OFFICE
+}
+
+enum ShipmentStatus {
+  PENDING
+  CREATED
+  IN_TRANSIT
+  DELIVERED
+  RETURNING
+  RETURNED
+  CANCELLED
+  FAILED
 }
 
 enum SubscriptionStatus {
@@ -115,11 +137,140 @@ model Wilaya {
   nameAr    String
   nameFr    String
   nameEn    String
-  deliveryPricings DeliveryPricing[]
+  shippingRates ShippingRate[]
   orders           Order[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@map("wilayas")
+}
+
+// ============================================
+// PHASE 7: SHIPPING & DELIVERY
+// ============================================
+
+model ShippingProvider {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  logoUrl   String?
+  isActive  Boolean  @default(true)
+  
+  storeProviders StoreShippingProvider[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("shipping_providers")
+}
+
+model StoreShippingProvider {
+  id                 String   @id @default(uuid())
+  tenantId           String
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId            String
+  store              Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  shippingProviderId String
+  shippingProvider   ShippingProvider @relation(fields: [shippingProviderId], references: [id])
+  
+  displayName        String?
+  isActive           Boolean  @default(true)
+  isDefault          Boolean  @default(false)
+  settings           Json?    // For non-secret configuration only. Secrets require future credentialReference.
+  
+  rates              ShippingRate[]
+  shipments          Shipment[]
+  orders             Order[]
+  
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  
+  @@unique([storeId, shippingProviderId])
+  @@index([tenantId])
+  @@index([storeId])
+  @@map("store_shipping_providers")
+}
+
+model ShippingRate {
+  id                      String   @id @default(uuid())
+  storeShippingProviderId String
+  storeShippingProvider   StoreShippingProvider @relation(fields: [storeShippingProviderId], references: [id], onDelete: Cascade)
+  wilayaId                String
+  wilaya                  Wilaya   @relation(fields: [wilayaId], references: [id], onDelete: Restrict)
+  tenantId                String
+  tenant                  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId                 String
+  store                   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  homeDeliveryPrice       Decimal  @db.Decimal(10, 2)
+  officeDeliveryPrice     Decimal  @db.Decimal(10, 2)
+  homeDeliveryEnabled     Boolean  @default(true)
+  officeDeliveryEnabled   Boolean  @default(true)
+  
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  
+  @@unique([storeShippingProviderId, wilayaId])
+  @@index([tenantId])
+  @@index([storeId])
+  @@map("shipping_rates")
+}
+
+model Shipment {
+  id                      String   @id @default(uuid())
+  tenantId                String
+  tenant                  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId                 String
+  store                   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId                 String
+  order                   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  storeShippingProviderId String
+  storeShippingProvider   StoreShippingProvider @relation(fields: [storeShippingProviderId], references: [id], onDelete: Restrict)
+  
+  trackingNumber          String?
+  externalShipmentId      String?
+  
+  status                  ShipmentStatus @default(PENDING)
+  deliveryType            DeliveryType
+  deliveryPrice           Decimal  @db.Decimal(10, 2)
+  
+  recipientNameSnapshot   String
+  recipientPhoneSnapshot  String
+  addressSnapshot         String
+  wilayaSnapshot          Json
+  providerSnapshot        Json
+  
+  metadata                Json?
+  
+  shippedAt               DateTime?
+  deliveredAt             DateTime?
+  returnedAt              DateTime?
+  cancelledAt             DateTime?
+  
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  
+  statusHistory           ShipmentStatusHistory[]
+  
+  // Note: Uniqueness indexes on active shipments and external IDs are added via manual migration SQL
+  @@index([tenantId])
+  @@index([storeId])
+  @@index([orderId])
+  @@map("shipments")
+}
+
+model ShipmentStatusHistory {
+  id          String         @id @default(uuid())
+  shipmentId  String
+  shipment    Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  fromStatus  ShipmentStatus?
+  toStatus    ShipmentStatus
+  note        String?
+  changedBy   String?
+  
+  createdAt   DateTime       @default(now())
+  
+  @@index([shipmentId])
+  @@map("shipment_status_history")
 }
 
 // ============================================
@@ -144,8 +295,9 @@ model Tenant {
   productVariants    ProductVariant[]
   productImages      ProductImage[]
   orders             Order[]
-  deliveryCompanies  DeliveryCompany[]
-  deliveryPricings   DeliveryPricing[]
+  storeShippingProviders StoreShippingProvider[]
+  shippingRates      ShippingRate[]
+  shipments          Shipment[]
   auditLogs          AuditLog[]
   warehouses         Warehouse[]
   inventoryLevels    InventoryLevel[]
@@ -263,6 +415,9 @@ model Store {
   orders   Order[]
   nextOrderSeq Int @default(1000)
   warehouses Warehouse[]
+  storeShippingProviders StoreShippingProvider[]
+  shippingRates          ShippingRate[]
+  shipments              Shipment[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([tenantId, slug])
@@ -369,10 +524,12 @@ model Order {
   customerNotes   String?
   wilayaId      String
   wilaya        Wilaya @relation(fields: [wilayaId], references: [id])
-  deliveryCompanyId String?
-  deliveryCompany   DeliveryCompany? @relation(fields: [deliveryCompanyId], references: [id])
-  trackingNumber    String?
-  deliveryPrice     Decimal? @db.Decimal(10, 2)
+  
+  storeShippingProviderId String
+  storeShippingProvider   StoreShippingProvider @relation(fields: [storeShippingProviderId], references: [id], onDelete: Restrict)
+  deliveryType            DeliveryType
+  deliveryPrice           Decimal @db.Decimal(10, 2)
+  
   discount    Decimal @default(0) @db.Decimal(10, 2)
   subtotal    Decimal @db.Decimal(10, 2)
   totalPrice  Decimal @db.Decimal(10, 2)
@@ -400,6 +557,7 @@ model Order {
   deletedAt DateTime?
   items     OrderItem[]
   statusHistory OrderStatusHistory[]
+  shipments Shipment[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([tenantId])
@@ -408,7 +566,7 @@ model Order {
   @@index([tenantId, createdAt])
   @@index([orderNumber])
   @@index([customerPhone])
-  @@unique([tenantId, storeId, source, externalReference])
+  // Note: Uniqueness on [tenantId, storeId, source, externalReference] where externalReference is NOT NULL is managed manually via Phase 6 migration
   @@map("orders")
 }
 
@@ -444,49 +602,6 @@ model OrderStatusHistory {
   createdAt DateTime @default(now())
   @@index([orderId])
   @@map("order_status_history")
-}
-
-model DeliveryCompany {
-  id          String  @id @default(uuid())
-  name        String
-  code        String?
-  logoUrl     String?
-  contactPhone String?
-  contactEmail String?
-  website      String?
-  settings     Json?
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
-  isActive  Boolean   @default(true)
-  deletedAt DateTime?
-  pricings DeliveryPricing[]
-  orders   Order[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@index([tenantId])
-  @@index([tenantId, isActive])
-  @@map("delivery_companies")
-}
-
-model DeliveryPricing {
-  id String @id @default(uuid())
-  deliveryCompanyId String
-  deliveryCompany   DeliveryCompany @relation(fields: [deliveryCompanyId], references: [id], onDelete: Cascade)
-  wilayaId String
-  wilaya   Wilaya @relation(fields: [wilayaId], references: [id])
-  homeDeliveryPrice Decimal @db.Decimal(10, 2)
-  deskDeliveryPrice Decimal @db.Decimal(10, 2)
-  returnPrice       Decimal? @db.Decimal(10, 2)
-  estimatedDays     Int?
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
-  isActive Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@unique([deliveryCompanyId, wilayaId, tenantId])
-  @@index([tenantId])
-  @@index([wilayaId])
-  @@map("delivery_pricings")
 }
 
 model AuditLog {
