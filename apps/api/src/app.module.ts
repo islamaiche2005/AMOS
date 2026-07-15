@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import configuration from './config/configuration';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -22,12 +23,14 @@ import { CsrfGuard } from './common/guards/csrf.guard';
 import { WarehousesModule } from './modules/warehouses/warehouses.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { ShippingModule } from './modules/shipping/shipping.module';
+import { QueueModule } from './common/queue/queue.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '../../.env',
+      load: [configuration],
     }),
     ThrottlerModule.forRoot([{
       ttl: 60000,
@@ -45,6 +48,7 @@ import { ShippingModule } from './modules/shipping/shipping.module';
     WarehousesModule,
     InventoryModule,
     ShippingModule,
+    QueueModule,
   ],
   controllers: [AppController],
   providers: [
