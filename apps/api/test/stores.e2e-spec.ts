@@ -53,6 +53,9 @@ describe('Stores API (e2e)', () => {
     prisma = app.get(PrismaService);
 
     // Clean up test state from previous runs
+    await prisma.orderStatusHistory.deleteMany();
+    await prisma.orderItem.deleteMany();
+    await prisma.order.deleteMany();
     await prisma.stockMovement.deleteMany();
     await prisma.inventoryLevel.deleteMany();
     await prisma.warehouse.deleteMany();
@@ -157,7 +160,7 @@ describe('Stores API (e2e)', () => {
       return request(app.getHttpServer())
         .post('/api/v1/stores')
         .send({ name: 'Hax Store', slug: 'hax-store' })
-        .expect(403); // CSRF throws first
+        .expect(401); // AuthGuard runs before CsrfGuard now
     });
 
     it('2. CSRF protection still behaves correctly for state-changing protected routes', () => {

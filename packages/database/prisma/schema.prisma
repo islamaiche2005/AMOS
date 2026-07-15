@@ -261,6 +261,7 @@ model Store {
   products Product[]
   userAccess UserStoreAccess[]
   orders   Order[]
+  nextOrderSeq Int @default(1000)
   warehouses Warehouse[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -322,6 +323,7 @@ model ProductVariant {
   images      ProductImage[]
   inventoryLevels InventoryLevel[]
   stockMovements  StockMovement[]
+  orderItems      OrderItem[]
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -360,6 +362,7 @@ model Order {
   orderNumber String      @unique
   status      OrderStatus @default(NEW)
   customerName    String
+  customerPhoneRaw String
   customerPhone   String
   customerPhone2  String?
   customerAddress String
@@ -370,6 +373,7 @@ model Order {
   deliveryCompany   DeliveryCompany? @relation(fields: [deliveryCompanyId], references: [id])
   trackingNumber    String?
   deliveryPrice     Decimal? @db.Decimal(10, 2)
+  discount    Decimal @default(0) @db.Decimal(10, 2)
   subtotal    Decimal @db.Decimal(10, 2)
   totalPrice  Decimal @db.Decimal(10, 2)
   totalCost   Decimal? @db.Decimal(10, 2)
@@ -390,6 +394,9 @@ model Order {
   store    Store  @relation(fields: [storeId], references: [id])
   source    String?
   metadata  Json?
+  externalReference String?
+  warehouseId String?
+  warehouse   Warehouse? @relation(fields: [warehouseId], references: [id])
   deletedAt DateTime?
   items     OrderItem[]
   statusHistory OrderStatusHistory[]
@@ -401,6 +408,7 @@ model Order {
   @@index([tenantId, createdAt])
   @@index([orderNumber])
   @@index([customerPhone])
+  @@unique([tenantId, storeId, source, externalReference])
   @@map("orders")
 }
 
@@ -410,6 +418,10 @@ model OrderItem {
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId String
   product   Product @relation(fields: [productId], references: [id])
+  productVariantId String?
+  productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id])
+  variantSnapshot  Json?
+  skuSnapshot      String?
   productName  String
   quantity     Int
   unitPrice    Decimal  @db.Decimal(10, 2)
@@ -532,6 +544,7 @@ model Warehouse {
   
   inventoryLevels InventoryLevel[]
   stockMovements  StockMovement[]
+  orders          Order[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

@@ -59,6 +59,9 @@ describe('Inventory API (e2e)', () => {
 
   async function setupData() {
     // Clear everything
+    await prisma.orderStatusHistory.deleteMany();
+    await prisma.orderItem.deleteMany();
+    await prisma.order.deleteMany();
     await prisma.stockMovement.deleteMany();
     await prisma.inventoryLevel.deleteMany();
     await prisma.warehouse.deleteMany();

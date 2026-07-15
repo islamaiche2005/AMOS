@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, VersioningType } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
+import { PrismaService } from './../src/prisma/prisma.service';
+import { JwtService } from '@nestjs/jwt';
 
 describe('Tenant Isolation & Auth (e2e)', () => {
   let app: INestApplication;
@@ -28,6 +30,8 @@ describe('Tenant Isolation & Auth (e2e)', () => {
   });
 
   afterAll(async () => {
+    const prisma = app.get(PrismaService);
+    await prisma.user.deleteMany({ where: { email: 'csrf-test@amos.dz' } });
     await app.close();
   });
 
@@ -37,11 +41,24 @@ describe('Tenant Isolation & Auth (e2e)', () => {
       .expect(401);
   });
 
-  it('2. should reject API calls to non-public endpoints without CSRF token', () => {
-    // Requires a mock token setup, but assuming no CSRF header sent:
+  it('2. should reject API calls to non-public endpoints without CSRF token', async () => {
+    const prisma = app.get(PrismaService);
+    const jwt = app.get(JwtService);
+    
+    const user = await prisma.user.create({
+      data: {
+        email: 'csrf-test@amos.dz',
+        passwordHash: 'hash',
+        firstName: 'CSRF',
+        lastName: 'Test',
+      }
+    });
+
+    const token = await jwt.signAsync({ sub: user.id, email: user.email });
+
     return request(app.getHttpServer())
       .post('/api/v1/tenants/current/members')
-      .set('Cookie', ['amos-access-token=mockToken'])
+      .set('Cookie', [`amos-access-token=${token}`])
       .expect(403);
   });
 

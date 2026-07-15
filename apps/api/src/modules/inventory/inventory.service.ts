@@ -226,18 +226,104 @@ export class InventoryService {
     });
   }
 
-  // Future internal reservation service logic foundation
-  async reserveStock(
+  // Internal transaction methods for Phase 6 Orders Lifecycle
+  async reserveStockTx(
+    tx: any,
     tenantId: string,
-    storeId: string,
     warehouseId: string,
     productVariantId: string,
     quantity: number,
-    membershipId: string,
-    referenceType: string,
-    referenceId: string,
   ) {
-    // ... future implementation strictly requiring all scoped contexts ...
-    throw new Error('Not implemented');
+    const lockedRows = await tx.$queryRaw<any[]>`
+      SELECT * FROM inventory_levels 
+      WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
+      FOR UPDATE;
+    `;
+    if (!lockedRows.length) throw new BadRequestException(`No inventory level found to reserve for variant ${productVariantId}`);
+    
+    const current = lockedRows[0];
+    const newReserved = current.quantityReserved + quantity;
+    if (current.quantityOnHand - newReserved < 0) {
+      throw new BadRequestException(`Insufficient unreserved stock for variant ${productVariantId}`);
+    }
+
+    await tx.$executeRaw`
+      UPDATE inventory_levels 
+      SET "quantityReserved" = ${newReserved}, "updatedAt" = NOW()
+      WHERE "id" = ${current.id};
+    `;
+  }
+
+  async releaseStockTx(
+    tx: any,
+    tenantId: string,
+    warehouseId: string,
+    productVariantId: string,
+    quantity: number,
+  ) {
+    const lockedRows = await tx.$queryRaw<any[]>`
+      SELECT * FROM inventory_levels 
+      WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
+      FOR UPDATE;
+    `;
+    if (!lockedRows.length) return;
+    
+    const current = lockedRows[0];
+    const newReserved = Math.max(0, current.quantityReserved - quantity);
+
+    await tx.$executeRaw`
+      UPDATE inventory_levels 
+      SET "quantityReserved" = ${newReserved}, "updatedAt" = NOW()
+      WHERE "id" = ${current.id};
+    `;
+  }
+
+  async fulfillReservedStockTx(
+    tx: any,
+    tenantId: string,
+    warehouseId: string,
+    productVariantId: string,
+    quantity: number,
+  ) {
+    const lockedRows = await tx.$queryRaw<any[]>`
+      SELECT * FROM inventory_levels 
+      WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
+      FOR UPDATE;
+    `;
+    if (!lockedRows.length) throw new BadRequestException(`No inventory level found to fulfill for variant ${productVariantId}`);
+    
+    const current = lockedRows[0];
+    const newReserved = Math.max(0, current.quantityReserved - quantity);
+    const newOnHand = Math.max(0, current.quantityOnHand - quantity);
+
+    await tx.$executeRaw`
+      UPDATE inventory_levels 
+      SET "quantityReserved" = ${newReserved}, "quantityOnHand" = ${newOnHand}, "updatedAt" = NOW()
+      WHERE "id" = ${current.id};
+    `;
+  }
+
+  async returnStockTx(
+    tx: any,
+    tenantId: string,
+    warehouseId: string,
+    productVariantId: string,
+    quantity: number,
+  ) {
+    const lockedRows = await tx.$queryRaw<any[]>`
+      SELECT * FROM inventory_levels 
+      WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
+      FOR UPDATE;
+    `;
+    if (!lockedRows.length) throw new BadRequestException(`No inventory level found to return for variant ${productVariantId}`);
+    
+    const current = lockedRows[0];
+    const newOnHand = current.quantityOnHand + quantity;
+
+    await tx.$executeRaw`
+      UPDATE inventory_levels 
+      SET "quantityOnHand" = ${newOnHand}, "updatedAt" = NOW()
+      WHERE "id" = ${current.id};
+    `;
   }
 }
