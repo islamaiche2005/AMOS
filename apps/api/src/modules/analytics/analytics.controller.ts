@@ -1,11 +1,47 @@
-import { Controller, Get, Version } from '@nestjs/common';
+import { Controller, Get, Query, Param, UseGuards, Version } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
+import { GetAnalyticsDto } from './dto/get-analytics.dto';
+import { TenantGuard } from '../../common/guards/tenant.guard';
+import { StoreAccessGuard } from '../../common/guards/store-access.guard';
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { Permission } from '@amos/shared';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
-@Controller('analytics')
+@Controller('stores/:storeId/analytics')
+@UseGuards(TenantGuard, StoreAccessGuard)
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 
-  @Version('1') @Get('overview') async getOverview() { return { message: 'Analytics overview — Phase 4' }; }
-  @Version('1') @Get('revenue') async getRevenue() { return { message: 'Revenue analytics — Phase 4' }; }
-  @Version('1') @Get('orders') async getOrderAnalytics() { return { message: 'Order analytics — Phase 4' }; }
+  @Version('1')
+  @Get('overview')
+  @RequirePermissions(Permission.ANALYTICS_VIEW)
+  getOverview(
+    @CurrentUser() user: any,
+    @Param('storeId') storeId: string,
+    @Query() dto: GetAnalyticsDto,
+  ) {
+    return this.analyticsService.getOverview(user.tenantId, storeId, dto);
+  }
+
+  @Version('1')
+  @Get('trends')
+  @RequirePermissions(Permission.ANALYTICS_VIEW)
+  getTrends(
+    @CurrentUser() user: any,
+    @Param('storeId') storeId: string,
+    @Query() dto: GetAnalyticsDto,
+  ) {
+    return this.analyticsService.getTrends(user.tenantId, storeId, dto);
+  }
+
+  @Version('1')
+  @Get('order-status-distribution')
+  @RequirePermissions(Permission.ANALYTICS_VIEW)
+  getStatusDistribution(
+    @CurrentUser() user: any,
+    @Param('storeId') storeId: string,
+    @Query() dto: GetAnalyticsDto,
+  ) {
+    return this.analyticsService.getStatusDistribution(user.tenantId, storeId, dto);
+  }
 }
