@@ -1,26 +1,20 @@
 import { Module, Global } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { QueueMetricsService } from './services/queue-metrics.service';
+import { REDIS_CLIENT } from '../redis/redis.module';
+import Redis from 'ioredis';
 
 @Global()
 @Module({
   imports: [
     BullModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: async (configService: ConfigService) => {
-        const redisConfig = configService.get('redis');
-        
-        return {
-          connection: {
-            host: redisConfig.host,
-            port: redisConfig.port,
-            password: redisConfig.password,
-          },
-        };
-      },
+      inject: [REDIS_CLIENT],
+      useFactory: (redis: Redis) => ({
+        connection: redis,
+      }),
     }),
   ],
-  exports: [BullModule],
+  providers: [QueueMetricsService],
+  exports: [BullModule, QueueMetricsService],
 })
 export class QueueModule {}

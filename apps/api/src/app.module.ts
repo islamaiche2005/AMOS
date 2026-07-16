@@ -23,6 +23,7 @@ import { CsrfGuard } from './common/guards/csrf.guard';
 import { WarehousesModule } from './modules/warehouses/warehouses.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { ShippingModule } from './modules/shipping/shipping.module';
+import { RedisModule } from './common/redis/redis.module';
 import { QueueModule } from './common/queue/queue.module';
 
 @Module({
@@ -48,6 +49,7 @@ import { QueueModule } from './common/queue/queue.module';
     WarehousesModule,
     InventoryModule,
     ShippingModule,
+    RedisModule,
     QueueModule,
   ],
   controllers: [AppController],
