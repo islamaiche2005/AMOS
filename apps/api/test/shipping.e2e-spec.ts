@@ -308,22 +308,22 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
     it('19. should reject order without storeShippingProviderId', async () => {
       await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Test', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME',
+        customerName: 'Test', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME',
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(400); // Bad Request from class-validator
     });
 
-    it('20. should reject order with client-tampered deliveryPrice', async () => {
+    it('20. should reject order with client-tampered shippingCost', async () => {
       await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Test', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME',
-        storeShippingProviderId: storeProviderId, deliveryPrice: 10, // tampered
+        customerName: 'Test', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME',
+        storeShippingProviderId: storeProviderId, shippingCost: 10, // tampered
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
-      }).expect(400); // deliveryPrice shouldn't be accepted by DTO (stripped) or it's ignored
+      }).expect(400); // shippingCost shouldn't be accepted by DTO (stripped) or it's ignored
     });
 
     it('21. should reject order if shipping rate wilaya not configured', async () => {
       await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Test', customerPhone: '0555555555', customerAddress: '123 Test St',
+        customerName: 'Test', customerPhone: '0555555555', address: '123 Test St',
         wilayaId: '00000000-0000-0000-0000-000000000001', // fake wilaya
         deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
@@ -332,26 +332,26 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
     it('22. should reject order if delivery mode (OFFICE) is disabled in rate', async () => {
       await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Test', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, 
+        customerName: 'Test', customerPhone: '0555555555', address: '123 Test St', wilayaId, 
         deliveryType: 'OFFICE', storeShippingProviderId: storeProviderId,
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(400); // Office delivery is not enabled for this rate
     });
 
-    it('23. should create order and server-side calculate deliveryPrice', async () => {
+    it('23. should create order and server-side calculate shippingCost', async () => {
       await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Test', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, 
+        customerName: 'Test', customerPhone: '0555555555', address: '123 Test St', wilayaId, 
         deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(201);
       
       orderId = res.body.data.id;
-      expect(res.body.data.deliveryPrice).toBe('700'); // the rate we updated to 700
+      expect(res.body.data.shippingCost).toBe('700'); // the rate we updated to 700
       expect(res.body.data.subtotal).toBe('100'); // 1 quantity at 100
-      expect(res.body.data.totalPrice).toBe('800'); // 100 + 700
+      expect(res.body.data.total).toBe('800'); // 100 + 700
     });
 
-    it('24. should recalculate deliveryPrice if wilaya changes on update', async () => {
+    it('24. should recalculate shippingCost if wilaya changes on update', async () => {
       // Create a second wilaya and rate
       const wilaya2 = await prisma.wilaya.upsert({ where: { code: 19 }, update: {}, create: { nameAr: 'S', nameFr: 'S', nameEn: 'S', code: 19 } });
       await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilaya2.id}`, {
@@ -362,15 +362,15 @@ describe('Shipping & Delivery Module (e2e)', () => {
         wilayaId: wilaya2.id
       }).expect(200);
 
-      expect(res.body.data.deliveryPrice).toBe('900');
-      expect(res.body.data.totalPrice).toBe('1000');
+      expect(res.body.data.shippingCost).toBe('900');
+      expect(res.body.data.total).toBe('1000');
     });
 
-    it('25. should maintain order deliveryPrice even if rate updates later (historical)', async () => {
+    it('25. should maintain order shippingCost even if rate updates later (historical)', async () => {
       try {
         // Revert the order back to wilayaId (price 700)
         const revertRes = await reqA('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, { wilayaId }).expect(200);
-        expect(revertRes.body.data.deliveryPrice).toBe('700');
+        expect(revertRes.body.data.shippingCost).toBe('700');
 
         // Update rate to 1000
         await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
@@ -379,7 +379,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
         // Order should still be 700
         const orderRes = await reqA('get', `/api/v1/stores/${storeAId}/orders/${orderId}`).expect(200);
-        expect(orderRes.body.data.deliveryPrice).toBe('700');
+        expect(orderRes.body.data.shippingCost).toBe('700');
       } finally {
         // Restore rate to 700 to prevent cascading failures
         await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
@@ -401,7 +401,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     it('27. should fail shipment creation if order is not CONFIRMED', async () => {
       // Create a NEW order
       await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Test2', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
+        customerName: 'Test2', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(201);
       
@@ -418,7 +418,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
       await reqA('get', `/api/v1/stores/${storeAId}/shipments/${shipmentId}`).expect(200);
       expect(res.body.data.providerSnapshot).toBeDefined();
       expect(res.body.data.wilayaSnapshot).toBeDefined();
-      expect(res.body.data.deliveryPrice).toBe('700'); // Copied from order
+      expect(res.body.data.shippingCost).toBe('700'); // Copied from order
     });
 
     it('30. should ensure active shipment uniqueness per order', async () => {
@@ -441,7 +441,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     it('33. should enforce trackingNumber uniqueness', async () => {
       // Create another order, confirm it, ship it, and assign TRK-1
       const orderRes = await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Test3', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
+        customerName: 'Test3', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${orderRes.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId }).expect(201);
@@ -494,7 +494,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
     beforeAll(async () => {
       const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Fail Order', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }]
+        customerName: 'Fail Order', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(201);
       failOrderId = o.body.data.id;
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${failOrderId}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
@@ -525,7 +525,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
     it('43. should reject IN_TRANSIT -> FAILED', async () => {
       // Once in transit, it can only be DELIVERED or RETURNING, not FAILED
-      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'X', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
+      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'X', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
       const s = await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/shipments`).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/shipments/${s.body.data.id}/transition`, { toStatus: ShipmentStatus.CREATED, trackingNumber: 'TRK-X' });
@@ -541,7 +541,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
     beforeAll(async () => {
       const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-        customerName: 'Return Order', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }]
+        customerName: 'Return Order', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(201);
       retOrderId = o.body.data.id;
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${retOrderId}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
@@ -581,11 +581,11 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
   describe('Section 8: Concurrency & Uniqueness', () => {
     it('49. should enforce externalShipmentId uniqueness', async () => {
-      const o1 = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'EXT1', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
+      const o1 = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'EXT1', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o1.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
       const s1 = await reqA('post', `/api/v1/stores/${storeAId}/orders/${o1.body.data.id}/shipments`).expect(201);
       
-      const o2 = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'EXT2', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
+      const o2 = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'EXT2', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o2.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
       const s2 = await reqA('post', `/api/v1/stores/${storeAId}/orders/${o2.body.data.id}/shipments`).expect(201);
 
@@ -601,7 +601,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('50. should reject concurrent concurrent CREATED -> IN_TRANSIT (optimistic lock)', async () => {
-      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'CONC', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
+      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'CONC', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
       const s = await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/shipments`).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/shipments/${s.body.data.id}/transition`, { toStatus: ShipmentStatus.CREATED });
@@ -615,7 +615,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
     it('51. should reject concurrent shipment creation', async () => {
       // Just testing we get 409 if active exists
-      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'CONC2', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
+      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'CONC2', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
       
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/shipments`).expect(201);
@@ -637,7 +637,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('54. should allow multiple FAILED shipments for same order if recreated', async () => {
-      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'Fail2', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
+      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'Fail2', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
       
       const s1 = await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/shipments`).expect(201);
@@ -675,7 +675,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
         
         // Attempting to order HOME should fail
         await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
-          customerName: 'Rate Test', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }]
+          customerName: 'Rate Test', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }]
         }).expect(400);
       } finally {
         await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
@@ -685,7 +685,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('59. should filter shipments by search query on trackingNumber', async () => {
-      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'Search', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
+      const o = await reqA('post', `/api/v1/stores/${storeAId}/orders`, { customerName: 'Search', customerPhone: '0555555555', address: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId, items: [{ productId, productVariantId: variantId, quantity: 1 }] }).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/transition`, { toStatus: OrderStatus.CONFIRMED, warehouseId: warehouseAId });
       const s = await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/shipments`).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/shipments/${s.body.data.id}/transition`, { toStatus: ShipmentStatus.CREATED, trackingNumber: 'MY-UNIQUE-TRK-777' });

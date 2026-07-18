@@ -1,15 +1,4 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsUUID,
-  IsArray,
-  ValidateNested,
-  IsNumber,
-  Min,
-  
-  IsEnum,
-} from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsUUID, IsArray, ValidateNested, IsNumber, Min, IsEnum } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DeliveryType } from '@amos/shared';
 
@@ -41,22 +30,30 @@ export class CreateOrderDto {
 
   @IsString()
   @IsNotEmpty()
-  customerAddress!: string;
+  address!: string;
 
   @IsOptional()
   @IsString()
-  customerNotes?: string;
+  deliveryInstructions?: string;
 
   @IsUUID()
   wilayaId!: string;
 
+  @IsOptional()
   @IsUUID()
-  @IsNotEmpty()
-  storeShippingProviderId!: string;
+  communeId?: string;
 
+  @IsOptional()
+  @IsString()
+  postalCode?: string;
+
+  @IsOptional()
+  @IsUUID()
+  storeShippingProviderId?: string;
+
+  @IsOptional()
   @IsEnum(DeliveryType)
-  @IsNotEmpty()
-  deliveryType!: DeliveryType;
+  deliveryType?: DeliveryType;
 
   @IsOptional()
   @IsNumber()

@@ -3,7 +3,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { OrdersService } from '../../orders/orders.service';
 import { TransitionShipmentDto } from '../dto/transition-shipment.dto';
 import { ListShippingDto } from '../dto/list-shipping.dto';
-import { Prisma, ShipmentStatus, OrderStatus } from '@prisma/client';
+import { Prisma, ShipmentStatus, OrderStatus, DeliveryType } from '@prisma/client';
 
 @Injectable()
 export class ShipmentsService {
@@ -52,6 +52,7 @@ export class ShipmentsService {
       // 1. Lock the order to prevent concurrent shipment creations or status changes
       const order = await tx.order.findFirst({
         where: { id: orderId, tenantId, storeId, deletedAt: null },
+        include: { address: true }
       });
       if (!order) throw new NotFoundException('Order not found');
 
@@ -72,14 +73,14 @@ export class ShipmentsService {
 
       // Snapshot provider
       const storeProvider = await tx.storeShippingProvider.findUnique({
-        where: { id: order.storeShippingProviderId },
+        where: { id: (order.storeShippingProviderId || "") },
         include: { shippingProvider: true }
       });
       if (!storeProvider) throw new NotFoundException('Store shipping provider not found');
 
       // Snapshot wilaya
       const wilaya = await tx.wilaya.findUnique({
-        where: { id: order.wilayaId }
+        where: { id: order.address?.wilayaId }
       });
 
       const shipment = await tx.shipment.create({
@@ -87,13 +88,13 @@ export class ShipmentsService {
           tenantId,
           storeId,
           orderId,
-          storeShippingProviderId: order.storeShippingProviderId,
+          storeShippingProviderId: (order.storeShippingProviderId || ""),
           status: ShipmentStatus.PENDING,
-          deliveryType: order.deliveryType,
-          deliveryPrice: order.deliveryPrice,
-          recipientNameSnapshot: order.customerName,
-          recipientPhoneSnapshot: order.customerPhone,
-          addressSnapshot: order.customerAddress,
+          deliveryType: (order.deliveryType || DeliveryType.HOME),
+          deliveryPrice: order.shippingCost,
+          recipientNameSnapshot: order.address?.customerName || '',
+          recipientPhoneSnapshot: order.address?.customerPhone || '',
+          addressSnapshot: order.address?.address || '',
           wilayaSnapshot: wilaya as unknown as Prisma.InputJsonValue,
           providerSnapshot: storeProvider as unknown as Prisma.InputJsonValue,
           statusHistory: {

@@ -169,7 +169,7 @@ describe('Orders API (e2e)', () => {
 
     it('3. should reject order creation with product from wrong store', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantBId, quantity: 1 }]
       }).expect(404);
     });
@@ -186,42 +186,42 @@ describe('Orders API (e2e)', () => {
   describe('Section 2: Order Validation & DTO Checks', () => {
     it('6. should fail if items array is empty', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: []
       }).expect(400);
     });
 
     it('7. should fail if quantity is < 1', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 0 }]
       }).expect(400);
     });
 
     it('8. should fail if missing customerName', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(400);
     });
     
     it('9. should fail if missing customerPhone', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(400);
     });
     
     it('10. should fail if missing wilayaId', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr',
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr',
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(400);
     });
     
     it('11. should fail if product is physically deleted', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productADeletedId, quantity: 1 }]
       }).expect(404);
     });
@@ -230,7 +230,7 @@ describe('Orders API (e2e)', () => {
   describe('Section 3: Money Math & Server-side Totals', () => {
     it('12. should fail if discount is negative', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }],
         discount: -10
       }).expect(400);
@@ -238,15 +238,15 @@ describe('Orders API (e2e)', () => {
 
     it('13. should fail if delivery price is negative', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }],
-        deliveryPrice: -50
+        shippingCost: -50
       }).expect(400);
     });
 
     it('14. should fail if discount > (subtotal + delivery)', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }], // Subtotal 100
         discount: 150
       }).expect(400);
@@ -254,78 +254,78 @@ describe('Orders API (e2e)', () => {
 
     it('15. should successfully process order with 0 delivery and 0 discount', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }], // Subtotal 100
-        deliveryPrice: 0, discount: 0
+        shippingCost: 0, discount: 0
       }).expect(201);
-      expect(res.body.data.totalPrice).toBe('100');
+      expect(res.body.data.total).toBe('100');
     });
 
     it('16. should calculate server-side totals and entirely ignore malicious client-sent totals', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 3 }], // 300
-        deliveryPrice: 100,
+        shippingCost: 100,
         discount: 50,
-        totalPrice: 1, // Malicious
+        total: 1, // Malicious
         subtotal: 1    // Malicious
       }).expect(201);
       
       expect(res.body.data.subtotal).toBe('300');
-      expect(res.body.data.deliveryPrice).toBe('100');
+      expect(res.body.data.shippingCost).toBe('100');
       expect(res.body.data.discount).toBe('50');
-      expect(res.body.data.totalPrice).toBe('350');
+      expect(res.body.data.total).toBe('350');
       
       // Also verify item-level calculations
       expect(res.body.data.items[0].unitPrice).toBe('100');
-      expect(res.body.data.items[0].totalPrice).toBe('300');
+      expect(res.body.data.items[0].total).toBe('300');
     });
   });
 
   describe('Section 4: Phone Normalization Core', () => {
     it('17. should normalize local 0555... format to +213...', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555 12 34 56', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555 12 34 56', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
-      expect(res.body.data.customerPhone).toBe('+213555123456');
-      expect(res.body.data.customerPhoneRaw).toBe('0555 12 34 56');
+      expect(res.body.data.address.customerPhone).toBe('+213555123456');
+      expect(res.body.data.address.customerPhoneRaw).toBe('0555 12 34 56');
     });
 
     it('18. should normalize international 00213... format to +213...', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '00213 555-123456', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '00213 555-123456', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
-      expect(res.body.data.customerPhone).toBe('+213555123456');
+      expect(res.body.data.address.customerPhone).toBe('+213555123456');
     });
 
     it('19. should keep already normalized +213... format as-is', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '+213770123456', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '+213770123456', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
-      expect(res.body.data.customerPhone).toBe('+213770123456');
+      expect(res.body.data.address.customerPhone).toBe('+213770123456');
     });
     
     it('20. should normalize customerPhone2 if provided', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555123456', customerPhone2: '0666 99 88 77', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555123456', customerPhone2: '0666 99 88 77', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
-      expect(res.body.data.customerPhone2).toBe('+213666998877');
+      expect(res.body.data.address.customerPhone2).toBe('+213666998877');
     });
 
     it('21. should reject short/invalid phone numbers', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '0555123', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '0555123', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(400);
     });
 
     it('22. should reject international non-Algerian numbers', async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Test', customerPhone: '+33612345678', customerAddress: 'Addr', wilayaId,
+        customerName: 'Test', customerPhone: '+33612345678', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(400);
     });
@@ -335,7 +335,7 @@ describe('Orders API (e2e)', () => {
     it('23. should generate sequential non-overlapping order numbers under high concurrency', async () => {
       const promises = Array.from({ length: 5 }).map(() => 
         req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-          customerName: 'Concurrency Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+          customerName: 'Concurrency Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
           items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
         })
       );
@@ -355,7 +355,7 @@ describe('Orders API (e2e)', () => {
     let _orderId: string;
     beforeEach(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Warehouse Sec', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Warehouse Sec', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
       orderId = res.body.data.id;
@@ -396,7 +396,7 @@ describe('Orders API (e2e)', () => {
 
     beforeEach(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Lifecycle Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Lifecycle Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 10 }]
       });
       orderId = res.body.data.id;
@@ -550,7 +550,7 @@ describe('Orders API (e2e)', () => {
     let _orderId: string;
     beforeAll(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'Patch Me', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'Patch Me', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
       orderId = res.body.data.id;
@@ -559,17 +559,17 @@ describe('Orders API (e2e)', () => {
     it('41. should safely update order address and name', async () => {
       await req('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf, {
         customerName: 'Patched Name',
-        customerAddress: 'New Address'
+        address: 'New Address'
       }).expect(200);
-      expect(res.body.data.customerName).toBe('Patched Name');
-      expect(res.body.data.customerAddress).toBe('New Address');
+      expect(res.body.data.address.address.customerName).toBe('Patched Name');
+      expect(res.body.data.address.address).toBe('New Address');
     });
     
     it('42. should update and re-normalize customerPhone if provided', async () => {
       await req('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf, {
         customerPhone: '0666112233'
       }).expect(200);
-      expect(res.body.data.customerPhone).toBe('+213666112233');
+      expect(res.body.data.address.customerPhone).toBe('+213666112233');
     });
 
     it('43. should block updates from another tenant (Tenant B)', async () => {
@@ -591,7 +591,7 @@ describe('Orders API (e2e)', () => {
     
     beforeAll(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'SearchMe', customerPhone: '0555999999', customerAddress: 'Addr', wilayaId,
+        customerName: 'SearchMe', customerPhone: '0555999999', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
       baseOrderId = res.body.data.id;
@@ -661,7 +661,7 @@ describe('Orders API (e2e)', () => {
     let _orderId: string;
     beforeAll(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
-        customerName: 'History Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
+        customerName: 'History Test', customerPhone: '0555000000', address: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
       orderId = res.body.data.id;

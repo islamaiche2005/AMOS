@@ -85,7 +85,7 @@ export class AnalyticsService {
         },
       },
       _sum: {
-        totalPrice: true,
+        total: true,
         totalCost: true,
         profit: true,
       },
@@ -94,10 +94,10 @@ export class AnalyticsService {
       },
     });
 
-    const totalRevenue = this.toNumber(realizedOrders._sum.totalPrice);
-    const totalCost = this.toNumber(realizedOrders._sum.totalCost);
-    const totalProfit = this.toNumber(realizedOrders._sum.profit);
-    const deliveredOrdersCount = realizedOrders._count.id;
+    const totalRevenue = this.toNumber((realizedOrders._sum || {}).total);
+    const totalCost = this.toNumber((realizedOrders._sum || {}).totalCost);
+    const totalProfit = this.toNumber((realizedOrders._sum || {}).profit);
+    const deliveredOrdersCount = (realizedOrders._count || {}).id;
     const averageOrderValue = deliveredOrdersCount > 0 ? totalRevenue / deliveredOrdersCount : 0;
 
     return {
@@ -132,7 +132,7 @@ export class AnalyticsService {
       },
       select: {
         deliveredAt: true,
-        totalPrice: true,
+        total: true,
         profit: true,
       }
     });
@@ -178,7 +178,7 @@ export class AnalyticsService {
       if (order.deliveredAt) {
         const key = getBucketKey(order.deliveredAt);
         const b = getBucket(key);
-        b.revenue += this.toNumber(order.totalPrice);
+        b.revenue += this.toNumber(order.total);
         b.profit += this.toNumber(order.profit);
         b.deliveredOrders += 1;
       }

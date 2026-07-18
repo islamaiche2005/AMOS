@@ -1,11 +1,23 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException,  Logger } from '@nestjs/common';
+
+import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { TransitionOrderDto } from './dto/transition-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
-import { OrderStatus, Prisma,  DeliveryType } from '@prisma/client';
+import { OrderStatus, PaymentStatus, Prisma, DeliveryType, AuditAction } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  OrderCreatedEvent,
+  OrderConfirmedEvent,
+  OrderPackedEvent,
+  OrderShippedEvent,
+  OrderDeliveredEvent,
+  OrderCancelledEvent,
+  OrderReturnedEvent,
+  OrderCompletedEvent
+} from './events/order.events';
 
 @Injectable()
 export class OrdersService {
@@ -14,6 +26,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventoryService: InventoryService,
+    private readonly eventEmitter: EventEmitter2
   ) {}
 
   private normalizePhone(phone: string): string {
@@ -23,7 +36,6 @@ export class OrdersService {
     } else if (cleaned.startsWith('0')) {
       cleaned = '213' + cleaned.slice(1);
     } else if (!cleaned.startsWith('213')) {
-       // if it doesn't start with 213, maybe it's missing the code, but we must be strict
        throw new BadRequestException('Invalid phone number format');
     }
     const finalPhone = '+' + cleaned;
@@ -42,30 +54,33 @@ export class OrdersService {
     if (customerPhone2) customerPhone2 = this.normalizePhone(customerPhone2);
 
     const discount = new Decimal(dto.discount || 0);
+    
+    // Default rate check logic bypassed if wilayaId is missing or rate is null
+    let deliveryPrice = new Decimal(0);
+    if (dto.storeShippingProviderId && dto.wilayaId) {
+        const rate = await this.prisma.shippingRate.findUnique({
+          where: {
+            storeShippingProviderId_wilayaId: {
+              storeShippingProviderId: dto.storeShippingProviderId,
+              wilayaId: dto.wilayaId,
+            }
+          }
+        });
 
-    const rate = await this.prisma.shippingRate.findUnique({
-      where: {
-        storeShippingProviderId_wilayaId: {
-          storeShippingProviderId: dto.storeShippingProviderId,
-          wilayaId: dto.wilayaId,
+        if (!rate) {
+          throw new BadRequestException('Shipping rate not configured for the selected wilaya and provider.');
         }
-      }
-    });
 
-    if (!rate) {
-      throw new BadRequestException('Shipping rate not configured for the selected wilaya and provider.');
+        if (dto.deliveryType === DeliveryType.HOME && !rate.homeDeliveryEnabled) {
+          throw new BadRequestException('Home delivery is not enabled for this rate.');
+        }
+        if (dto.deliveryType === DeliveryType.OFFICE && !rate.officeDeliveryEnabled) {
+          throw new BadRequestException('Office delivery is not enabled for this rate.');
+        }
+
+        deliveryPrice = dto.deliveryType === DeliveryType.HOME ? rate.homeDeliveryPrice : rate.officeDeliveryPrice;
     }
 
-    if (dto.deliveryType === DeliveryType.HOME && !rate.homeDeliveryEnabled) {
-      throw new BadRequestException('Home delivery is not enabled for this rate.');
-    }
-    if (dto.deliveryType === DeliveryType.OFFICE && !rate.officeDeliveryEnabled) {
-      throw new BadRequestException('Office delivery is not enabled for this rate.');
-    }
-
-    const deliveryPrice = dto.deliveryType === DeliveryType.HOME ? rate.homeDeliveryPrice : rate.officeDeliveryPrice;
-
-    // Validate products and variants
     const productIds = dto.items.map(i => i.productId);
     const variantIds = dto.items.filter(i => i.productVariantId).map(i => i.productVariantId as string);
 
@@ -102,16 +117,19 @@ export class OrdersService {
 
       let unitPrice = new Decimal((product as unknown as Record<string, any>).variants[0]?.price || 0);
       let unitCost = (product as unknown as Record<string, any>).variants[0]?.costPrice ? new Decimal((product as unknown as Record<string, any>).variants[0].costPrice) : new Decimal(0);
-      let variantSnapshot = null;
-      let skuSnapshot = null;
+      let variantName = null;
+      let sku = null;
+      let barcode = null;
 
       if (item.productVariantId) {
         const variant = (product as unknown as Record<string, any>).variants.find((v: Record<string, unknown>) => v.id === item.productVariantId);
         if (!variant) throw new NotFoundException(`Variant ${item.productVariantId} not found in product ${product.id}`);
         if (variant.price) unitPrice = new Decimal(variant.price);
         if (variant.costPrice) unitCost = new Decimal(variant.costPrice);
-        variantSnapshot = variant;
-        skuSnapshot = variant.sku;
+        
+        variantName = variant.sku || variant.id; 
+        sku = variant.sku;
+        barcode = variant.barcode;
       }
 
       const itemTotalPrice = unitPrice.mul(item.quantity);
@@ -122,21 +140,25 @@ export class OrdersService {
         productId: product.id,
         productVariantId: item.productVariantId,
         productName: product.name,
+        variantName,
+        sku,
+        barcode,
         quantity: item.quantity,
         unitPrice,
         totalPrice: itemTotalPrice,
-        unitCost,
-        variantSnapshot: variantSnapshot as any,
-        skuSnapshot,
+        costPrice: unitCost,
+        currency: 'DZD'
       });
     }
 
-    const totalPrice = subtotal.add(deliveryPrice).sub(discount);
-    if (totalPrice.lt(0)) throw new BadRequestException('Final total cannot be negative');
-    if (discount.gt(subtotal.add(deliveryPrice))) throw new BadRequestException('Discount cannot be greater than subtotal + delivery');
+    const tax = new Decimal(0);
+    const shippingCost = deliveryPrice;
+    const total = subtotal.add(shippingCost).add(tax).sub(discount);
+    
+    if (total.lt(0)) throw new BadRequestException('Final total cannot be negative');
+    if (discount.gt(subtotal.add(shippingCost))) throw new BadRequestException('Discount cannot be greater than subtotal + delivery');
 
     return this.prisma.$transaction(async (tx) => {
-      // 1. Atomic Order Number Generation
       const storeUpdate = await tx.$queryRaw<{nextOrderSeq: number}[]>`
         UPDATE stores SET "nextOrderSeq" = "nextOrderSeq" + 1 
         WHERE id = ${storeId} AND "tenantId" = ${tenantId}
@@ -144,10 +166,6 @@ export class OrdersService {
       `;
       if (!storeUpdate.length) throw new NotFoundException('Store not found');
       
-      const _seqNumber = storeUpdate[0].nextOrderSeq - 1; // Since we default to 1000 and want 1001?
-      // Wait, if it defaults to 1000, the first update will make it 1001, so returning 1001. We use 1001.
-      // The requirement: "nextOrderSeq means the last issued number. Default it accordingly and increment before returning. The first generated sequence must follow the documented design exactly."
-      // So if default is 1000, increment -> 1001, use 1001.
       const orderNumber = `ORD-${storeId.substring(0, 4).toUpperCase()}-${storeUpdate[0].nextOrderSeq}`;
 
       const order = await tx.order.create({
@@ -155,36 +173,59 @@ export class OrdersService {
           tenantId,
           storeId,
           orderNumber,
-          customerName: dto.customerName,
-          customerPhone,
-          customerPhoneRaw,
-          customerPhone2,
-          customerAddress: dto.customerAddress,
-          customerNotes: dto.customerNotes,
-          wilayaId: dto.wilayaId,
+          status: OrderStatus.DRAFT,
+          paymentStatus: PaymentStatus.UNPAID,
           deliveryType: dto.deliveryType,
           storeShippingProviderId: dto.storeShippingProviderId,
           subtotal,
-          deliveryPrice,
           discount,
-          totalPrice,
+          shippingCost,
+          tax,
+          total,
           totalCost,
-          profit: totalPrice.sub(totalCost),
+          profit: total.sub(totalCost),
+          currency: 'DZD',
           source: dto.source,
           externalReference: dto.externalReference,
-          status: OrderStatus.NEW,
+          address: {
+            create: {
+              tenantId,
+              customerName: dto.customerName,
+              customerPhoneRaw,
+              customerPhone,
+              customerPhone2,
+              address: dto.address,
+              deliveryInstructions: dto.deliveryInstructions,
+              wilayaId: dto.wilayaId,
+              communeId: dto.communeId,
+              postalCode: dto.postalCode
+            }
+          },
           items: {
             create: orderItemsData,
           },
           statusHistory: {
             create: {
-              toStatus: OrderStatus.NEW,
+              toStatus: OrderStatus.DRAFT,
               changedBy: membershipId,
             }
           }
         },
-        include: { items: true }
+        include: { items: true, address: true }
       });
+
+      await (tx as any).auditLog.create({
+        data: {
+          action: AuditAction.CREATE,
+          entityType: 'Order',
+          entityId: order.id,
+          membershipId,
+          tenantId,
+          description: `Order created`,
+        }
+      });
+
+      this.eventEmitter.emit('order.created', new OrderCreatedEvent(tenantId, storeId, order.id, order.orderNumber));
 
       return order;
     });
@@ -194,13 +235,19 @@ export class OrdersService {
     const where: Prisma.OrderWhereInput = { tenantId, storeId, deletedAt: null };
 
     if (query.status) where.status = query.status;
+    if (query.paymentStatus) where.paymentStatus = query.paymentStatus;
+    
     if (query.phone) {
-      where.OR = [
-        { customerPhone: { contains: query.phone } },
-        { customerPhoneRaw: { contains: query.phone } },
-      ];
+      where.address = {
+        OR: [
+          { customerPhone: { contains: query.phone } },
+          { customerPhoneRaw: { contains: query.phone } },
+        ]
+      };
     }
     if (query.orderNumber) where.orderNumber = { contains: query.orderNumber, mode: 'insensitive' };
+    if (query.warehouseId) where.warehouseId = query.warehouseId;
+    
     if (query.startDate && query.endDate) {
       where.createdAt = { gte: new Date(query.startDate), lte: new Date(query.endDate) };
     }
@@ -214,6 +261,7 @@ export class OrdersService {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: { createdAt: 'desc' },
+        include: { address: true }
       }),
       this.prisma.order.count({ where }),
     ]);
@@ -224,61 +272,10 @@ export class OrdersService {
   async findOne(tenantId: string, storeId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId, storeId, deletedAt: null },
-      include: { items: true, statusHistory: { orderBy: { createdAt: 'desc' } } },
+      include: { items: true, address: true, statusHistory: { orderBy: { createdAt: 'desc' } }, notes: { orderBy: { createdAt: 'desc' } } },
     });
     if (!order) throw new NotFoundException('Order not found');
     return order;
-  }
-
-  async update(tenantId: string, storeId: string, orderId: string, dto: any) {
-    const order = await this.prisma.order.findFirst({
-      where: { id: orderId, tenantId, storeId, deletedAt: null },
-    });
-    if (!order) throw new NotFoundException('Order not found');
-
-    const updateData: Prisma.OrderUpdateInput = { ...dto };
-    if (dto.customerPhone) {
-      updateData.customerPhone = this.normalizePhone(dto.customerPhone);
-      updateData.customerPhoneRaw = dto.customerPhone; // keep raw in sync if updated explicitly
-    }
-    if (dto.customerPhone2) {
-      updateData.customerPhone2 = this.normalizePhone(dto.customerPhone2);
-    }
-
-    if (dto.storeShippingProviderId || dto.wilayaId || dto.deliveryType || dto.discount !== undefined) {
-      const newWilayaId = dto.wilayaId || order.wilayaId;
-      const newProviderId = dto.storeShippingProviderId || order.storeShippingProviderId;
-      const newDeliveryType = dto.deliveryType || order.deliveryType;
-      const newDiscount = dto.discount !== undefined ? new Decimal(dto.discount) : order.discount;
-
-      const rate = await this.prisma.shippingRate.findUnique({
-        where: {
-          storeShippingProviderId_wilayaId: {
-            storeShippingProviderId: newProviderId,
-            wilayaId: newWilayaId,
-          }
-        }
-      });
-
-      if (!rate) {
-        throw new BadRequestException('Shipping rate not configured for the selected wilaya and provider.');
-      }
-
-      const deliveryPrice = newDeliveryType === 'HOME' ? rate.homeDeliveryPrice : rate.officeDeliveryPrice;
-      const subtotal = order.subtotal;
-      const totalPrice = subtotal.add(deliveryPrice).sub(newDiscount);
-      
-      if (totalPrice.lt(0)) throw new BadRequestException('Final total cannot be negative');
-
-      updateData.deliveryPrice = deliveryPrice;
-      updateData.totalPrice = totalPrice;
-      updateData.profit = totalPrice.sub(order.totalCost || new Decimal(0));
-    }
-
-    return this.prisma.order.update({
-      where: { id: orderId },
-      data: updateData,
-    });
   }
 
   async transition(tenantId: string, storeId: string, orderId: string, dto: TransitionOrderDto, membershipId: string, providedTx?: Prisma.TransactionClient) {
@@ -292,28 +289,30 @@ export class OrdersService {
       const fromStatus = order.status;
       const toStatus = dto.toStatus;
 
-      // Duplicate transition check
       if (fromStatus === toStatus) {
         throw new ConflictException(`Order is already in ${toStatus} status`);
       }
 
-      // Final states check
-      if (fromStatus === OrderStatus.DELIVERED || fromStatus === OrderStatus.CANCELLED || fromStatus === OrderStatus.RETURNED) {
+      if (fromStatus === OrderStatus.COMPLETED || fromStatus === OrderStatus.CANCELLED || fromStatus === OrderStatus.RETURNED || fromStatus === OrderStatus.FAILED) {
         throw new ConflictException(`Cannot transition out of final state ${fromStatus}`);
       }
 
-      // Valid transitions matrix
       const validTransitions: Record<string, OrderStatus[]> = {
-        [OrderStatus.NEW]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
-        [OrderStatus.CONFIRMED]: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
-        [OrderStatus.SHIPPED]: [OrderStatus.DELIVERED, OrderStatus.RETURNED],
+        [OrderStatus.DRAFT]: [OrderStatus.PENDING, OrderStatus.CANCELLED],
+        [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED, OrderStatus.FAILED],
+        [OrderStatus.CONFIRMED]: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
+        [OrderStatus.PROCESSING]: [OrderStatus.PACKED, OrderStatus.CANCELLED],
+        [OrderStatus.PACKED]: [OrderStatus.READY_TO_SHIP, OrderStatus.CANCELLED],
+        [OrderStatus.READY_TO_SHIP]: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+        [OrderStatus.SHIPPED]: [OrderStatus.DELIVERED, OrderStatus.RETURN_REQUESTED, OrderStatus.RETURNED],
+        [OrderStatus.DELIVERED]: [OrderStatus.COMPLETED, OrderStatus.RETURN_REQUESTED, OrderStatus.RETURNED],
+        [OrderStatus.RETURN_REQUESTED]: [OrderStatus.RETURNED, OrderStatus.COMPLETED],
       };
 
       if (!validTransitions[fromStatus] || !validTransitions[fromStatus].includes(toStatus)) {
         throw new BadRequestException(`Invalid transition from ${fromStatus} to ${toStatus}`);
       }
 
-      // Optimistic concurrency control for the transition
       const updateResult = await tx.$executeRaw`
         UPDATE orders SET status = ${toStatus}::"OrderStatus"
         WHERE id = ${orderId} AND status = ${fromStatus}::"OrderStatus"
@@ -322,84 +321,82 @@ export class OrdersService {
         throw new ConflictException('Order state changed concurrently or is invalid');
       }
 
-      const updateData: any = {};
+      const updateData: any = { updatedAt: new Date() };
       let finalWarehouseId = order.warehouseId;
 
-      // CONFIRMED transition rules
       if (toStatus === OrderStatus.CONFIRMED) {
-        if (!dto.warehouseId) throw new BadRequestException('warehouseId is required to transition to CONFIRMED');
-        const warehouse = await tx.warehouse.findFirst({
-          where: { id: dto.warehouseId, tenantId, storeId, isActive: true },
-        });
-        if (!warehouse) throw new NotFoundException('Warehouse not found');
+        if (!dto.warehouseId && !order.warehouseId) throw new BadRequestException('warehouseId is required to transition to CONFIRMED');
         
-        finalWarehouseId = dto.warehouseId;
-        updateData.warehouseId = finalWarehouseId;
+        if (dto.warehouseId) {
+            const warehouse = await tx.warehouse.findFirst({
+            where: { id: dto.warehouseId, tenantId, storeId, isActive: true },
+            });
+            if (!warehouse) throw new NotFoundException('Warehouse not found');
+            finalWarehouseId = dto.warehouseId;
+            updateData.warehouseId = finalWarehouseId;
+        }
+
         updateData.confirmedAt = new Date();
         updateData.confirmerId = membershipId;
 
-        // Reserve stock
         for (const item of order.items) {
           if (item.productVariantId) {
-            await this.inventoryService.reserveStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity);
+            await this.inventoryService.reserveStockTx(tx, tenantId, finalWarehouseId as string, item.productVariantId, item.quantity, membershipId);
           }
         }
-      } else if (order.warehouseId && dto.warehouseId && dto.warehouseId !== order.warehouseId) {
-        // Warehouse cannot silently change after reservation
-        throw new BadRequestException('Warehouse cannot be changed after reservation');
       }
 
-      // CANCELLED from CONFIRMED rule
-      if (toStatus === OrderStatus.CANCELLED && fromStatus === OrderStatus.CONFIRMED) {
-        if (!finalWarehouseId) throw new Error('Warehouse ID missing for reserved order');
-        for (const item of order.items) {
-          if (item.productVariantId) {
-            await this.inventoryService.releaseStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity);
-          }
+      if (toStatus === OrderStatus.CANCELLED) {
+        // If stock was reserved
+        const statusesWithReservedStock: OrderStatus[] = [
+            OrderStatus.CONFIRMED, 
+            OrderStatus.PROCESSING, 
+            OrderStatus.PACKED, 
+            OrderStatus.READY_TO_SHIP
+        ];
+        if (statusesWithReservedStock.includes(fromStatus)) {
+            if (!finalWarehouseId) throw new Error('Warehouse ID missing for reserved order');
+            for (const item of order.items) {
+            if (item.productVariantId) {
+                await this.inventoryService.releaseStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity, membershipId);
+            }
+            }
         }
         updateData.cancelledAt = new Date();
         updateData.cancellationReason = dto.reason;
-      } else if (toStatus === OrderStatus.CANCELLED && fromStatus === OrderStatus.NEW) {
-        updateData.cancelledAt = new Date();
-        updateData.cancellationReason = dto.reason;
       }
 
-      // SHIPPED rule
       if (toStatus === OrderStatus.SHIPPED) {
         if (!finalWarehouseId) throw new Error('Warehouse ID missing for SHIPPED transition');
         for (const item of order.items) {
           if (item.productVariantId) {
-            await this.inventoryService.fulfillReservedStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity);
+            await this.inventoryService.fulfillReservedStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity, membershipId);
           }
         }
         updateData.shippedAt = new Date();
       }
 
-      // DELIVERED rule
       if (toStatus === OrderStatus.DELIVERED) {
         updateData.deliveredAt = new Date();
       }
 
-      // RETURNED rule
       if (toStatus === OrderStatus.RETURNED) {
         if (!finalWarehouseId) throw new Error('Warehouse ID missing for RETURNED transition');
         for (const item of order.items) {
           if (item.productVariantId) {
-            await this.inventoryService.returnStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity);
+            await this.inventoryService.returnStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity, membershipId);
           }
         }
         updateData.returnedAt = new Date();
       }
 
-      // Update order timestamps and warehouse
-      if (Object.keys(updateData).length > 0) {
+      if (Object.keys(updateData).length > 1) { // More than just updatedAt
         await tx.order.update({
           where: { id: orderId },
           data: updateData,
         });
       }
 
-      // Create history
       await tx.orderStatusHistory.create({
         data: {
           orderId,
@@ -410,7 +407,26 @@ export class OrdersService {
         }
       });
 
-      return tx.order.findUnique({ where: { id: orderId } });
+      await (tx as any).auditLog.create({
+        data: {
+          action: AuditAction.STATUS_CHANGE,
+          entityType: 'Order',
+          entityId: orderId,
+          membershipId,
+          tenantId,
+          description: `Status changed from ${fromStatus} to ${toStatus}`,
+        }
+      });
+
+      if (toStatus === OrderStatus.CONFIRMED) this.eventEmitter.emit('order.confirmed', new OrderConfirmedEvent(tenantId, storeId, orderId));
+      if (toStatus === OrderStatus.PACKED) this.eventEmitter.emit('order.packed', new OrderPackedEvent(tenantId, storeId, orderId));
+      if (toStatus === OrderStatus.SHIPPED) this.eventEmitter.emit('order.shipped', new OrderShippedEvent(tenantId, storeId, orderId));
+      if (toStatus === OrderStatus.DELIVERED) this.eventEmitter.emit('order.delivered', new OrderDeliveredEvent(tenantId, storeId, orderId));
+      if (toStatus === OrderStatus.CANCELLED) this.eventEmitter.emit('order.cancelled', new OrderCancelledEvent(tenantId, storeId, orderId, dto.reason));
+      if (toStatus === OrderStatus.RETURNED) this.eventEmitter.emit('order.returned', new OrderReturnedEvent(tenantId, storeId, orderId));
+      if (toStatus === OrderStatus.COMPLETED) this.eventEmitter.emit('order.completed', new OrderCompletedEvent(tenantId, storeId, orderId));
+
+      return tx.order.findUnique({ where: { id: orderId }, include: { address: true } });
     };
 
     if (providedTx) {
@@ -418,5 +434,34 @@ export class OrdersService {
     } else {
       return this.prisma.$transaction(runTransition);
     }
+  }
+
+  async addNote(tenantId: string, storeId: string, orderId: string, content: string, membershipId: string) {
+    const order = await this.prisma.order.findFirst({
+        where: { id: orderId, tenantId, storeId, deletedAt: null },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+
+    const note = await this.prisma.orderNote.create({
+        data: {
+            tenantId,
+            orderId,
+            content,
+            membershipId
+        }
+    });
+
+    await this.prisma.auditLog.create({
+        data: {
+          action: AuditAction.ORDER_NOTE_ADDED,
+          entityType: 'Order',
+          entityId: orderId,
+          membershipId,
+          tenantId,
+          description: `Note added`,
+        }
+    });
+
+    return note;
   }
 }

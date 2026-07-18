@@ -1,14 +1,14 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards, Version } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Version } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
-import { UpdateOrderDto } from './dto/update-order.dto';
-import { TransitionOrderDto } from './dto/transition-order.dto';
+import { TransitionOrderDto, CancelOrderDto, ReturnOrderDto, AddOrderNoteDto } from './dto/transition-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { Permission } from '@amos/shared';
 import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
+import { OrderStatus } from '@prisma/client';
 
 @Controller('stores/:storeId/orders')
 @UseGuards(TenantGuard, StoreAccessGuard)
@@ -49,18 +49,6 @@ export class OrdersController {
   }
 
   @Version('1')
-  @Patch(':id')
-  @RequirePermissions(Permission.ORDERS_EDIT)
-  async update(
-    @CurrentUser() user: Record<string, unknown>,
-    @Param('storeId') storeId: string,
-    @Param('id') id: string,
-    @Body() updateOrderDto: UpdateOrderDto,
-  ) {
-    return this.ordersService.update(user.tenantId as string, storeId as string, id, updateOrderDto);
-  }
-
-  @Version('1')
   @Post(':id/transition')
   @RequirePermissions(Permission.ORDERS_CONFIRM)
   async transition(
@@ -70,5 +58,41 @@ export class OrdersController {
     @Body() transitionOrderDto: TransitionOrderDto,
   ) {
     return this.ordersService.transition(user.tenantId as string, storeId as string, id, transitionOrderDto, user.membershipId as string);
+  }
+
+  @Version('1')
+  @Post(':id/cancel')
+  @RequirePermissions(Permission.ORDERS_CONFIRM)
+  async cancelOrder(
+    @CurrentUser() user: Record<string, unknown>,
+    @Param('storeId') storeId: string,
+    @Param('id') id: string,
+    @Body() cancelOrderDto: CancelOrderDto,
+  ) {
+    return this.ordersService.transition(user.tenantId as string, storeId as string, id, { toStatus: OrderStatus.CANCELLED, reason: cancelOrderDto.reason }, user.membershipId as string);
+  }
+
+  @Version('1')
+  @Post(':id/return')
+  @RequirePermissions(Permission.ORDERS_CONFIRM)
+  async returnOrder(
+    @CurrentUser() user: Record<string, unknown>,
+    @Param('storeId') storeId: string,
+    @Param('id') id: string,
+    @Body() returnOrderDto: ReturnOrderDto,
+  ) {
+    return this.ordersService.transition(user.tenantId as string, storeId as string, id, { toStatus: OrderStatus.RETURNED, reason: returnOrderDto.reason }, user.membershipId as string);
+  }
+
+  @Version('1')
+  @Post(':id/notes')
+  @RequirePermissions(Permission.ORDERS_EDIT)
+  async addNote(
+    @CurrentUser() user: Record<string, unknown>,
+    @Param('storeId') storeId: string,
+    @Param('id') id: string,
+    @Body() addOrderNoteDto: AddOrderNoteDto,
+  ) {
+    return this.ordersService.addNote(user.tenantId as string, storeId as string, id, addOrderNoteDto.content, user.membershipId as string);
   }
 }
