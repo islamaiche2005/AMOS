@@ -4,7 +4,7 @@ import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { hash } from 'bcrypt';
-import { StockMovementType } from '@amos/shared';
+// // import { StockMovementType } from '@amos/shared';
 
 describe('Inventory API (e2e)', () => {
   let app: INestApplication;
@@ -15,9 +15,9 @@ describe('Inventory API (e2e)', () => {
   let userAToken: string;
   let userACsrf: string;
   let warehouseAId: string;
-  let productAId: string;
+  let _productAId: string;
   let variantAId: string;
-  let membershipAId: string;
+  let _membershipAId: string;
 
   let tenantBId: string;
   let storeBId: string;
@@ -94,7 +94,7 @@ describe('Inventory API (e2e)', () => {
     });
     storeAId = storeA.id;
 
-    const userA = await prisma.user.create({
+    await prisma.user.create({
       data: { email: 'inv-usera@example.com', passwordHash: hashedPw, firstName: 'A', lastName: 'A',
         memberships: { 
           create: { 
@@ -106,7 +106,7 @@ describe('Inventory API (e2e)', () => {
       },
       include: { memberships: true }
     });
-    membershipAId = userA.memberships[0].id;
+    _membershipAId = userA.memberships[0].id;
 
     // Login User A
     const loginResA = await request(app.getHttpServer())
@@ -129,7 +129,7 @@ describe('Inventory API (e2e)', () => {
     });
     storeBId = storeB.id;
 
-    const userB = await prisma.user.create({
+    await prisma.user.create({
       data: { email: 'inv-userb@example.com', passwordHash: hashedPw, firstName: 'B', lastName: 'B',
         memberships: { 
           create: { 
@@ -160,7 +160,7 @@ describe('Inventory API (e2e)', () => {
       },
       include: { variants: true }
     });
-    productAId = prodA.id;
+    _productAId = prodA.id;
     variantAId = prodA.variants[0].id;
 
     // Setup products for Tenant B

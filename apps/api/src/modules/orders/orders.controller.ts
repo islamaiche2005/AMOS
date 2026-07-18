@@ -19,56 +19,56 @@ export class OrdersController {
   @Post()
   @RequirePermissions(Permission.ORDERS_CREATE)
   async create(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Body() createOrderDto: CreateOrderDto,
   ) {
-    return this.ordersService.create(user.tenantId, storeId, createOrderDto, user.membershipId);
+    return this.ordersService.create(user.tenantId as string, storeId as string, createOrderDto, user.membershipId as string);
   }
 
   @Version('1')
   @Get()
   @RequirePermissions(Permission.ORDERS_VIEW)
   async findAll(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Query() query: ListOrdersDto,
   ) {
-    return this.ordersService.findAll(user.tenantId, storeId, query);
+    return this.ordersService.findAll(user.tenantId as string, storeId as string, query);
   }
 
   @Version('1')
   @Get(':id')
   @RequirePermissions(Permission.ORDERS_VIEW)
   async findOne(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Param('id') id: string,
   ) {
-    return this.ordersService.findOne(user.tenantId, storeId, id);
+    return this.ordersService.findOne(user.tenantId as string, storeId as string, id);
   }
 
   @Version('1')
   @Patch(':id')
   @RequirePermissions(Permission.ORDERS_EDIT)
   async update(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Param('id') id: string,
     @Body() updateOrderDto: UpdateOrderDto,
   ) {
-    return this.ordersService.update(user.tenantId, storeId, id, updateOrderDto);
+    return this.ordersService.update(user.tenantId as string, storeId as string, id, updateOrderDto);
   }
 
   @Version('1')
   @Post(':id/transition')
   @RequirePermissions(Permission.ORDERS_CONFIRM)
   async transition(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Param('id') id: string,
     @Body() transitionOrderDto: TransitionOrderDto,
   ) {
-    return this.ordersService.transition(user.tenantId, storeId, id, transitionOrderDto, user.membershipId);
+    return this.ordersService.transition(user.tenantId as string, storeId as string, id, transitionOrderDto, user.membershipId as string);
   }
 }

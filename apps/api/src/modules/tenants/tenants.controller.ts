@@ -12,7 +12,7 @@ import { TenantsService } from './tenants.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
-import { AuthenticatedRequest } from '../auth/interfaces/authenticated-request.interface';
+// import { any } from '../auth/interfaces/authenticated-request.interface';
 import { RequireRoles } from '../../common/decorators/roles.decorator';
 
 @Controller('tenants')
@@ -20,7 +20,7 @@ export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) {}
 
   @Post()
-  create(@Body() createTenantDto: CreateTenantDto, @Req() req: AuthenticatedRequest) {
+  create(@Body() createTenantDto: CreateTenantDto, @Req() req: any) {
     return this.tenantsService.create(createTenantDto, req.user.userId);
   }
 
@@ -46,7 +46,7 @@ export class TenantsController {
   inviteMember(
     @Param('id') id: string,
     @Body() dto: InviteMemberDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: any,
   ) {
     return this.tenantsService.inviteMember(id, dto, req.user.userId);
   }

@@ -4,8 +4,8 @@ import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { OrderStatus, ShipmentStatus, DeliveryType } from '@prisma/client';
-import { Permission } from '@amos/shared';
+import { OrderStatus, ShipmentStatus, } from '@prisma/client';
+// import { Permission } from '@amos/shared';
 
 describe('Shipping & Delivery Module (e2e)', () => {
   let app: INestApplication;
@@ -22,13 +22,13 @@ describe('Shipping & Delivery Module (e2e)', () => {
   let warehouseAId: string;
   let wilayaId: string;
   let manualProviderId: string;
-  let otherGlobalProviderId: string;
+  let _otherGlobalProviderId: string;
   let storeProviderId: string;
-  let rateId: string;
+  let _rateId: string;
 
   // Products and Orders
   let productId: string, variantId: string;
-  let orderId: string;
+  let _orderId: string;
 
   beforeAll(async () => {
     try {
@@ -113,7 +113,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
       const otherProvider = await prisma.shippingProvider.create({
         data: { name: 'Yalidine Express', code: 'YALIDINE', isActive: true }
       });
-      otherGlobalProviderId = otherProvider.id;
+      _otherGlobalProviderId = otherProvider.id;
 
       const wilaya = await prisma.wilaya.upsert({
         where: { code: 16 },
@@ -276,7 +276,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
         homeDeliveryEnabled: true,
         officeDeliveryEnabled: false,
       }).expect(200);
-      rateId = res.body.data.id;
+      _rateId = res.body.data.id;
       expect(res.body.data.homeDeliveryPrice).toBe('600');
     });
 

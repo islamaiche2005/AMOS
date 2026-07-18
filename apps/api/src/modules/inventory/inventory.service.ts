@@ -77,7 +77,7 @@ export class InventoryService {
       },
       include: {
         product: {
-          select: { id: true, name: true, slug: true, status: true },
+          select: { id: true, name: true, slug: true, visibility: true },
         },
         inventoryLevels: {
           select: {
@@ -228,7 +228,7 @@ export class InventoryService {
 
   // Internal transaction methods for Phase 6 Orders Lifecycle
   async reserveStockTx(
-    tx: any,
+    tx: Record<string, unknown>,
     tenantId: string,
     warehouseId: string,
     productVariantId: string,
@@ -255,7 +255,7 @@ export class InventoryService {
   }
 
   async releaseStockTx(
-    tx: any,
+    tx: Record<string, unknown>,
     tenantId: string,
     warehouseId: string,
     productVariantId: string,

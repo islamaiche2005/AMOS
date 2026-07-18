@@ -38,9 +38,10 @@ enum OrderStatus {
   CANCELLED
 }
 
-enum ProductStatus {
+enum ProductVisibility {
   DRAFT
-  ACTIVE
+  PRIVATE
+  PUBLIC
   ARCHIVED
 }
 
@@ -431,6 +432,12 @@ model Tenant {
   memberships        TenantMembership[]
   stores             Store[]
   products           Product[]
+  categories         Category[]
+  brands             Brand[]
+  collections        Collection[]
+  tags               Tag[]
+  attributes         Attribute[]
+  attributeValues    AttributeValue[]
   productVariants    ProductVariant[]
   productImages      ProductImage[]
   orders             Order[]
@@ -569,27 +576,217 @@ model Store {
   @@map("stores")
 }
 
+
+// ============================================
+// PHASE 3: CATALOG & TAXONOMIES
+// ============================================
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String
+  description String?
+  parentId    String?
+  parent      Category?  @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryToCategory")
+  
+  metaTitle       String?
+  metaDescription String?
+  canonicalUrl    String?
+  ogTitle         String?
+  ogDescription   String?
+  ogImage         String?
+  twitterTitle    String?
+  twitterDescription String?
+  twitterImage    String?
+
+  tenantId    String
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  products    Product[]
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Brand {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String
+  logoUrl     String?
+  description String?
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  products    Product[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@map("brands")
+}
+
+model Collection {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String
+  description String?
+  isSmart     Boolean  @default(false)
+  ruleSet     Json?
+  
+  metaTitle       String?
+  metaDescription String?
+  canonicalUrl    String?
+  ogTitle         String?
+  ogDescription   String?
+  ogImage         String?
+  twitterTitle    String?
+  twitterDescription String?
+  twitterImage    String?
+
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  products    ProductCollection[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@map("collections")
+}
+
+model Tag {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  products    ProductTag[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@map("tags")
+}
+
+model ProductCollection {
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  assignedAt   DateTime   @default(now())
+
+  @@id([productId, collectionId])
+  @@map("product_collections")
+}
+
+model ProductTag {
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tagId     String
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([productId, tagId])
+  @@map("product_tags")
+}
+
+model Attribute {
+  id          String   @id @default(uuid())
+  name        String
+  type        String   @default("text") // text, color, boolean, number
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  values      AttributeValue[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("attributes")
+}
+
+model AttributeValue {
+  id          String    @id @default(uuid())
+  attributeId String
+  attribute   Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  value       String
+  meta        String?   // For hex codes if type is color, etc.
+  
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  variantLinks VariantAttributeValue[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([attributeId, value])
+  @@index([tenantId])
+  @@map("attribute_values")
+}
+
+model VariantAttributeValue {
+  variantId        String
+  variant          ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attributeValueId String
+  attributeValue   AttributeValue @relation(fields: [attributeValueId], references: [id], onDelete: Restrict)
+
+  @@id([variantId, attributeValueId])
+  @@map("variant_attribute_values")
+}
+
 model Product {
   id          String  @id @default(uuid())
   name        String
   slug        String
   description String?
-  status      ProductStatus @default(DRAFT)
-  price       Decimal @db.Decimal(10, 2)
-  compareAtPrice Decimal? @db.Decimal(10, 2)
-  costPrice   Decimal? @db.Decimal(10, 2)
-  category    String?
-  tags        Json?
+  visibility  ProductVisibility @default(DRAFT)
+  publishedAt DateTime?
+
+  metaTitle       String?
+  metaDescription String?
+  canonicalUrl    String?
+  ogTitle         String?
+  ogDescription   String?
+  ogImage         String?
+  twitterTitle    String?
+  twitterDescription String?
+  twitterImage    String?
+
   metadata    Json?
   
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  brandId     String?
+  brand       Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
+
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   storeId  String
   store    Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
   
-  variants   ProductVariant[]
-  images     ProductImage[]
-  orderItems OrderItem[]
+  collections ProductCollection[]
+  tags        ProductTag[]
+  variants    ProductVariant[]
+  images      ProductImage[]
+  orderItems  OrderItem[]
   
   deletedAt DateTime?
   createdAt DateTime @default(now())
@@ -598,7 +795,9 @@ model Product {
   @@unique([storeId, slug])
   @@index([tenantId])
   @@index([tenantId, storeId])
-  @@index([tenantId, storeId, status])
+  @@index([tenantId, storeId, visibility])
+  @@index([categoryId])
+  @@index([brandId])
   @@map("products")
 }
 
@@ -606,11 +805,21 @@ model ProductVariant {
   id          String  @id @default(uuid())
   sku         String?
   barcode     String?
-  color       String?
-  size        String?
-  price       Decimal? @db.Decimal(10, 2)
+  
+  price       Decimal @db.Decimal(10, 2)
   compareAtPrice Decimal? @db.Decimal(10, 2)
   costPrice   Decimal? @db.Decimal(10, 2)
+  
+  weight      Decimal? @db.Decimal(8, 3)
+  width       Decimal? @db.Decimal(8, 2)
+  height      Decimal? @db.Decimal(8, 2)
+  length      Decimal? @db.Decimal(8, 2)
+  
+  isDigital        Boolean @default(false)
+  requiresShipping Boolean @default(true)
+  isSubscription   Boolean @default(false)
+  
+  position    Int      @default(0)
   isActive    Boolean  @default(true)
   
   productId   String
@@ -618,6 +827,7 @@ model ProductVariant {
   tenantId    String
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   
+  attributeValues VariantAttributeValue[]
   images      ProductImage[]
   inventoryLevels InventoryLevel[]
   stockMovements  StockMovement[]

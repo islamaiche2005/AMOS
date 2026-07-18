@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Request, NotFoundException, NotImplementedException } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Query, UseGuards, NotImplementedException } from '@nestjs/common';
 import { ShipmentsService } from './shipments.service';
 import { TenantGuard } from '../../../common/guards/tenant.guard';
 import { StoreAccessGuard } from '../../../common/guards/store-access.guard';
@@ -14,7 +14,7 @@ import { TransitionShipmentDto } from '../dto/transition-shipment.dto';
 export class ShipmentsController {
   @Get('orders/:orderId/shipments')
   @RequirePermissions(Permission.SHIPMENTS_VIEW)
-  async getByOrder(@CurrentTenant() tenantId: string, @Param('storeId') storeId: string, @Param('orderId') orderId: string) {
+  async getByOrder(@CurrentTenant() _tenantId: string, @Param('storeId') _storeId: string, @Param('orderId') _orderId: string) {
     // Assuming findAll can filter by orderId if we had it, but here we just return not found or a dummy.
     // Wait, let's check what the service supports. The service has no findByOrder.
     throw new NotImplementedException();
@@ -46,7 +46,7 @@ export class ShipmentsController {
     @Param('storeId') storeId: string,
     @Param('shipmentId') id: string
   ) {
-    return this.service.findOne(tenantId, storeId, id);
+    return this.service.findOne(tenantId as string, storeId as string, id);
   }
 
   @Post('orders/:orderId/shipments')
@@ -55,8 +55,8 @@ export class ShipmentsController {
     @CurrentTenant() tenantId: string,
     @Param('storeId') storeId: string,
     @Param('orderId') orderId: string,
-    @CurrentUser() user: any) {
-    return this.service.create(tenantId, storeId, orderId, user.membershipId);
+    @CurrentUser() user: Record<string, unknown>) {
+    return this.service.create(tenantId as string, storeId as string, orderId as string, user.membershipId as string);
   }
 
   @Post('shipments/:shipmentId/transition')
@@ -66,7 +66,7 @@ export class ShipmentsController {
     @Param('storeId') storeId: string,
     @Param('shipmentId') id: string,
     @Body() dto: TransitionShipmentDto,
-    @CurrentUser() user: any) {
-    return this.service.transition(tenantId, storeId, id, dto, user.membershipId);
+    @CurrentUser() user: Record<string, unknown>) {
+    return this.service.transition(tenantId as string, storeId as string, id, dto, user.membershipId as string);
   }
 }

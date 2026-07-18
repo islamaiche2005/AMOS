@@ -1,49 +1,45 @@
-import { IsString, IsNotEmpty, IsOptional, IsNumber, Min, IsEnum, IsJSON, MaxLength } from 'class-validator';
-import { ProductStatus } from '@amos/shared';
+import { IsString, IsOptional, IsEnum, IsNumber, IsBoolean } from 'class-validator';
+import { ProductVisibility } from '@prisma/client';
 
 export class CreateProductDto {
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
   name!: string;
 
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
   slug!: string;
 
   @IsString()
   @IsOptional()
   description?: string;
 
-  @IsEnum(ProductStatus)
+  @IsEnum(ProductVisibility)
   @IsOptional()
-  status?: ProductStatus;
-
-  @IsNumber()
-  @Min(0)
-  price!: number;
-
-  @IsNumber()
-  @Min(0)
-  @IsOptional()
-  compareAtPrice?: number;
-
-  @IsNumber()
-  @Min(0)
-  @IsOptional()
-  costPrice?: number;
+  visibility?: ProductVisibility;
 
   @IsString()
   @IsOptional()
-  @MaxLength(100)
-  category?: string;
+  categoryId?: string;
 
-  @IsJSON()
+  @IsString()
   @IsOptional()
-  tags?: unknown;
+  brandId?: string;
 
-  @IsJSON()
+  @IsNumber()
+  price!: number;
+
+  @IsString()
   @IsOptional()
-  metadata?: unknown;
+  sku?: string;
+
+  @IsString()
+  @IsOptional()
+  barcode?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isDigital?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  requiresShipping?: boolean;
 }

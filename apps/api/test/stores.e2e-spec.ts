@@ -3,15 +3,15 @@ import { INestApplication, VersioningType, ValidationPipe } from '@nestjs/common
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from './../src/prisma/prisma.service';
-import { TenantRole } from '@amos/shared';
-import * as bcrypt from 'bcrypt';
+// import { TenantRole } from '@amos/shared';
+// import * as bcrypt from 'bcrypt';
 
 describe('Stores API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
 
   // We will need these scoped variables to persist state between tests
-  let superAdminToken: string;
+  let _superAdminToken: string;
   let tenantAOwnerToken: string;
   let tenantAUserToken: string;
   let tenantBOwnerToken: string;
@@ -67,8 +67,7 @@ describe('Stores API (e2e)', () => {
     await prisma.store.deleteMany();
 
     // Setup Test Data
-    const passwordHash = await bcrypt.hash('password', 10);
-    
+        
     // Create Plan
     const plan = await prisma.plan.upsert({
       where: { slug: 'test-plan' },
@@ -77,7 +76,7 @@ describe('Stores API (e2e)', () => {
     });
 
     // Create SuperAdmin
-    const admin = await prisma.user.upsert({
+    await prisma.user.upsert({
       where: { email: 'admin@amos-test.dz' },
       update: {},
       create: { email: 'admin@amos-test.dz', passwordHash, firstName: 'A', lastName: 'A', isSuperAdmin: true },
@@ -98,7 +97,7 @@ describe('Stores API (e2e)', () => {
     });
 
     // Create Owner A
-    const ownerA = await prisma.user.upsert({
+    await prisma.user.upsert({
       where: { email: 'ownerA@amos-test.dz' },
       update: {},
       create: { 
@@ -108,7 +107,7 @@ describe('Stores API (e2e)', () => {
     });
 
     // Create User A
-    const userA = await prisma.user.upsert({
+    await prisma.user.upsert({
       where: { email: 'userA@amos-test.dz' },
       update: {},
       create: { 
@@ -125,7 +124,7 @@ describe('Stores API (e2e)', () => {
     });
 
     // Create Owner B
-    const ownerB = await prisma.user.upsert({
+    await prisma.user.upsert({
       where: { email: 'ownerB@amos-test.dz' },
       update: {},
       create: { 

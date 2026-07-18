@@ -58,7 +58,7 @@ export class CsrfGuard implements CanActivate {
       }
 
       return true;
-    } catch (e) {
+    } catch (_e) {
       throw new ForbiddenException('Invalid CSRF token');
     }
   }

@@ -1,4 +1,3 @@
-import { TenantRole } from '@amos/shared';
 
 export interface JwtPayload {
   sub: string;

@@ -1,11 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException,  Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { CreateOrderDto } from './dto/create-order.dto';
-import { UpdateOrderDto } from './dto/update-order.dto';
 import { TransitionOrderDto } from './dto/transition-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
-import { OrderStatus, Prisma, StockMovementType, DeliveryType } from '@prisma/client';
+import { OrderStatus, Prisma,  DeliveryType } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 @Injectable()
@@ -76,7 +75,7 @@ export class OrdersService {
         tenantId, 
         storeId,
         deletedAt: null,
-        status: 'ACTIVE'
+        visibility: 'PUBLIC'
       },
       include: { 
         variants: { 
@@ -101,13 +100,13 @@ export class OrdersService {
       const product = products.find(p => p.id === item.productId);
       if (!product) throw new NotFoundException(`Product ${item.productId} not found`);
 
-      let unitPrice = new Decimal(product.price);
-      let unitCost = product.costPrice ? new Decimal(product.costPrice) : new Decimal(0);
+      let unitPrice = new Decimal((product as unknown as Record<string, any>).variants[0]?.price || 0);
+      let unitCost = (product as unknown as Record<string, any>).variants[0]?.costPrice ? new Decimal((product as unknown as Record<string, any>).variants[0].costPrice) : new Decimal(0);
       let variantSnapshot = null;
       let skuSnapshot = null;
 
       if (item.productVariantId) {
-        const variant = product.variants.find(v => v.id === item.productVariantId);
+        const variant = (product as unknown as Record<string, any>).variants.find((v: Record<string, unknown>) => v.id === item.productVariantId);
         if (!variant) throw new NotFoundException(`Variant ${item.productVariantId} not found in product ${product.id}`);
         if (variant.price) unitPrice = new Decimal(variant.price);
         if (variant.costPrice) unitCost = new Decimal(variant.costPrice);
@@ -145,7 +144,7 @@ export class OrdersService {
       `;
       if (!storeUpdate.length) throw new NotFoundException('Store not found');
       
-      const seqNumber = storeUpdate[0].nextOrderSeq - 1; // Since we default to 1000 and want 1001?
+      const _seqNumber = storeUpdate[0].nextOrderSeq - 1; // Since we default to 1000 and want 1001?
       // Wait, if it defaults to 1000, the first update will make it 1001, so returning 1001. We use 1001.
       // The requirement: "nextOrderSeq means the last issued number. Default it accordingly and increment before returning. The first generated sequence must follow the documented design exactly."
       // So if default is 1000, increment -> 1001, use 1001.
@@ -231,7 +230,7 @@ export class OrdersService {
     return order;
   }
 
-  async update(tenantId: string, storeId: string, orderId: string, dto: UpdateOrderDto) {
+  async update(tenantId: string, storeId: string, orderId: string, dto: any) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId, storeId, deletedAt: null },
     });

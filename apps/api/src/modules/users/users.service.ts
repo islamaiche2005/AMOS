@@ -27,7 +27,7 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    const { passwordHash, ...result } = user;
+    const { passwordHash: _passwordHash, ...result } = user;
     return result;
   }
 
@@ -36,7 +36,7 @@ export class UsersService {
       where: { id: userId },
       data: dto as any,
     });
-    const { passwordHash, ...result } = updated;
+    const { passwordHash: _passwordHash, ...result } = updated;
     return result;
   }
 

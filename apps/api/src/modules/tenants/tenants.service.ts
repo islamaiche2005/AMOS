@@ -100,7 +100,7 @@ export class TenantsService {
   // Role and Permission management methods are moved to IAM modules (roles.service.ts / permissions.service.ts)
   // These are kept as stubs for compilation until routes are fully migrated.
   
-  async updateMemberRole(tenantId: string, membershipId: string, newRole: string) {
+  async updateMemberRole(_tenantId: string, _membershipId: string, _newRole: string) {
     throw new BadRequestException('Use IAM module to manage roles');
   }
 
@@ -122,7 +122,7 @@ export class TenantsService {
     });
   }
 
-  async setMemberPermissions(tenantId: string, membershipId: string, permissions: string[]) {
+  async setMemberPermissions(_tenantId: string, _membershipId: string, _permissions: string[]) {
     throw new BadRequestException('Permissions are now derived from Roles. Assign a role instead.');
   }
 

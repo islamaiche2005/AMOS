@@ -82,10 +82,10 @@ describe('Products API (e2e)', () => {
 
     // Create Users
     const pwd = await hash('password123', 10);
-    const userA = await prisma.user.create({
+    await prisma.user.create({
       data: { email: 'user-a@amos.test', passwordHash: pwd, firstName: 'User', lastName: 'A' },
     });
-    const userB = await prisma.user.create({
+    await prisma.user.create({
       data: { email: 'user-b@amos.test', passwordHash: pwd, firstName: 'User', lastName: 'B' },
     });
 

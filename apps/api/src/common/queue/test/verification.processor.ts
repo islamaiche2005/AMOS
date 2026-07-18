@@ -20,8 +20,8 @@ export class VerificationProcessor extends BaseProcessor<VerificationPayload> {
 
   protected async processPayload(
     payload: VerificationPayload,
-    envelope: JobEnvelope<VerificationPayload>,
-  ): Promise<any> {
+    _envelope: JobEnvelope<VerificationPayload>,
+  ): Promise<Record<string, unknown>> {
     // Log the correlation ID from the CLS context to prove propagation
     const corrId = this.contextService.getCorrelationId();
     this.logger.log(`Processing verification job. Message: ${payload.message} [ContextCorrID:${corrId}]`);

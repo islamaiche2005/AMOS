@@ -1,10 +1,9 @@
-import { Injectable, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
-import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -16,8 +15,8 @@ export class AuthService {
     private prisma: PrismaService,
   ) {}
 
-  async getProfile(user: any) {
-    const userRecord = await this.prisma.user.findUnique({ where: { id: user.userId } });
+  async getProfile(user: Record<string, unknown>) {
+    const userRecord = await this.prisma.user.findUnique({ where: { id: user.userId as string } });
     if (!userRecord) throw new UnauthorizedException();
 
     return {
@@ -28,7 +27,7 @@ export class AuthService {
       avatarUrl: userRecord.avatarUrl,
       preferences: userRecord.preferences,
       memberships: await this.prisma.tenantMembership.findMany({
-        where: { userId: user.userId },
+        where: { userId: user.userId as string },
         include: { tenant: true },
       }),
     };

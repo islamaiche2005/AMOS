@@ -11,11 +11,11 @@ import { Decimal } from '@prisma/client/runtime/library';
 describe('Analytics API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let authService: AuthService;
+  let _authService: AuthService;
 
   let ownerToken: string;
-  let tenantId: string;
-  let storeId: string;
+  let _tenantId: string;
+  let _storeId: string;
   let otherStoreId: string;
   let providerId: string;
   let wilayaId: string;
@@ -40,7 +40,7 @@ describe('Analytics API (e2e)', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
-    authService = app.get(AuthService);
+    _authService = app.get(AuthService);
 
     await prisma.shipmentStatusHistory.deleteMany();
     await prisma.shipment.deleteMany();
@@ -72,7 +72,7 @@ describe('Analytics API (e2e)', () => {
 
     const hashedPw = await hash('TestPassword123!', 10);
 
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: {
         email: 'analytics@example.com',
         passwordHash: hashedPw,

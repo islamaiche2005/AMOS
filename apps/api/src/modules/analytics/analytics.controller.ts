@@ -16,32 +16,32 @@ export class AnalyticsController {
   @Get('overview')
   @RequirePermissions(Permission.ANALYTICS_VIEW)
   getOverview(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Query() dto: GetAnalyticsDto,
   ) {
-    return this.analyticsService.getOverview(user.tenantId, storeId, dto);
+    return this.analyticsService.getOverview(user.tenantId as string, storeId as string, dto);
   }
 
   @Version('1')
   @Get('trends')
   @RequirePermissions(Permission.ANALYTICS_VIEW)
   getTrends(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Query() dto: GetAnalyticsDto,
   ) {
-    return this.analyticsService.getTrends(user.tenantId, storeId, dto);
+    return this.analyticsService.getTrends(user.tenantId as string, storeId as string, dto);
   }
 
   @Version('1')
   @Get('order-status-distribution')
   @RequirePermissions(Permission.ANALYTICS_VIEW)
   getStatusDistribution(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Query() dto: GetAnalyticsDto,
   ) {
-    return this.analyticsService.getStatusDistribution(user.tenantId, storeId, dto);
+    return this.analyticsService.getStatusDistribution(user.tenantId as string, storeId as string, dto);
   }
 }

@@ -12,7 +12,7 @@ describe('Orders API (e2e)', () => {
   
   let tenantAId: string, storeAId: string, userAToken: string, userACsrf: string;
   let warehouseAId: string, warehouseA2Id: string, productAId: string, variantAId: string;
-  let productAInactiveId: string, productADeletedId: string, wilayaId: string;
+  let _productAInactiveId: string, productADeletedId: string, wilayaId: string;
   
   let tenantBId: string, storeBId: string, userBToken: string, userBCsrf: string;
   let warehouseBId: string, variantBId: string;
@@ -73,7 +73,7 @@ describe('Orders API (e2e)', () => {
     const storeA = await prisma.store.create({ data: { name: 'Store A', slug: 'store-a', tenantId: tenantAId, nextOrderSeq: 1000 } });
     storeAId = storeA.id;
 
-    const userA = await prisma.user.create({
+    await prisma.user.create({
       data: { email: 'ord-usera@example.com', passwordHash: hashedPw, firstName: 'A', lastName: 'A',
         memberships: { create: { tenantId: tenantAId, role: 'OWNER', storeAccess: { create: { storeId: storeAId } } } }
       }
@@ -91,7 +91,7 @@ describe('Orders API (e2e)', () => {
     const storeB = await prisma.store.create({ data: { name: 'Store B', slug: 'store-b', tenantId: tenantBId } });
     storeBId = storeB.id;
 
-    const userB = await prisma.user.create({
+    await prisma.user.create({
       data: { email: 'ord-userb@example.com', passwordHash: hashedPw, firstName: 'B', lastName: 'B',
         memberships: { create: { tenantId: tenantBId, role: 'OWNER', storeAccess: { create: { storeId: storeBId } } } }
       }
@@ -122,7 +122,7 @@ describe('Orders API (e2e)', () => {
       data: { tenantId: tenantAId, storeId: storeAId, name: 'Prod Inactive', slug: 'prod-inactive', status: 'ARCHIVED', price: 100,
         variants: { create: { tenantId: tenantAId, sku: 'SKU-INACTIVE', price: 100 } } }
     });
-    productAInactiveId = prodAInactive.id;
+    _productAInactiveId = prodAInactive.id;
 
     const prodADeleted = await prisma.product.create({
       data: { tenantId: tenantAId, storeId: storeAId, name: 'Prod Deleted', slug: 'prod-deleted', status: 'DRAFT', price: 100, deletedAt: new Date(),
@@ -352,7 +352,7 @@ describe('Orders API (e2e)', () => {
   });
 
   describe('Section 6: Warehouse Selection & Anti-Leakage', () => {
-    let orderId: string;
+    let _orderId: string;
     beforeEach(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Warehouse Sec', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
@@ -392,7 +392,7 @@ describe('Orders API (e2e)', () => {
   });
 
   describe('Section 7: Full State Machine & Inventory Lifecycle', () => {
-    let orderId: string;
+    let _orderId: string;
 
     beforeEach(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
@@ -547,7 +547,7 @@ describe('Orders API (e2e)', () => {
   });
 
   describe('Section 8: Order Updates (PATCH)', () => {
-    let orderId: string;
+    let _orderId: string;
     beforeAll(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Patch Me', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
@@ -613,19 +613,19 @@ describe('Orders API (e2e)', () => {
     });
 
     it('47. should search by precise orderNumber', async () => {
-      const searchRes = await req('get', `/api/v1/stores/${storeAId}/orders?orderNumber=${baseOrderNumber}`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/orders?orderNumber=${baseOrderNumber}`, userAToken, userACsrf).expect(200);
       expect(searchRes.body.data.items.length).toBe(1);
       expect(searchRes.body.data.items[0].orderNumber).toBe(baseOrderNumber);
     });
     
     it('48. should filter by normalized customer phone', async () => {
-      const searchRes = await req('get', `/api/v1/stores/${storeAId}/orders?phone=%2B213555999999`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/orders?phone=%2B213555999999`, userAToken, userACsrf).expect(200);
       expect(searchRes.body.data.items.length).toBeGreaterThan(0);
       expect(searchRes.body.data.items.every((o: unknown) => o.customerPhone === '+213555999999')).toBe(true);
     });
     
     it('49. should return empty if filtering by non-existent status', async () => {
-      const searchRes = await req('get', `/api/v1/stores/${storeAId}/orders?status=RETURNED`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/orders?status=RETURNED`, userAToken, userACsrf).expect(200);
       // We haven't left any RETURNED orders in A's db permanently in a way that doesn't conflict, wait we might have. 
       // Actually we did in previous tests. So let's check a non-existent order number instead.
       const searchRes2 = await req('get', `/api/v1/stores/${storeAId}/orders?orderNumber=ORD-XXXX-999999`, userAToken, userACsrf).expect(200);
@@ -643,7 +643,7 @@ describe('Orders API (e2e)', () => {
       const d = new Date();
       const start = new Date(d.getTime() - 100000).toISOString();
       const end = new Date(d.getTime() + 100000).toISOString();
-      const searchRes = await req('get', `/api/v1/stores/${storeAId}/orders?startDate=${start}&endDate=${end}`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/orders?startDate=${start}&endDate=${end}`, userAToken, userACsrf).expect(200);
       expect(searchRes.body.data.items.length).toBeGreaterThan(0); // We've created many orders today
     });
     
@@ -658,7 +658,7 @@ describe('Orders API (e2e)', () => {
   });
 
   describe('Section 10: History Tracking', () => {
-    let orderId: string;
+    let _orderId: string;
     beforeAll(async () => {
       await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'History Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,

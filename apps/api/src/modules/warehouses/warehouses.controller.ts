@@ -17,33 +17,33 @@ export class WarehousesController {
   @Post()
   @RequirePermissions(Permission.INVENTORY_MANAGE)
   create(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Body() createWarehouseDto: CreateWarehouseDto,
   ) {
-    return this.warehousesService.create(user.tenantId, storeId, createWarehouseDto);
+    return this.warehousesService.create(user.tenantId as string, storeId as string, createWarehouseDto);
   }
 
   @Get()
   @RequirePermissions(Permission.INVENTORY_VIEW)
-  findAll(@CurrentUser() user: any, @Param('storeId') storeId: string) {
-    return this.warehousesService.findAll(user.tenantId, storeId);
+  findAll(@CurrentUser() user: Record<string, unknown>, @Param('storeId') storeId: string) {
+    return this.warehousesService.findAll(user.tenantId as string, storeId as string);
   }
 
   @Get(':id')
   @RequirePermissions(Permission.INVENTORY_VIEW)
-  findOne(@CurrentUser() user: any, @Param('storeId') storeId: string, @Param('id') id: string) {
-    return this.warehousesService.findOne(user.tenantId, storeId, id);
+  findOne(@CurrentUser() user: Record<string, unknown>, @Param('storeId') storeId: string, @Param('id') id: string) {
+    return this.warehousesService.findOne(user.tenantId as string, storeId as string, id);
   }
 
   @Patch(':id')
   @RequirePermissions(Permission.INVENTORY_MANAGE)
   update(
-    @CurrentUser() user: any,
+    @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
     @Param('id') id: string,
     @Body() updateWarehouseDto: UpdateWarehouseDto,
   ) {
-    return this.warehousesService.update(user.tenantId, storeId, id, updateWarehouseDto);
+    return this.warehousesService.update(user.tenantId as string, storeId as string, id, updateWarehouseDto);
   }
 }

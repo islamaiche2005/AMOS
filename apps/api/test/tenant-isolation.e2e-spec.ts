@@ -45,7 +45,7 @@ describe('Tenant Isolation & Auth (e2e)', () => {
     const prisma = app.get(PrismaService);
     const jwt = app.get(JwtService);
     
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: {
         email: 'csrf-test@amos.dz',
         passwordHash: 'hash',

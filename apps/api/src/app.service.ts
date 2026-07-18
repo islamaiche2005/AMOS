@@ -11,7 +11,7 @@ export class AppService {
     try {
       const ping = await this.redis.ping();
       queueHealthy = ping === 'PONG';
-    } catch (error) {
+    } catch (_error) {
       queueHealthy = false;
     }
 

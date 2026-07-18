@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Req, Res, Get, UseGuards, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Body, Req, Res, Get,  UnauthorizedException } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -7,7 +7,6 @@ import { ConfigService } from '@nestjs/config';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { CsrfExempt } from '../../common/decorators/csrf.decorator';
-import { AuthenticatedRequest } from './interfaces/authenticated-request.interface';
 import * as crypto from 'crypto';
 
 @Controller('auth')
@@ -82,14 +81,14 @@ export class AuthController {
   }
 
   @Get('me')
-  getProfile(@CurrentUser() user: any) {
+  getProfile(@CurrentUser() user: Record<string, unknown>) {
     return user;
   }
 
   @Post('switch-tenant')
   async switchTenant(
     @Body() dto: SwitchTenantDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: any,
     @Res({ passthrough: true }) res: Response,
   ) {
     const rawRefreshToken = req.cookies['amos-refresh-token'];
@@ -110,7 +109,7 @@ export class AuthController {
 
   @Public()
   @Get('csrf')
-  getCsrfToken(@Req() req: Request) {
+  getCsrfToken(@Req() _req: Request) {
     // Generate a secure CSRF token tied to the session or random
     const token = crypto.randomBytes(32).toString('base64url');
     const secret = this.configService.get<string>('JWT_SECRET');

@@ -1,3 +1,8 @@
+import { CategoriesModule } from './modules/catalog/categories/categories.module';
+import { BrandsModule } from './modules/catalog/brands/brands.module';
+import { CollectionsModule } from './modules/catalog/collections/collections.module';
+import { TagsModule } from './modules/catalog/tags/tags.module';
+import { AttributesModule } from './modules/attributes/attributes.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { 
@@ -40,6 +45,11 @@ import { IamModule } from './modules/iam/iam.module';
 
 @Module({
   imports: [
+    CategoriesModule,
+    BrandsModule,
+    CollectionsModule,
+    TagsModule,
+    AttributesModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '../../.env',
