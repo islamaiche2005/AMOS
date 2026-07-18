@@ -43,6 +43,7 @@ import { QueueModule } from './common/queue/queue.module';
 import { ContextModule } from './common/context/context.module';
 import { IamModule } from './modules/iam/iam.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { CustomersModule } from './modules/customers/customers.module';
 
 @Module({
   imports: [
@@ -87,6 +88,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     RedisModule,
     QueueModule,
     IamModule,
+    CustomersModule,
   ],
   controllers: [AppController],
   providers: [

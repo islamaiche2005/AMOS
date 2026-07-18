@@ -159,6 +159,21 @@ export class OrdersService {
     if (discount.gt(subtotal.add(shippingCost))) throw new BadRequestException('Discount cannot be greater than subtotal + delivery');
 
     return this.prisma.$transaction(async (tx) => {
+      let customer = await tx.customer.findUnique({
+        where: { tenantId_phonePrimary: { tenantId, phonePrimary: customerPhone } }
+      });
+      if (!customer) {
+        customer = await tx.customer.create({
+          data: {
+            tenantId,
+            firstName: dto.customerName.split(' ')[0] || 'Unknown',
+            lastName: dto.customerName.split(' ').slice(1).join(' ') || null,
+            phonePrimary: customerPhone,
+            phoneSecondary: customerPhone2 || null,
+          }
+        });
+      }
+
       const storeUpdate = await tx.$queryRaw<{nextOrderSeq: number}[]>`
         UPDATE stores SET "nextOrderSeq" = "nextOrderSeq" + 1 
         WHERE id = ${storeId} AND "tenantId" = ${tenantId}
@@ -171,6 +186,7 @@ export class OrdersService {
       const order = await tx.order.create({
         data: {
           tenantId,
+          customerId: customer.id,
           storeId,
           orderNumber,
           status: OrderStatus.DRAFT,

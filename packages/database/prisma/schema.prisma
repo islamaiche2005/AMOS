@@ -49,6 +49,13 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum CustomerStatus {
+  ACTIVE
+  BLOCKED
+  BLACKLISTED
+  VIP
+}
+
 enum ProductVisibility {
   DRAFT
   PRIVATE
@@ -140,6 +147,7 @@ model Wilaya {
   nameFr    String
   nameEn    String
   shippingRates ShippingRate[]
+  customerAddresses CustomerAddress[]
   orderAddresses   OrderAddress[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -454,6 +462,7 @@ model Tenant {
   attributeValues    AttributeValue[]
   productVariants    ProductVariant[]
   productImages      ProductImage[]
+  customers          Customer[]
   orders             Order[]
   orderAddresses     OrderAddress[]
   orderNotes         OrderNote[]
@@ -883,6 +892,70 @@ model ProductImage {
   @@map("product_images")
 }
 
+
+model Customer {
+  id              String         @id @default(uuid())
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  status          CustomerStatus @default(ACTIVE)
+  
+  firstName       String
+  lastName        String?
+  email           String?
+  phonePrimary    String
+  phoneSecondary  String?
+  
+  // Statistics
+  totalSpent      Decimal        @default(0) @db.Decimal(10, 2)
+  orderCount      Int            @default(0)
+  successfulOrders Int           @default(0)
+  returnedOrders  Int            @default(0)
+  cancelledOrders Int            @default(0)
+  deliveryRate    Decimal        @default(0) @db.Decimal(5, 2)
+  lastOrderAt     DateTime?
+  
+  tags            Json?
+  notes           String?
+  
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+  
+  orders          Order[]
+  addresses       CustomerAddress[]
+  
+  @@unique([tenantId, phonePrimary])
+  @@index([tenantId])
+  @@index([tenantId, email])
+  @@map("customers")
+}
+
+model CustomerAddress {
+  id                   String   @id @default(uuid())
+  customerId           String
+  customer             Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  
+  label                String?  // e.g., "Home", "Office"
+  recipientName        String
+  phone                String?
+  address              String
+  
+  wilayaId             String
+  wilaya               Wilaya   @relation(fields: [wilayaId], references: [id])
+  communeId            String?
+  postalCode           String?
+  deliveryInstructions String?
+  
+  isDefault            Boolean  @default(false)
+  
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  
+  @@index([customerId])
+  @@map("customer_addresses")
+}
+
 model Order {
   id          String      @id @default(uuid())
   orderNumber String      @unique
@@ -917,6 +990,8 @@ model Order {
   confirmerId String?
   confirmer   TenantMembership? @relation("OrderConfirmer", fields: [confirmerId], references: [id])
   
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id])
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id])
   storeId  String
