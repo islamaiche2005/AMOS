@@ -40,8 +40,18 @@ export class InventoryService {
     return inv;
   }
 
+  async isInventoryEnabled(tenantId: string): Promise<boolean> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { inventoryEnabled: true }
+    });
+    return tenant?.inventoryEnabled ?? true;
+  }
+
   @OnEvent('order.confirmed')
   async handleOrderConfirmed(event: OrderConfirmedEvent) {
+    if (!(await this.isInventoryEnabled(event.tenantId))) return;
+
     const order = await this.prisma.order.findUnique({
       where: { id: event.orderId, tenantId: event.tenantId },
       include: { items: true }
@@ -104,6 +114,8 @@ export class InventoryService {
 
   @OnEvent('order.cancelled')
   async handleOrderCancelled(event: OrderCancelledEvent) {
+    if (!(await this.isInventoryEnabled(event.tenantId))) return;
+
     // Release reservations if any exist for this order
     const reservations = await this.prisma.reservation.findMany({
       where: { tenantId: event.tenantId, referenceId: event.orderId, action: ReservationAction.CREATE }
@@ -161,6 +173,8 @@ export class InventoryService {
 
   @OnEvent('order.shipped')
   async handleOrderShipped(event: OrderShippedEvent) {
+    if (!(await this.isInventoryEnabled(event.tenantId))) return;
+
     const reservations = await this.prisma.reservation.findMany({
       where: { tenantId: event.tenantId, referenceId: event.orderId, action: ReservationAction.CREATE }
     });
