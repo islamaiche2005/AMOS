@@ -67,7 +67,7 @@ export class AuthService {
       };
     }
 
-    let targetMembership = tenantId ? memberships.find(m => m.tenantId === tenantId) : memberships[0];
+    const targetMembership = tenantId ? memberships.find(m => m.tenantId === tenantId) : memberships[0];
     if (!targetMembership) {
       throw new ForbiddenException('Invalid tenant selection');
     }

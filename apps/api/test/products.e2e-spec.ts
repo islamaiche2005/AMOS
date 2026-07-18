@@ -118,20 +118,20 @@ describe('Products API (e2e)', () => {
     await prisma.userStoreAccess.create({ data: { membershipId: memB.id, storeId: storeBId } });
 
     // Login Users
-    let loginA = await request(app.getHttpServer())
+    const loginA = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: 'user-a@amos.test', password: 'password123', tenantId: tenantAId });
     userAToken = loginA.headers['set-cookie'].find(c => c.startsWith('amos-access-token')).split(';')[0];
     
-    let csrfA = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
+    const csrfA = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
     userACsrf = csrfA.body.data.csrfToken;
 
-    let loginB = await request(app.getHttpServer())
+    const loginB = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: 'user-b@amos.test', password: 'password123', tenantId: tenantBId });
     userBToken = loginB.headers['set-cookie'].find(c => c.startsWith('amos-access-token')).split(';')[0];
     
-    let csrfB = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
+    const csrfB = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
     userBCsrf = csrfB.body.data.csrfToken;
   });
 

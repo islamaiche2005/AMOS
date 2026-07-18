@@ -1,6 +1,16 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import configuration from './config/configuration';
+import { 
+  appConfig, 
+  databaseConfig, 
+  redisConfig, 
+  authConfig, 
+  storageConfig, 
+  aiConfig, 
+  deliveryConfig, 
+  notificationsConfig, 
+  validate 
+} from './config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -32,7 +42,17 @@ import { ContextModule } from './common/context/context.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '../../.env',
-      load: [configuration],
+      validate,
+      load: [
+        appConfig,
+        databaseConfig,
+        redisConfig,
+        authConfig,
+        storageConfig,
+        aiConfig,
+        deliveryConfig,
+        notificationsConfig,
+      ],
     }),
     ThrottlerModule.forRoot([{
       ttl: 60000,

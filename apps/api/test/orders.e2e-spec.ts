@@ -82,7 +82,7 @@ describe('Orders API (e2e)', () => {
     const loginResA = await request(app.getHttpServer()).post('/api/v1/auth/login')
       .send({ email: 'ord-usera@example.com', password: 'TestPassword123!', tenantId: tenantAId });
     userAToken = loginResA.headers['set-cookie'].find(c => c.startsWith('amos-access-token')).split(';')[0];
-    let csrfA = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
+    const csrfA = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
     userACsrf = csrfA.body.data.csrfToken;
 
     // Setup Tenant B
@@ -100,7 +100,7 @@ describe('Orders API (e2e)', () => {
     const loginResB = await request(app.getHttpServer()).post('/api/v1/auth/login')
       .send({ email: 'ord-userb@example.com', password: 'TestPassword123!', tenantId: tenantBId });
     userBToken = loginResB.headers['set-cookie'].find(c => c.startsWith('amos-access-token')).split(';')[0];
-    let csrfB = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
+    const csrfB = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
     userBCsrf = csrfB.body.data.csrfToken;
 
     // Setup resources

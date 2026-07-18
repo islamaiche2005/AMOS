@@ -115,7 +115,7 @@ describe('Inventory API (e2e)', () => {
 
     userAToken = loginResA.headers['set-cookie'].find(c => c.startsWith('amos-access-token')).split(';')[0];
     
-    let csrfA = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
+    const csrfA = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
     userACsrf = csrfA.body.data.csrfToken;
 
     // Setup Tenant B
@@ -147,7 +147,7 @@ describe('Inventory API (e2e)', () => {
 
     userBToken = loginResB.headers['set-cookie'].find(c => c.startsWith('amos-access-token')).split(';')[0];
     
-    let csrfB = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
+    const csrfB = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
     userBCsrf = csrfB.body.data.csrfToken;
 
     // Setup products for Tenant A
