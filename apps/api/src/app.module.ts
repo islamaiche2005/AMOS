@@ -44,6 +44,7 @@ import { ContextModule } from './common/context/context.module';
 import { IamModule } from './modules/iam/iam.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { CustomersModule } from './modules/customers/customers.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 
 @Module({
   imports: [
@@ -89,6 +90,7 @@ import { CustomersModule } from './modules/customers/customers.module';
     QueueModule,
     IamModule,
     CustomersModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
   providers: [

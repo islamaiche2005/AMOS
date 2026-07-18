@@ -7,7 +7,8 @@ import { TransitionOrderDto } from './dto/transition-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { OrderStatus, PaymentStatus, Prisma, DeliveryType, AuditAction } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
-import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { PaymentStatusChangedEvent } from '../payments/events/payment.events';
 import {
   OrderCreatedEvent,
   OrderConfirmedEvent,
@@ -219,6 +220,13 @@ export class OrdersService {
           },
           items: {
             create: orderItemsData,
+          },
+          payment: {
+            create: {
+              tenantId,
+              totalAmount: total,
+              outstandingAmount: total,
+            }
           },
           statusHistory: {
             create: {
@@ -479,5 +487,13 @@ export class OrdersService {
     });
 
     return note;
+  }
+
+  @OnEvent('payment.status.changed')
+  async handlePaymentStatusChanged(event: PaymentStatusChangedEvent) {
+    await this.prisma.order.update({
+      where: { id: event.orderId, tenantId: event.tenantId },
+      data: { paymentStatus: event.newStatus as PaymentStatus }
+    });
   }
 }

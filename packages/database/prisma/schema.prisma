@@ -49,6 +49,39 @@ enum PaymentStatus {
   REFUNDED
 }
 
+
+enum PaymentMethod {
+  COD
+  CIB
+  EDAHABIA
+  BANK_TRANSFER
+  CASH
+  OTHER
+}
+
+enum TransactionType {
+  CAPTURE
+  REFUND
+  ADJUSTMENT
+  CHARGEBACK
+  REVERSAL
+  WRITE_OFF
+}
+
+enum TransactionDirection {
+  IN
+  OUT
+}
+
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
 enum CustomerStatus {
   ACTIVE
   BLOCKED
@@ -463,6 +496,8 @@ model Tenant {
   productVariants    ProductVariant[]
   productImages      ProductImage[]
   customers          Customer[]
+  payments           Payment[]
+  paymentTransactions PaymentTransaction[]
   orders             Order[]
   orderAddresses     OrderAddress[]
   orderNotes         OrderNote[]
@@ -1011,6 +1046,7 @@ model Order {
   address       OrderAddress?
   items         OrderItem[]
   statusHistory OrderStatusHistory[]
+  payment       Payment?
   notes         OrderNote[]
   shipments     Shipment[]
   
@@ -1229,4 +1265,57 @@ model StockMovement {
   @@index([productVariantId])
   @@index([createdAt])
   @@map("stock_movements")
+}
+
+
+model Payment {
+  id                String   @id @default(uuid())
+  tenantId          String
+  tenant            Tenant   @relation(fields: [tenantId], references: [id])
+  orderId           String   @unique
+  order             Order    @relation(fields: [orderId], references: [id])
+  currency          String   @default("DZD")
+  totalAmount       Decimal  @db.Decimal(10, 2)
+  capturedAmount    Decimal  @default(0) @db.Decimal(10, 2)
+  refundedAmount    Decimal  @default(0) @db.Decimal(10, 2)
+  netCapturedAmount Decimal  @default(0) @db.Decimal(10, 2)
+  outstandingAmount Decimal  @db.Decimal(10, 2)
+  status            PaymentStatus @default(UNPAID)
+  transactions      PaymentTransaction[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("payments")
+}
+
+model PaymentTransaction {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  paymentId       String
+  payment         Payment  @relation(fields: [paymentId], references: [id])
+  type            TransactionType
+  direction       TransactionDirection
+  method          PaymentMethod
+  amount          Decimal  @db.Decimal(10, 2)
+  currency        String   @default("DZD")
+  exchangeRate    Decimal? @db.Decimal(10, 4)
+  status          TransactionStatus
+  idempotencyKey  String
+  reference       String?
+  gatewayResponse Json?
+  metadata        Json?
+  reason          String?
+  notes           String?
+  createdBy       String?
+  occurredAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId])
+  @@index([paymentId])
+  @@index([reference])
+  @@map("payment_transactions")
 }
