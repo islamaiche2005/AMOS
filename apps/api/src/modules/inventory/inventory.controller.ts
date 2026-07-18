@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { ReceiveInventoryDto } from './dto/receive-inventory.dto';
 import { AdjustInventoryDto } from './dto/adjust-inventory.dto';
+import { UpdateInventorySettingsDto } from './dto/update-inventory-settings.dto';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { PermissionGuard } from '../../common/guards/permission.guard';
@@ -91,6 +92,20 @@ export class InventoryController {
   ) {
     return this.inventoryService.adjustStock(
       user.tenantId as string, storeId as string, warehouseId, variantId, dto, user.membershipId as string
+    );
+  }
+
+  @Post('warehouses/:warehouseId/inventory/:variantId/settings')
+  @RequirePermissions(Permission.INVENTORY_MANAGE)
+  updateSettings(
+    @CurrentUser() user: Record<string, unknown>,
+    @Param('storeId') storeId: string,
+    @Param('warehouseId') warehouseId: string,
+    @Param('variantId') variantId: string,
+    @Body() dto: UpdateInventorySettingsDto,
+  ) {
+    return this.inventoryService.updateSettings(
+      user.tenantId as string, storeId, warehouseId, variantId, dto
     );
   }
 }

@@ -42,6 +42,7 @@ import { RedisModule } from './common/redis/redis.module';
 import { QueueModule } from './common/queue/queue.module';
 import { ContextModule } from './common/context/context.module';
 import { IamModule } from './modules/iam/iam.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { IamModule } from './modules/iam/iam.module';
       ttl: 60000,
       limit: 100,
     }]),
+    EventEmitterModule.forRoot(),
     AuthModule,
     TenantsModule,
     UsersModule,

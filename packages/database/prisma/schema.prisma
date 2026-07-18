@@ -83,6 +83,8 @@ enum AuditAction {
   INVITATION_SENT
   INVITATION_ACCEPTED
   PASSWORD_CHANGED
+  INVENTORY_RECEIVED
+  INVENTORY_ADJUSTED
 }
 
 enum InvitationStatus {
@@ -818,6 +820,7 @@ model ProductVariant {
   isDigital        Boolean @default(false)
   requiresShipping Boolean @default(true)
   isSubscription   Boolean @default(false)
+  defaultLowStockThreshold Int @default(0)
   
   position    Int      @default(0)
   isActive    Boolean  @default(true)
@@ -1027,6 +1030,7 @@ model InventoryLevel {
   id               String   @id @default(uuid())
   quantityOnHand   Int      @default(0)
   quantityReserved Int      @default(0)
+  lowStockThreshold Int?
 
   tenantId         String
   tenant           Tenant   @relation(fields: [tenantId], references: [id])
