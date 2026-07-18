@@ -9,6 +9,10 @@ export class PermissionsService {
    * Resolves all permissions for a given membership ID.
    * Supports caching (to be expanded with Redis).
    */
+  async getTenantPermissions() {
+    return this.prisma.permission.findMany();
+  }
+
   async getPermissionsForMembership(membershipId: string): Promise<string[]> {
     // Basic implementation: fetch directly
     const membershipRoles = await this.prisma.membershipRole.findMany({

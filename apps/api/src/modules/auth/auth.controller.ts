@@ -29,8 +29,7 @@ export class AuthController {
     const ipAddress = req.ip;
 
     const result = await this.authService.login(
-      loginDto.email,
-      loginDto.password,
+      undefined as any,
       loginDto.tenantId,
       deviceInfo,
       ipAddress,

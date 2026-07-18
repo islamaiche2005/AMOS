@@ -19,8 +19,7 @@ export class AuthGuard extends PassportAuthGuard('jwt') {
     return super.canActivate(context);
   }
 
-  handleRequest(err: any, user: any, info: any) {
-    if (err || !user) {
+  handleRequest(err: any, user: any, info: any): any {   if (err || !user) {
       throw err || new UnauthorizedException('Authentication required');
     }
     return user;

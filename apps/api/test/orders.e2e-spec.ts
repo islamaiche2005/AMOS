@@ -26,7 +26,7 @@ describe('Orders API (e2e)', () => {
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.setGlobalPrefix('api');
     
-    const cookieParser = require('cookie-parser');
+    import * as cookieParser from 'cookie-parser';
     app.use(cookieParser());
     
     const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
@@ -150,7 +150,7 @@ describe('Orders API (e2e)', () => {
     wilayaId = wilaya.id;
   }
 
-  const req = (method: 'get' | 'post' | 'patch', url: string, token: string, csrf: string, data?: any) => {
+  const req = (method: 'get' | 'post' | 'patch', url: string, token: string, csrf: string, data?: unknown) => {
     let r = request(app.getHttpServer())[method](url)
       .set('x-csrf-token', csrf)
       .set('Cookie', [token, `csrf-token=${csrf}`]);
@@ -253,7 +253,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('15. should successfully process order with 0 delivery and 0 discount', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }], // Subtotal 100
         deliveryPrice: 0, discount: 0
@@ -262,7 +262,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('16. should calculate server-side totals and entirely ignore malicious client-sent totals', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 3 }], // 300
         deliveryPrice: 100,
@@ -284,7 +284,7 @@ describe('Orders API (e2e)', () => {
 
   describe('Section 4: Phone Normalization Core', () => {
     it('17. should normalize local 0555... format to +213...', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Test', customerPhone: '0555 12 34 56', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
@@ -293,7 +293,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('18. should normalize international 00213... format to +213...', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Test', customerPhone: '00213 555-123456', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
@@ -301,7 +301,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('19. should keep already normalized +213... format as-is', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Test', customerPhone: '+213770123456', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
@@ -309,7 +309,7 @@ describe('Orders API (e2e)', () => {
     });
     
     it('20. should normalize customerPhone2 if provided', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Test', customerPhone: '0555123456', customerPhone2: '0666 99 88 77', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       }).expect(201);
@@ -354,7 +354,7 @@ describe('Orders API (e2e)', () => {
   describe('Section 6: Warehouse Selection & Anti-Leakage', () => {
     let orderId: string;
     beforeEach(async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Warehouse Sec', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
@@ -395,7 +395,7 @@ describe('Orders API (e2e)', () => {
     let orderId: string;
 
     beforeEach(async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Lifecycle Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 10 }]
       });
@@ -549,7 +549,7 @@ describe('Orders API (e2e)', () => {
   describe('Section 8: Order Updates (PATCH)', () => {
     let orderId: string;
     beforeAll(async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'Patch Me', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
@@ -557,7 +557,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('41. should safely update order address and name', async () => {
-      const res = await req('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf, {
+      await req('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf, {
         customerName: 'Patched Name',
         customerAddress: 'New Address'
       }).expect(200);
@@ -566,7 +566,7 @@ describe('Orders API (e2e)', () => {
     });
     
     it('42. should update and re-normalize customerPhone if provided', async () => {
-      const res = await req('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf, {
+      await req('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf, {
         customerPhone: '0666112233'
       }).expect(200);
       expect(res.body.data.customerPhone).toBe('+213666112233');
@@ -590,7 +590,7 @@ describe('Orders API (e2e)', () => {
     let baseOrderId: string;
     
     beforeAll(async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'SearchMe', customerPhone: '0555999999', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
@@ -607,9 +607,9 @@ describe('Orders API (e2e)', () => {
     });
 
     it('46. should filter by status accurately', async () => {
-      const res = await req('get', `/api/v1/stores/${storeAId}/orders?status=NEW`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/orders?status=NEW`, userAToken, userACsrf).expect(200);
       expect(res.body.data.items.length).toBeGreaterThan(0);
-      expect(res.body.data.items.every((o: any) => o.status === 'NEW')).toBe(true);
+      expect(res.body.data.items.every((o: unknown) => o.status === 'NEW')).toBe(true);
     });
 
     it('47. should search by precise orderNumber', async () => {
@@ -621,7 +621,7 @@ describe('Orders API (e2e)', () => {
     it('48. should filter by normalized customer phone', async () => {
       const searchRes = await req('get', `/api/v1/stores/${storeAId}/orders?phone=%2B213555999999`, userAToken, userACsrf).expect(200);
       expect(searchRes.body.data.items.length).toBeGreaterThan(0);
-      expect(searchRes.body.data.items.every((o: any) => o.customerPhone === '+213555999999')).toBe(true);
+      expect(searchRes.body.data.items.every((o: unknown) => o.customerPhone === '+213555999999')).toBe(true);
     });
     
     it('49. should return empty if filtering by non-existent status', async () => {
@@ -660,7 +660,7 @@ describe('Orders API (e2e)', () => {
   describe('Section 10: History Tracking', () => {
     let orderId: string;
     beforeAll(async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/orders`, userAToken, userACsrf, {
         customerName: 'History Test', customerPhone: '0555000000', customerAddress: 'Addr', wilayaId,
         items: [{ productId: productAId, productVariantId: variantAId, quantity: 1 }]
       });
@@ -672,7 +672,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('53. should have appended order status history with notes and timestamps', async () => {
-      const res = await req('get', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/orders/${orderId}`, userAToken, userACsrf).expect(200);
       const history = res.body.data.statusHistory;
       expect(history).toBeDefined();
       expect(history.length).toBe(2); // NEW -> CONFIRMED

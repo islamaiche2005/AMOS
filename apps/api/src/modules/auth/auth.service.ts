@@ -16,9 +16,27 @@ export class AuthService {
     private prisma: PrismaService,
   ) {}
 
+  async getProfile(user: any) {
+    const userRecord = await this.prisma.user.findUnique({ where: { id: user.userId } });
+    if (!userRecord) throw new UnauthorizedException();
+
+    return {
+      id: userRecord.id,
+      email: userRecord.email,
+      firstName: userRecord.firstName,
+      lastName: userRecord.lastName,
+      avatarUrl: userRecord.avatarUrl,
+      preferences: userRecord.preferences,
+      memberships: await this.prisma.tenantMembership.findMany({
+        where: { userId: user.userId },
+        include: { tenant: true },
+      }),
+    };
+  }
+
   async validateJwtPayload(payload: JwtPayload) {
-    const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user || !user.isActive) return null;
+    const userRecord = await this.prisma.user.findUnique({ where: { id: payload.sub } });
+    if (!userRecord || !userRecord.isActive) return null;
 
     if (payload.membershipId) {
       const membership = await this.prisma.tenantMembership.findUnique({ where: { id: payload.membershipId } });
@@ -30,28 +48,55 @@ export class AuthService {
       email: payload.email,
       tenantId: payload.tenantId,
       membershipId: payload.membershipId,
-      /* role removed */
       isSuperAdmin: payload.isSuperAdmin,
     };
   }
 
-  async login(email: string, pass: string, tenantId?: string, deviceInfo?: string, ipAddress?: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
+  async loginWithMembership(user: import('@prisma/client').User, tenantId: string) {
+    const userWithMemberships = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      include: { memberships: { where: { isActive: true, tenantId }, include: { tenant: true } } },
+    });
+
+    if (!userWithMemberships || !userWithMemberships.isActive) {
+      throw new UnauthorizedException('Invalid credentials or tenant');
+    }
+
+    const membership = userWithMemberships.memberships[0];
+    if (!membership) throw new UnauthorizedException('User is not a member of this tenant');
+
+    const payload: JwtPayload = {
+      sub: userWithMemberships.id,
+      email: userWithMemberships.email,
+      isSuperAdmin: userWithMemberships.isSuperAdmin,
+      tenantId: membership.tenantId,
+      membershipId: membership.id,
+    };
+
+    return {
+      accessToken: this.jwtService.sign(payload),
+      user: {
+        id: userWithMemberships.id,
+        email: userWithMemberships.email,
+        firstName: userWithMemberships.firstName,
+        lastName: userWithMemberships.lastName,
+      },
+      tenant: membership.tenant,
+    };
+  }
+
+  async login(user: import('@prisma/client').User, tenantId?: string, deviceInfo?: string, ipAddress?: string) {
+    const userWithMemberships = await this.prisma.user.findUnique({
+      where: { id: user.id },
       include: { memberships: { where: { isActive: true }, include: { tenant: true } } },
     });
 
-    if (!user || !user.isActive || !user.passwordHash) {
+    if (!userWithMemberships || !userWithMemberships.isActive) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const isMatch = await bcrypt.compare(pass, user.passwordHash);
-    if (!isMatch) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const memberships = user.memberships;
-    if (memberships.length === 0 && !user.isSuperAdmin) {
+    const memberships = userWithMemberships.memberships;
+    if (memberships.length === 0 && !userWithMemberships.isSuperAdmin) {
       throw new UnauthorizedException('No active tenant memberships');
     }
 
@@ -79,7 +124,7 @@ export class AuthService {
     return {
       user: {
         id: user.id,
-        email: user.email,
+        email: (user as any).email,
         firstName: user.firstName,
         lastName: user.lastName,
       },
@@ -189,14 +234,14 @@ export class AuthService {
     });
   }
 
-  private async generateTokens(user: any, membership: any, family: string, deviceInfo?: string, ipAddress?: string) {
+  private async generateTokens(user: unknown, membership: unknown, family: string, deviceInfo?: string, ipAddress?: string) {
     const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      tenantId: membership?.tenantId,
-      membershipId: membership?.id,
+      sub: (user as any).id,
+      email: (user as any).email,
+      tenantId: (membership as any)?.tenantId,
+      membershipId: (membership as any)?.id,
       /* role removed */
-      isSuperAdmin: user.isSuperAdmin,
+      isSuperAdmin: (user as any).isSuperAdmin,
     };
 
     const accessToken = this.jwtService.sign(payload);
@@ -210,7 +255,7 @@ export class AuthService {
 
     await this.prisma.refreshSession.create({
       data: {
-        userId: user.id,
+        userId: (user as any).id,
         tokenHash,
         family,
         deviceInfo,

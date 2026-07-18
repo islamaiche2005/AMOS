@@ -23,7 +23,7 @@ describe('Tenant Isolation & Auth (e2e)', () => {
 
     
     // Required for cookie checks
-    const cookieParser = require('cookie-parser');
+    import * as cookieParser from 'cookie-parser';
     app.use(cookieParser());
     
     await app.init();

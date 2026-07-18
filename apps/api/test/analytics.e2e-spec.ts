@@ -29,7 +29,7 @@ describe('Analytics API (e2e)', () => {
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.setGlobalPrefix('api');
 
-    const cookieParser = require('cookie-parser');
+    import * as cookieParser from 'cookie-parser';
     app.use(cookieParser());
 
     const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
@@ -226,7 +226,7 @@ describe('Analytics API (e2e)', () => {
     });
 
     it('should return zeroed metrics for an empty store (200)', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${otherStoreId}/analytics/overview`)
         .set('Cookie', [ownerToken])
         .expect(200);
@@ -238,7 +238,7 @@ describe('Analytics API (e2e)', () => {
     it('should accurately aggregate revenue, cost, and profit for a store with multiple orders (200)', async () => {
       await seedOrders();
 
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeId}/analytics/overview`)
         .set('Cookie', [ownerToken])
         .expect(200);
@@ -267,7 +267,7 @@ describe('Analytics API (e2e)', () => {
       const startDate = yesterday.toISOString();
       const endDate = yesterday.toISOString();
 
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeId}/analytics/overview?startDate=${startDate}&endDate=${endDate}`)
         .set('Cookie', [ownerToken])
         .expect(200);
@@ -290,7 +290,7 @@ describe('Analytics API (e2e)', () => {
 
   describe('GET /stores/:storeId/analytics/trends', () => {
     it('should return accurate time-series arrays grouped by date (200)', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeId}/analytics/trends?interval=day`)
         .set('Cookie', [ownerToken])
         .expect(200);
@@ -298,8 +298,8 @@ describe('Analytics API (e2e)', () => {
       const data = res.body.data;
       expect(Array.isArray(data)).toBe(true);
       
-      const yesterdayData = data.find((d: any) => d.newOrders === 1);
-      const todayData = data.find((d: any) => d.deliveredOrders === 2);
+      const yesterdayData = data.find((d: unknown) => d.newOrders === 1);
+      const todayData = data.find((d: unknown) => d.deliveredOrders === 2);
 
       expect(yesterdayData).toBeDefined();
       expect(todayData).toBeDefined();
@@ -309,16 +309,16 @@ describe('Analytics API (e2e)', () => {
 
   describe('GET /stores/:storeId/analytics/order-status-distribution', () => {
     it('should correctly aggregate the distribution of order statuses (200)', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeId}/analytics/order-status-distribution`)
         .set('Cookie', [ownerToken])
         .expect(200);
 
       const data = res.body.data;
       
-      const delivered = data.find((d: any) => d.status === 'DELIVERED');
-      const returned = data.find((d: any) => d.status === 'RETURNED');
-      const cancelled = data.find((d: any) => d.status === 'CANCELLED');
+      const delivered = data.find((d: unknown) => d.status === 'DELIVERED');
+      const returned = data.find((d: unknown) => d.status === 'RETURNED');
+      const cancelled = data.find((d: unknown) => d.status === 'CANCELLED');
 
       expect(delivered.count).toBe(2);
       expect(delivered.percentage).toBe(50.0);

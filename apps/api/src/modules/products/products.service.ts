@@ -28,6 +28,7 @@ export class ProductsService {
 
     return this.prisma.product.create({
       data: {
+        ...dto as any,
         ...dto,
         tenantId,
         storeId,
@@ -78,7 +79,7 @@ export class ProductsService {
 
     return this.prisma.product.update({
       where: { id },
-      data: dto,
+      data: dto as any,
     });
   }
 
@@ -157,7 +158,7 @@ export class ProductsService {
 
     return this.prisma.productVariant.update({
       where: { id: variantId },
-      data: dto,
+      data: dto as any,
     });
   }
 
@@ -220,7 +221,7 @@ export class ProductsService {
 
     return this.prisma.productImage.update({
       where: { id: imageId },
-      data: dto,
+      data: dto as any,
     });
   }
 

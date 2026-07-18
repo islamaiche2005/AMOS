@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateStoreShippingProviderDto } from '../dto/create-store-shipping-provider.dto';
 import { UpdateStoreShippingProviderDto } from '../dto/update-store-shipping-provider.dto';
@@ -93,14 +93,14 @@ export class ShippingProvidersService {
     });
     if (!provider) throw new NotFoundException('Store shipping provider not found');
 
-    const data: any = { ...dto };
-    delete data.shippingProviderId; // Cannot change global provider ref
-    if (data.settings === undefined) delete data.settings;
-    else if (data.settings === null) data.settings = Prisma.DbNull;
+    const data: unknown = { ...dto };
+    delete (data as any).shippingProviderId; // Cannot change global provider ref
+    if ((data as any).settings === undefined) delete (data as any).settings;
+    else if ((data as any).settings === null) (data as any).settings = Prisma.DbNull;
 
     return this.prisma.storeShippingProvider.update({
       where: { id },
-      data,
+      data: data as any,
       include: { shippingProvider: true }
     });
   }

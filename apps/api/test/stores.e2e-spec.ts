@@ -18,10 +18,10 @@ describe('Stores API (e2e)', () => {
   let csrfTokenA: string;
   let csrfTokenB: string;
 
-  let tenantA: any;
-  let tenantB: any;
-  let storeA: any;
-  let storeB: any;
+  let tenantA: unknown;
+  let tenantB: unknown;
+  let storeA: unknown;
+  let storeB: unknown;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -45,7 +45,7 @@ describe('Stores API (e2e)', () => {
       }),
     );
 
-    const cookieParser = require('cookie-parser');
+    import * as cookieParser from 'cookie-parser';
     app.use(cookieParser());
 
     await app.init();
@@ -177,7 +177,7 @@ describe('Stores API (e2e)', () => {
     });
 
     it('3. Authorized tenant user can create a store', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post('/api/v1/stores')
         .set('Cookie', [`amos-access-token=${tenantAOwnerToken}`])
         .set('x-csrf-token', csrfTokenA)
@@ -230,7 +230,7 @@ describe('Stores API (e2e)', () => {
     });
 
     it('7. Tenant B creates a store (Duplicate slug should be ALLOWED for different tenants)', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post('/api/v1/stores')
         .set('Cookie', [`amos-access-token=${tenantBOwnerToken}`])
         .set('x-csrf-token', csrfTokenB)
@@ -242,7 +242,7 @@ describe('Stores API (e2e)', () => {
     });
 
     it('8. Tenant A cannot list Tenant B stores', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get('/api/v1/stores')
         .set('Cookie', [`amos-access-token=${tenantAOwnerToken}`])
         .expect(200);
@@ -279,7 +279,7 @@ describe('Stores API (e2e)', () => {
     it('12. User with no access cannot list store', async () => {
       // User A (MANAGER) does NOT have UserStoreAccess to Store A yet because Owner created it.
       // Owner must grant access, but we didn't grant access in this test.
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get('/api/v1/stores')
         .set('Cookie', [`amos-access-token=${tenantAUserToken}`])
         .expect(200);

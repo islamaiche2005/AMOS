@@ -4,7 +4,7 @@ import { TenantGuard } from '../../../common/guards/tenant.guard';
 import { StoreAccessGuard } from '../../../common/guards/store-access.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { CurrentTenant } from '../../../common/decorators/tenant.decorator';
-import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+
 import { Permission } from '@amos/shared';
 import { CreateStoreShippingProviderDto } from '../dto/create-store-shipping-provider.dto';
 import { UpdateStoreShippingProviderDto } from '../dto/update-store-shipping-provider.dto';
@@ -16,7 +16,7 @@ export class ShippingProvidersController {
   @Get('stores/:storeId/shipping/providers/:id')
   @RequirePermissions(Permission.SHIPPING_VIEW)
   getStoreProvider(@CurrentTenant() tenantId: string, @Param('storeId') storeId: string, @Param('id') id: string) {
-    return this.service.findAllStoreProviders(tenantId, storeId, {} as any).then(res => {
+    return this.service.findAllStoreProviders(tenantId, storeId, {} as ListShippingDto).then(res => {
       const match = res.items.find(x => x.id === id);
       if (!match) throw new NotFoundException('Provider not found');
       return { data: match };

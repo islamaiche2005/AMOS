@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateShippingRateDto } from '../dto/create-shipping-rate.dto';
 import { UpdateShippingRateDto } from '../dto/update-shipping-rate.dto';

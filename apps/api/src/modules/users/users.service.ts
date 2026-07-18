@@ -34,7 +34,7 @@ export class UsersService {
   async updateProfile(userId: string, dto: UpdateProfileDto) {
     const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: dto,
+      data: dto as any,
     });
     const { passwordHash, ...result } = updated;
     return result;

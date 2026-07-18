@@ -37,7 +37,7 @@ describe('Inventory API (e2e)', () => {
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.setGlobalPrefix('api');
     
-    const cookieParser = require('cookie-parser');
+    import * as cookieParser from 'cookie-parser';
     app.use(cookieParser());
     
     const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
@@ -177,7 +177,7 @@ describe('Inventory API (e2e)', () => {
   }
 
   // Helper for requests
-  const req = (method: 'get' | 'post' | 'patch', url: string, token: string, csrf: string, data?: any) => {
+  const req = (method: 'get' | 'post' | 'patch', url: string, token: string, csrf: string, data?: unknown) => {
     let r = request(app.getHttpServer())[method](url)
       .set('x-csrf-token', csrf)
       .set('Cookie', [token, `csrf-token=${csrf}`]);
@@ -187,7 +187,7 @@ describe('Inventory API (e2e)', () => {
 
   describe('Warehouses', () => {
     it('1. should create a warehouse successfully (Tenant A)', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/warehouses`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/warehouses`, userAToken, userACsrf, {
         name: 'Main Warehouse',
         code: 'WH-01'
       }).expect(201);
@@ -206,7 +206,7 @@ describe('Inventory API (e2e)', () => {
     });
 
     it('3. should allow same warehouse code in different store', async () => {
-      const res = await req('post', `/api/v1/stores/${storeBId}/warehouses`, userBToken, userBCsrf, {
+      await req('post', `/api/v1/stores/${storeBId}/warehouses`, userBToken, userBCsrf, {
         name: 'Main B',
         code: 'WH-01'
       }).expect(201);
@@ -221,7 +221,7 @@ describe('Inventory API (e2e)', () => {
 
   describe('Inventory Receiving', () => {
     it('5. should receive stock for variant A in warehouse A', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/warehouses/${warehouseAId}/inventory/${variantAId}/receive`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/warehouses/${warehouseAId}/inventory/${variantAId}/receive`, userAToken, userACsrf, {
         quantity: 100,
         reason: 'Initial load'
       }).expect(201);
@@ -254,7 +254,7 @@ describe('Inventory API (e2e)', () => {
 
   describe('Inventory Adjustment', () => {
     it('9. should adjust out stock', async () => {
-      const res = await req('post', `/api/v1/stores/${storeAId}/warehouses/${warehouseAId}/inventory/${variantAId}/adjust`, userAToken, userACsrf, {
+      await req('post', `/api/v1/stores/${storeAId}/warehouses/${warehouseAId}/inventory/${variantAId}/adjust`, userAToken, userACsrf, {
         type: 'ADJUSTMENT_OUT',
         quantity: 20,
         reason: 'Damaged'
@@ -274,7 +274,7 @@ describe('Inventory API (e2e)', () => {
     });
 
     it('11. should fetch movements accurately', async () => {
-      const res = await req('get', `/api/v1/stores/${storeAId}/warehouses/${warehouseAId}/movements`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/warehouses/${warehouseAId}/movements`, userAToken, userACsrf).expect(200);
       expect(res.body.data.length).toBe(2);
       expect(res.body.data[0].type).toBe('ADJUSTMENT_OUT'); // Ordered by desc
       expect(res.body.data[1].type).toBe('RECEIPT');
@@ -283,7 +283,7 @@ describe('Inventory API (e2e)', () => {
 
   describe('Barcode Lookup', () => {
     it('12. should lookup by barcode and return inventory summary', async () => {
-      const res = await req('get', `/api/v1/stores/${storeAId}/catalog/barcode/BAR-A1`, userAToken, userACsrf).expect(200);
+      await req('get', `/api/v1/stores/${storeAId}/catalog/barcode/BAR-A1`, userAToken, userACsrf).expect(200);
       expect(res.body.data.id).toBe(variantAId);
       expect(res.body.data.inventoryLevels).toBeDefined();
       expect(res.body.data.inventoryLevels[0].quantityOnHand).toBe(80);

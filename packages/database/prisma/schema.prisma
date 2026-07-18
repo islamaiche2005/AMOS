@@ -22,6 +22,8 @@ enum AuthProvider {
   MICROSOFT
   GITHUB
   SSO
+  PASSKEY
+  LDAP
 }
 
 enum OrderStatus {

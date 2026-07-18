@@ -40,7 +40,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
       app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
       app.setGlobalPrefix('api');
 
-      const cookieParser = require('cookie-parser');
+      import * as cookieParser from 'cookie-parser';
       app.use(cookieParser());
 
       const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
@@ -171,19 +171,19 @@ describe('Shipping & Delivery Module (e2e)', () => {
     if (app) await app.close();
   });
 
-  const reqA = (method: 'get' | 'post' | 'patch', url: string, data?: any) => {
+  const reqA = (method: 'get' | 'post' | 'patch', url: string, data?: unknown) => {
     let r = request(app.getHttpServer())[method](url).set('x-csrf-token', csrfTokenA).set('Cookie', [tokenA, `csrf-token=${csrfTokenA}`]);
     if (data) r = r.send(data);
     return r;
   };
 
-  const reqB = (method: 'get' | 'post' | 'patch', url: string, data?: any) => {
+  const reqB = (method: 'get' | 'post' | 'patch', url: string, data?: unknown) => {
     let r = request(app.getHttpServer())[method](url).set('x-csrf-token', csrfTokenB).set('Cookie', [tokenB, `csrf-token=${csrfTokenB}`]);
     if (data) r = r.send(data);
     return r;
   };
   
-  const reqNoPerm = (method: 'get' | 'post' | 'patch', url: string, data?: any) => {
+  const reqNoPerm = (method: 'get' | 'post' | 'patch', url: string, data?: unknown) => {
     let r = request(app.getHttpServer())[method](url).set('x-csrf-token', noPermCsrf).set('Cookie', [noPermToken, `csrf-token=${noPermCsrf}`]);
     if (data) r = r.send(data);
     return r;
@@ -213,17 +213,17 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
   describe('Section 2: Shipping Providers Registry & Store Configuration', () => {
     it('6. should list global shipping providers with manual provider', async () => {
-      const res = await reqA('get', '/api/v1/shipping/providers').expect(200);
+      await reqA('get', '/api/v1/shipping/providers').expect(200);
       expect(res.body.data.items).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'MANUAL' })]));
     });
 
     it('7. should search global providers', async () => {
-      const res = await reqA('get', '/api/v1/shipping/providers?search=YALIDINE').expect(200);
+      await reqA('get', '/api/v1/shipping/providers?search=YALIDINE').expect(200);
       expect(res.body.data.items[0].code).toBe('YALIDINE');
     });
 
     it('8. should add a global provider to store', async () => {
-      const res = await reqA('post', `/api/v1/stores/${storeAId}/shipping/providers`, {
+      await reqA('post', `/api/v1/stores/${storeAId}/shipping/providers`, {
         shippingProviderId: manualProviderId,
         displayName: 'My Manual Delivery',
       }).expect(201);
@@ -236,17 +236,17 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('10. should list store providers', async () => {
-      const res = await reqA('get', `/api/v1/stores/${storeAId}/shipping/providers`).expect(200);
+      await reqA('get', `/api/v1/stores/${storeAId}/shipping/providers`).expect(200);
       expect(res.body.data.items.length).toBe(1);
     });
 
     it('11. should update store provider display name', async () => {
-      const res = await reqA('patch', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}`, { displayName: 'Updated Delivery' }).expect(200);
+      await reqA('patch', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}`, { displayName: 'Updated Delivery' }).expect(200);
       expect(res.body.data.displayName).toBe('Updated Delivery');
     });
 
     it('12. should deactivate store provider', async () => {
-      const res = await reqA('patch', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}`, { isActive: false }).expect(200);
+      await reqA('patch', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}`, { isActive: false }).expect(200);
       expect(res.body.data.isActive).toBe(false);
       
       // Reactivate it for later tests
@@ -269,7 +269,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('15. should create shipping rate successfully', async () => {
-      const res = await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
+      await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
         wilayaId,
         homeDeliveryPrice: 600,
         officeDeliveryPrice: 400,
@@ -281,7 +281,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('16. should update existing rate through idempotent upsert', async () => {
-      const res = await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
+      await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
         wilayaId, homeDeliveryPrice: 800, officeDeliveryPrice: 600
       }).expect(200);
       expect(res.body.data.wilayaId).toBe(wilayaId);
@@ -290,12 +290,12 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('17. should list shipping rates', async () => {
-      const res = await reqA('get', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates`).expect(200);
+      await reqA('get', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates`).expect(200);
       expect(res.body.data.items.length).toBe(1);
     });
 
     it('18. should update shipping rate prices', async () => {
-      const res = await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
+      await reqA('put', `/api/v1/stores/${storeAId}/shipping/providers/${storeProviderId}/rates/${wilayaId}`, {
         wilayaId,
         homeDeliveryPrice: 700,
         officeDeliveryPrice: 600,
@@ -339,7 +339,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('23. should create order and server-side calculate deliveryPrice', async () => {
-      const res = await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
+      await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
         customerName: 'Test', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, 
         deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
@@ -358,7 +358,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
         wilayaId: wilaya2.id, homeDeliveryPrice: 900, officeDeliveryPrice: 900
       }).expect(200);
 
-      const res = await reqA('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, {
+      await reqA('patch', `/api/v1/stores/${storeAId}/orders/${orderId}`, {
         wilayaId: wilaya2.id
       }).expect(200);
 
@@ -400,7 +400,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
 
     it('27. should fail shipment creation if order is not CONFIRMED', async () => {
       // Create a NEW order
-      const res = await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
+      await reqA('post', `/api/v1/stores/${storeAId}/orders`, {
         customerName: 'Test2', customerPhone: '0555555555', customerAddress: '123 Test St', wilayaId, deliveryType: 'HOME', storeShippingProviderId: storeProviderId,
         items: [{ productId, productVariantId: variantId, quantity: 1 }]
       }).expect(201);
@@ -409,13 +409,13 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('28. should successfully create shipment from CONFIRMED order', async () => {
-      const res = await reqA('post', `/api/v1/stores/${storeAId}/orders/${orderId}/shipments`).expect(201);
+      await reqA('post', `/api/v1/stores/${storeAId}/orders/${orderId}/shipments`).expect(201);
       shipmentId = res.body.data.id;
       expect(res.body.data.status).toBe(ShipmentStatus.PENDING);
     });
 
     it('29. should preserve snapshots (providerSnapshot, wilayaSnapshot) on shipment', async () => {
-      const res = await reqA('get', `/api/v1/stores/${storeAId}/shipments/${shipmentId}`).expect(200);
+      await reqA('get', `/api/v1/stores/${storeAId}/shipments/${shipmentId}`).expect(200);
       expect(res.body.data.providerSnapshot).toBeDefined();
       expect(res.body.data.wilayaSnapshot).toBeDefined();
       expect(res.body.data.deliveryPrice).toBe('700'); // Copied from order
@@ -426,13 +426,13 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('31. should list shipments with pagination', async () => {
-      const res = await reqA('get', `/api/v1/stores/${storeAId}/shipments?page=1&limit=5`).expect(200);
+      await reqA('get', `/api/v1/stores/${storeAId}/shipments?page=1&limit=5`).expect(200);
       expect(res.body.data.items.length).toBeGreaterThanOrEqual(1);
       expect(res.body.data.total).toBeGreaterThanOrEqual(1);
     });
 
     it('32. should transition PENDING -> CREATED', async () => {
-      const res = await reqA('post', `/api/v1/stores/${storeAId}/shipments/${shipmentId}/transition`, {
+      await reqA('post', `/api/v1/stores/${storeAId}/shipments/${shipmentId}/transition`, {
         toStatus: ShipmentStatus.CREATED, trackingNumber: 'TRK-1'
       }).expect(201);
       expect(res.body.data.status).toBe(ShipmentStatus.CREATED);
@@ -482,7 +482,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('38. should check immutable ShipmentStatusHistory', async () => {
-      const res = await reqA('get', `/api/v1/stores/${storeAId}/shipments/${shipmentId}`).expect(200);
+      await reqA('get', `/api/v1/stores/${storeAId}/shipments/${shipmentId}`).expect(200);
       expect(res.body.data.statusHistory.length).toBe(4); // PENDING, CREATED, IN_TRANSIT, DELIVERED
       expect(res.body.data.statusHistory[0].toStatus).toBe('DELIVERED');
     });
@@ -512,7 +512,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     });
 
     it('41. should allow creating a new shipment for the order since old is FAILED (not active)', async () => {
-      const res = await reqA('post', `/api/v1/stores/${storeAId}/orders/${failOrderId}/shipments`).expect(201);
+      await reqA('post', `/api/v1/stores/${storeAId}/orders/${failOrderId}/shipments`).expect(201);
       expect(res.body.data.status).toBe(ShipmentStatus.PENDING);
     });
 
@@ -632,7 +632,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
     
     it('53. should fetch single shipment with populated history', async () => {
       const s = await prisma.shipment.findFirst({ where: { storeId: storeAId } });
-      const res = await reqA('get', `/api/v1/stores/${storeAId}/shipments/${s!.id}`).expect(200);
+      await reqA('get', `/api/v1/stores/${storeAId}/shipments/${s!.id}`).expect(200);
       expect(res.body.data.statusHistory).toBeInstanceOf(Array);
     });
 
@@ -690,7 +690,7 @@ describe('Shipping & Delivery Module (e2e)', () => {
       const s = await reqA('post', `/api/v1/stores/${storeAId}/orders/${o.body.data.id}/shipments`).expect(201);
       await reqA('post', `/api/v1/stores/${storeAId}/shipments/${s.body.data.id}/transition`, { toStatus: ShipmentStatus.CREATED, trackingNumber: 'MY-UNIQUE-TRK-777' });
 
-      const res = await reqA('get', `/api/v1/stores/${storeAId}/shipments?search=777`).expect(200);
+      await reqA('get', `/api/v1/stores/${storeAId}/shipments?search=777`).expect(200);
       expect(res.body.data.items.length).toBeGreaterThanOrEqual(1);
       expect(res.body.data.items[0].trackingNumber).toBe('MY-UNIQUE-TRK-777');
     });

@@ -41,9 +41,9 @@ export class CreateProductDto {
 
   @IsJSON()
   @IsOptional()
-  tags?: any;
+  tags?: unknown;
 
   @IsJSON()
   @IsOptional()
-  metadata?: any;
+  metadata?: unknown;
 }

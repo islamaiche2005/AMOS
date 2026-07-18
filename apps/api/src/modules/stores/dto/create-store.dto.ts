@@ -23,5 +23,5 @@ export class CreateStoreDto {
   url?: string;
 
   @IsOptional()
-  settings?: any;
+  settings?: unknown;
 }

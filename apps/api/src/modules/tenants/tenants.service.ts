@@ -46,7 +46,7 @@ export class TenantsService {
   async update(tenantId: string, dto: UpdateTenantDto) {
     return this.prisma.tenant.update({
       where: { id: tenantId },
-      data: dto,
+      data: dto as any,
     });
   }
 

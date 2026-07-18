@@ -156,14 +156,14 @@ export class InventoryService {
     return this.prisma.$transaction(async (tx) => {
       // Upsert pattern for first-receipt concurrency:
       // Insert 0 row on conflict do nothing.
-      await tx.$executeRaw`
+      await (tx as any).$executeRaw`
         INSERT INTO inventory_levels ("id", "quantityOnHand", "quantityReserved", "tenantId", "warehouseId", "productVariantId", "createdAt", "updatedAt")
         VALUES (gen_random_uuid(), 0, 0, ${tenantId}, ${warehouseId}, ${productVariantId}, NOW(), NOW())
         ON CONFLICT ("warehouseId", "productVariantId") DO NOTHING;
       `;
 
       // Pessimistic lock
-      const lockedRows = await tx.$queryRaw<any[]>`
+      const lockedRows = await (tx as any).$queryRaw<any[]>`
         SELECT * FROM inventory_levels 
         WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId}
         FOR UPDATE;
@@ -188,7 +188,7 @@ export class InventoryService {
       }
 
       // Update the locked row explicitly
-      await tx.$executeRaw`
+      await (tx as any).$executeRaw`
         UPDATE inventory_levels 
         SET "quantityOnHand" = ${quantityAfter}, "updatedAt" = NOW()
         WHERE "id" = ${current.id};
@@ -234,7 +234,7 @@ export class InventoryService {
     productVariantId: string,
     quantity: number,
   ) {
-    const lockedRows = await tx.$queryRaw<any[]>`
+    const lockedRows = await (tx as any).$queryRaw<any[]>`
       SELECT * FROM inventory_levels 
       WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
       FOR UPDATE;
@@ -247,7 +247,7 @@ export class InventoryService {
       throw new BadRequestException(`Insufficient unreserved stock for variant ${productVariantId}`);
     }
 
-    await tx.$executeRaw`
+    await (tx as any).$executeRaw`
       UPDATE inventory_levels 
       SET "quantityReserved" = ${newReserved}, "updatedAt" = NOW()
       WHERE "id" = ${current.id};
@@ -261,7 +261,7 @@ export class InventoryService {
     productVariantId: string,
     quantity: number,
   ) {
-    const lockedRows = await tx.$queryRaw<any[]>`
+    const lockedRows = await (tx as any).$queryRaw<any[]>`
       SELECT * FROM inventory_levels 
       WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
       FOR UPDATE;
@@ -271,7 +271,7 @@ export class InventoryService {
     const current = lockedRows[0];
     const newReserved = Math.max(0, current.quantityReserved - quantity);
 
-    await tx.$executeRaw`
+    await (tx as any).$executeRaw`
       UPDATE inventory_levels 
       SET "quantityReserved" = ${newReserved}, "updatedAt" = NOW()
       WHERE "id" = ${current.id};
@@ -279,13 +279,13 @@ export class InventoryService {
   }
 
   async fulfillReservedStockTx(
-    tx: any,
+    tx: unknown,
     tenantId: string,
     warehouseId: string,
     productVariantId: string,
     quantity: number,
   ) {
-    const lockedRows = await tx.$queryRaw<any[]>`
+    const lockedRows = await (tx as any).$queryRaw<any[]>`
       SELECT * FROM inventory_levels 
       WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
       FOR UPDATE;
@@ -296,7 +296,7 @@ export class InventoryService {
     const newReserved = Math.max(0, current.quantityReserved - quantity);
     const newOnHand = Math.max(0, current.quantityOnHand - quantity);
 
-    await tx.$executeRaw`
+    await (tx as any).$executeRaw`
       UPDATE inventory_levels 
       SET "quantityReserved" = ${newReserved}, "quantityOnHand" = ${newOnHand}, "updatedAt" = NOW()
       WHERE "id" = ${current.id};
@@ -304,13 +304,13 @@ export class InventoryService {
   }
 
   async returnStockTx(
-    tx: any,
+    tx: unknown,
     tenantId: string,
     warehouseId: string,
     productVariantId: string,
     quantity: number,
   ) {
-    const lockedRows = await tx.$queryRaw<any[]>`
+    const lockedRows = await (tx as any).$queryRaw<any[]>`
       SELECT * FROM inventory_levels 
       WHERE "warehouseId" = ${warehouseId} AND "productVariantId" = ${productVariantId} AND "tenantId" = ${tenantId}
       FOR UPDATE;
@@ -320,7 +320,7 @@ export class InventoryService {
     const current = lockedRows[0];
     const newOnHand = current.quantityOnHand + quantity;
 
-    await tx.$executeRaw`
+    await (tx as any).$executeRaw`
       UPDATE inventory_levels 
       SET "quantityOnHand" = ${newOnHand}, "updatedAt" = NOW()
       WHERE "id" = ${current.id};

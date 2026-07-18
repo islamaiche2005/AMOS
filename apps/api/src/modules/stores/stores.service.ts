@@ -99,7 +99,7 @@ export class StoresService {
 
     return this.prisma.store.update({
       where: { id: store.id },
-      data: dto,
+      data: dto as any,
     });
   }
 

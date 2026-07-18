@@ -94,8 +94,8 @@ export class ShipmentsService {
           recipientNameSnapshot: order.customerName,
           recipientPhoneSnapshot: order.customerPhone,
           addressSnapshot: order.customerAddress,
-          wilayaSnapshot: wilaya as any,
-          providerSnapshot: storeProvider as any,
+          wilayaSnapshot: wilaya as unknown as Prisma.InputJsonValue,
+          providerSnapshot: storeProvider as unknown as Prisma.InputJsonValue,
           statusHistory: {
             create: {
               toStatus: ShipmentStatus.PENDING,

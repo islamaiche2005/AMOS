@@ -92,7 +92,7 @@ export class OrdersService {
       throw new NotFoundException('One or more products not found in this store');
     }
 
-    const orderItemsData: any[] = [];
+    const orderItemsData: Prisma.OrderItemCreateManyOrderInput[] = [];
     let subtotal = new Decimal(0);
     let totalCost = new Decimal(0);
 
@@ -127,7 +127,7 @@ export class OrdersService {
         unitPrice,
         totalPrice: itemTotalPrice,
         unitCost,
-        variantSnapshot,
+        variantSnapshot: variantSnapshot as any,
         skuSnapshot,
       });
     }

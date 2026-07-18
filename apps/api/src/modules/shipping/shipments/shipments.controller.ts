@@ -55,8 +55,7 @@ export class ShipmentsController {
     @CurrentTenant() tenantId: string,
     @Param('storeId') storeId: string,
     @Param('orderId') orderId: string,
-    @CurrentUser() user: any
-  ) {
+    @CurrentUser() user: any) {
     return this.service.create(tenantId, storeId, orderId, user.membershipId);
   }
 
@@ -67,8 +66,7 @@ export class ShipmentsController {
     @Param('storeId') storeId: string,
     @Param('shipmentId') id: string,
     @Body() dto: TransitionShipmentDto,
-    @CurrentUser() user: any
-  ) {
+    @CurrentUser() user: any) {
     return this.service.transition(tenantId, storeId, id, dto, user.membershipId);
   }
 }

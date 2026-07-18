@@ -51,7 +51,7 @@ export abstract class BaseProcessor<T> extends WorkerHost {
   }
 
   @OnWorkerEvent('completed')
-  protected onCompleted(job: Job<JobEnvelope<T>>, result: any, prev: string): void {
+  protected onCompleted(job: Job<JobEnvelope<T>>, result: unknown, prev: string): void {
     const durationMs = job.finishedOn && job.processedOn ? job.finishedOn - job.processedOn : 'N/A';
     this.logger.log(`${this.getTracePrefix(job)} Job completed successfully. Duration: ${durationMs}ms`);
   }

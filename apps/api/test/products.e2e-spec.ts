@@ -31,7 +31,7 @@ describe('Products API (e2e)', () => {
       defaultVersion: '1',
     });
 
-    const cookieParser = require('cookie-parser');
+    import * as cookieParser from 'cookie-parser';
     app.use(cookieParser());
     
     const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
@@ -146,7 +146,7 @@ describe('Products API (e2e)', () => {
     let imageAId: string;
 
     it('1. Tenant A can create a product in Tenant A store', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -162,7 +162,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('2. Tenant A can list its store products', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeAId}/products`)
         .set('Cookie', [userAToken]);
       expect(res.status).toBe(200);
@@ -170,7 +170,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('3. Tenant A can retrieve its product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeAId}/products/${productAId}`)
         .set('Cookie', [userAToken]);
       expect(res.status).toBe(200);
@@ -178,7 +178,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('4. Tenant A can update its product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/v1/stores/${storeAId}/products/${productAId}`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -188,7 +188,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('5. Duplicate product slug in the same store is rejected', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -201,7 +201,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('6. The same product slug in another store is allowed', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeBId}/products`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -214,21 +214,21 @@ describe('Products API (e2e)', () => {
     });
 
     it('7. Tenant B cannot list Tenant A products through Tenant A store', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeAId}/products`)
         .set('Cookie', [userBToken]);
       expect(res.status).toBe(404);
     });
 
     it('8. Tenant B cannot retrieve Tenant A product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeAId}/products/${productAId}`)
         .set('Cookie', [userBToken]);
       expect(res.status).toBe(404);
     });
 
     it('9. Tenant B cannot update Tenant A product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/v1/stores/${storeAId}/products/${productAId}`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -237,7 +237,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('10. Tenant B cannot archive/delete Tenant A product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .delete(`/api/v1/stores/${storeAId}/products/${productAId}`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf);
@@ -245,7 +245,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('11. Tenant A can create a product variant', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/variants`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -259,7 +259,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('12. Duplicate SKU inside the same tenant is rejected', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/variants`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -277,7 +277,7 @@ describe('Products API (e2e)', () => {
         .set('x-csrf-token', userBCsrf)
         .send({ name: 'B Prod', slug: 'b-prod', price: 10 });
       
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeBId}/products/${p.body.data.id}/variants`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -286,7 +286,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('14. Duplicate barcode inside the same tenant is rejected', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/variants`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -300,7 +300,7 @@ describe('Products API (e2e)', () => {
         .set('Cookie', [userBToken]);
       const pId = p.body.data[0].id;
       
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeBId}/products/${pId}/variants`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -309,7 +309,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('16. Tenant B cannot create a variant on Tenant A product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/variants`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -318,7 +318,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('17. Tenant B cannot update Tenant A variant', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/v1/stores/${storeAId}/products/${productAId}/variants/${variantAId}`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -327,7 +327,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('18. Tenant B cannot delete Tenant A variant', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .delete(`/api/v1/stores/${storeAId}/products/${productAId}/variants/${variantAId}`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf);
@@ -335,7 +335,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('19. Tenant A can create product image metadata', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/images`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -345,7 +345,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('20. Variant-specific image linking works for a variant belonging to the same product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/images`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -362,7 +362,7 @@ describe('Products API (e2e)', () => {
         .send({ name: 'P2', slug: 'p2', price: 10 });
       const p2Id = p2.body.data.id;
 
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${p2Id}/images`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -371,7 +371,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('22. Tenant B cannot add images to Tenant A product', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/images`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -380,7 +380,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('23. Tenant B cannot update Tenant A image', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/v1/stores/${storeAId}/products/${productAId}/images/${imageAId}`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf)
@@ -389,7 +389,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('24. Tenant B cannot delete Tenant A image', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .delete(`/api/v1/stores/${storeAId}/products/${productAId}/images/${imageAId}`)
         .set('Cookie', [userBToken])
         .set('x-csrf-token', userBCsrf);
@@ -397,7 +397,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('25. Negative monetary values are rejected', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -406,7 +406,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('26. Invalid image URLs are rejected', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products/${productAId}/images`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -415,7 +415,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('27. Client-supplied tenantId is rejected or ignored safely', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/stores/${storeAId}/products`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -424,7 +424,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('28. Product store ownership cannot be reassigned through update', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/v1/stores/${storeAId}/products/${productAId}`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf)
@@ -436,7 +436,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('29. Archived product lifecycle behavior works correctly', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .delete(`/api/v1/stores/${storeAId}/products/${productAId}`)
         .set('Cookie', [userAToken])
         .set('x-csrf-token', userACsrf);
@@ -450,7 +450,7 @@ describe('Products API (e2e)', () => {
     });
 
     it('30. Existing Phase 2 and Phase 3 security tests still pass (Proxy: Store access check)', async () => {
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .get(`/api/v1/stores/${storeAId}`)
         .set('Cookie', [userAToken]);
       expect(res.status).toBe(200);
