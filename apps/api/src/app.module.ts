@@ -26,7 +26,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './common/guards/auth.guard';
 import { TenantGuard } from './common/guards/tenant.guard';
-import { RolesGuard } from './common/guards/roles.guard';
+import { RoleGuard } from './common/guards/role.guard';
 import { PermissionGuard } from './common/guards/permission.guard';
 import { StoreAccessGuard } from './common/guards/store-access.guard';
 import { CsrfGuard } from './common/guards/csrf.guard';
@@ -36,6 +36,7 @@ import { ShippingModule } from './modules/shipping/shipping.module';
 import { RedisModule } from './common/redis/redis.module';
 import { QueueModule } from './common/queue/queue.module';
 import { ContextModule } from './common/context/context.module';
+import { IamModule } from './modules/iam/iam.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { ContextModule } from './common/context/context.module';
     ContextModule,
     RedisModule,
     QueueModule,
+    IamModule,
   ],
   controllers: [AppController],
   providers: [
@@ -80,7 +82,7 @@ import { ContextModule } from './common/context/context.module';
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: RoleGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: StoreAccessGuard },
   ],

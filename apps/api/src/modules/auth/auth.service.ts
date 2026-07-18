@@ -30,7 +30,7 @@ export class AuthService {
       email: payload.email,
       tenantId: payload.tenantId,
       membershipId: payload.membershipId,
-      role: payload.role,
+      /* role removed */
       isSuperAdmin: payload.isSuperAdmin,
     };
   }
@@ -88,7 +88,7 @@ export class AuthService {
         name: targetMembership.tenant.name,
         slug: targetMembership.tenant.slug,
       },
-      role: targetMembership.role,
+      /* role removed */
       accessToken,
       refreshToken,
     };
@@ -195,7 +195,7 @@ export class AuthService {
       email: user.email,
       tenantId: membership?.tenantId,
       membershipId: membership?.id,
-      role: membership?.role,
+      /* role removed */
       isSuperAdmin: user.isSuperAdmin,
     };
 

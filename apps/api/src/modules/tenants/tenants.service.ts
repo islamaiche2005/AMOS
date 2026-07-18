@@ -4,7 +4,6 @@ import { UsersService } from '../users/users.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
-import { TenantRole, Permission } from '@amos/shared';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 
@@ -25,11 +24,12 @@ export class TenantsService {
           memberships: {
             create: {
               userId: ownerUserId,
-              role: TenantRole.OWNER,
+              // role: TenantRole.OWNER, // Role assignment moved to IAM module (MembershipRole)
             },
           },
         },
       });
+      // TODO: Assign the OWNER role using RolesService or IAM Event
       return tenant;
     });
   }
@@ -57,7 +57,7 @@ export class TenantsService {
         user: {
           select: { id: true, email: true, firstName: true, lastName: true, avatarUrl: true },
         },
-        permissions: true,
+        roles: true,
         storeAccess: true,
       },
     });
@@ -91,85 +91,39 @@ export class TenantsService {
         data: {
           userId: user.id,
           tenantId,
-          role: dto.role,
           invitedBy: inviterId,
         },
       });
     });
   }
 
-  async updateMemberRole(tenantId: string, membershipId: string, newRole: TenantRole) {
-    const membership = await this.prisma.tenantMembership.findUnique({
-      where: { id: membershipId },
-    });
-
-    if (!membership || membership.tenantId !== tenantId) {
-      throw new NotFoundException('Membership not found');
-    }
-
-    if (membership.role === TenantRole.OWNER && newRole !== TenantRole.OWNER) {
-      const ownersCount = await this.prisma.tenantMembership.count({
-        where: { tenantId, role: TenantRole.OWNER, isActive: true },
-      });
-      if (ownersCount <= 1) {
-        throw new BadRequestException('Cannot demote the last owner');
-      }
-    }
-
-    return this.prisma.tenantMembership.update({
-      where: { id: membershipId },
-      data: { role: newRole },
-    });
+  // Role and Permission management methods are moved to IAM modules (roles.service.ts / permissions.service.ts)
+  // These are kept as stubs for compilation until routes are fully migrated.
+  
+  async updateMemberRole(tenantId: string, membershipId: string, newRole: string) {
+    throw new BadRequestException('Use IAM module to manage roles');
   }
 
   async removeMember(tenantId: string, membershipId: string) {
     const membership = await this.prisma.tenantMembership.findUnique({
       where: { id: membershipId },
+      include: { roles: true },
     });
 
     if (!membership || membership.tenantId !== tenantId) {
       throw new NotFoundException('Membership not found');
     }
 
-    if (membership.role === TenantRole.OWNER) {
-      const ownersCount = await this.prisma.tenantMembership.count({
-        where: { tenantId, role: TenantRole.OWNER, isActive: true },
-      });
-      if (ownersCount <= 1) {
-        throw new BadRequestException('Cannot remove the last owner');
-      }
-    }
-
+    // Checking if they are the last owner needs to be done via IAM module now.
+    // For now we just deactivate.
     return this.prisma.tenantMembership.update({
       where: { id: membershipId },
       data: { isActive: false },
     });
   }
 
-  async setMemberPermissions(tenantId: string, membershipId: string, permissions: Permission[]) {
-    const membership = await this.prisma.tenantMembership.findUnique({
-      where: { id: membershipId },
-    });
-
-    if (!membership || membership.tenantId !== tenantId) {
-      throw new NotFoundException('Membership not found');
-    }
-
-    if (membership.role === TenantRole.OWNER) {
-      throw new BadRequestException('Owners implicitly have all permissions');
-    }
-
-    return this.prisma.$transaction(async (tx) => {
-      await tx.tenantMemberPermission.deleteMany({
-        where: { membershipId },
-      });
-
-      if (permissions.length > 0) {
-        await tx.tenantMemberPermission.createMany({
-          data: permissions.map((p) => ({ membershipId, permission: p as any })),
-        });
-      }
-    });
+  async setMemberPermissions(tenantId: string, membershipId: string, permissions: string[]) {
+    throw new BadRequestException('Permissions are now derived from Roles. Assign a role instead.');
   }
 
   async setMemberStoreAccess(tenantId: string, membershipId: string, storeIds: string[]) {
@@ -182,7 +136,6 @@ export class TenantsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      // Verify all stores belong to the tenant
       if (storeIds.length > 0) {
         const stores = await tx.store.findMany({
           where: { id: { in: storeIds }, tenantId },

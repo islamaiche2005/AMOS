@@ -1,90 +1,92 @@
-import { Controller, Get, Patch, Post, Put, Delete, Body, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Req,
+} from '@nestjs/common';
 import { TenantsService } from './tenants.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
-import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
-import { SetPermissionsDto } from './dto/set-permissions.dto';
-import { SetStoreAccessDto } from './dto/set-store-access.dto';
-import { CurrentTenant } from '../../common/decorators/tenant.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { Permission, TenantRole } from '@amos/shared';
+import { AuthenticatedRequest } from '../auth/interfaces/authenticated-request.interface';
+import { RequireRoles } from '../../common/decorators/roles.decorator';
 
 @Controller('tenants')
 export class TenantsController {
-  constructor(private tenantsService: TenantsService) {}
+  constructor(private readonly tenantsService: TenantsService) {}
 
-  @Get('current')
-  getCurrentTenant(@CurrentTenant() tenantId: string) {
-    return this.tenantsService.findById(tenantId);
-  }
-
-  @Patch('current')
-  @Roles(TenantRole.OWNER)
-  updateCurrentTenant(@CurrentTenant() tenantId: string, @Body() dto: UpdateTenantDto) {
-    return this.tenantsService.update(tenantId, dto);
-  }
-
-  @Get('current/members')
-  @RequirePermissions(Permission.TEAM_VIEW)
-  getMembers(@CurrentTenant() tenantId: string) {
-    return this.tenantsService.getMembers(tenantId);
-  }
-
-  @Post('current/members')
-  @RequirePermissions(Permission.TEAM_MANAGE)
-  inviteMember(
-    @CurrentTenant() tenantId: string,
-    @Body() dto: InviteMemberDto,
-    @CurrentUser() user: any,
-  ) {
-    return this.tenantsService.inviteMember(tenantId, dto, user.userId);
-  }
-
-  @Patch('current/members/:membershipId')
-  @Roles(TenantRole.OWNER)
-  updateMemberRole(
-    @CurrentTenant() tenantId: string,
-    @Param('membershipId') membershipId: string,
-    @Body() dto: UpdateMemberRoleDto,
-  ) {
-    return this.tenantsService.updateMemberRole(tenantId, membershipId, dto.role);
-  }
-
-  @Delete('current/members/:membershipId')
-  @Roles(TenantRole.OWNER)
-  removeMember(
-    @CurrentTenant() tenantId: string,
-    @Param('membershipId') membershipId: string,
-  ) {
-    return this.tenantsService.removeMember(tenantId, membershipId);
-  }
-
-  @Put('current/members/:membershipId/permissions')
-  @Roles(TenantRole.OWNER)
-  setPermissions(
-    @CurrentTenant() tenantId: string,
-    @Param('membershipId') membershipId: string,
-    @Body() dto: SetPermissionsDto,
-  ) {
-    return this.tenantsService.setMemberPermissions(tenantId, membershipId, dto.permissions);
-  }
-
-  @Put('current/members/:membershipId/store-access')
-  @Roles(TenantRole.OWNER)
-  setStoreAccess(
-    @CurrentTenant() tenantId: string,
-    @Param('membershipId') membershipId: string,
-    @Body() dto: SetStoreAccessDto,
-  ) {
-    return this.tenantsService.setMemberStoreAccess(tenantId, membershipId, dto.storeIds);
-  }
-
-  // Self-service onboarding
   @Post()
-  createTenant(@Body() dto: CreateTenantDto, @CurrentUser() user: any) {
-    return this.tenantsService.create(dto, user.userId);
+  create(@Body() createTenantDto: CreateTenantDto, @Req() req: AuthenticatedRequest) {
+    return this.tenantsService.create(createTenantDto, req.user.userId);
+  }
+
+  @Get(':id')
+  @RequireRoles('OWNER')
+  findOne(@Param('id') id: string) {
+    return this.tenantsService.findById(id);
+  }
+
+  @Patch(':id')
+  @RequireRoles('OWNER')
+  update(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
+    return this.tenantsService.update(id, updateTenantDto);
+  }
+
+  @Get(':id/members')
+  getMembers(@Param('id') id: string) {
+    return this.tenantsService.getMembers(id);
+  }
+
+  @Post(':id/members/invite')
+  @RequireRoles('OWNER')
+  inviteMember(
+    @Param('id') id: string,
+    @Body() dto: InviteMemberDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.tenantsService.inviteMember(id, dto, req.user.userId);
+  }
+
+  @Patch(':id/members/:membershipId/role')
+  @RequireRoles('OWNER')
+  updateMemberRole(
+    @Param('id') id: string,
+    @Param('membershipId') membershipId: string,
+    @Body('role') role: string,
+  ) {
+    return this.tenantsService.updateMemberRole(id, membershipId, role);
+  }
+
+  @Delete(':id/members/:membershipId')
+  @RequireRoles('OWNER')
+  removeMember(
+    @Param('id') id: string,
+    @Param('membershipId') membershipId: string,
+  ) {
+    return this.tenantsService.removeMember(id, membershipId);
+  }
+
+  @Patch(':id/members/:membershipId/permissions')
+  @RequireRoles('OWNER')
+  setMemberPermissions(
+    @Param('id') id: string,
+    @Param('membershipId') membershipId: string,
+    @Body('permissions') permissions: string[],
+  ) {
+    return this.tenantsService.setMemberPermissions(id, membershipId, permissions);
+  }
+
+  @Patch(':id/members/:membershipId/store-access')
+  @RequireRoles('OWNER')
+  setMemberStoreAccess(
+    @Param('id') id: string,
+    @Param('membershipId') membershipId: string,
+    @Body('storeIds') storeIds: string[],
+  ) {
+    return this.tenantsService.setMemberStoreAccess(id, membershipId, storeIds);
   }
 }

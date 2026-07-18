@@ -45,7 +45,6 @@ export class AuthController {
     return {
       user: result.user,
       tenant: result.tenant,
-      role: result.role,
     };
   }
 
