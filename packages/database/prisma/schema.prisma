@@ -506,8 +506,10 @@ model Tenant {
   shipments          Shipment[]
   auditLogs          AuditLog[]
   warehouses         Warehouse[]
-  inventoryLevels    InventoryLevel[]
-  stockMovements     StockMovement[]
+  inventory          Inventory[]
+  inventoryMovements InventoryMovement[]
+  reservations       Reservation[]
+  inventorySnapshots InventorySnapshot[]
   roles              Role[]
   departments        Department[]
   teams              Team[]
@@ -585,7 +587,8 @@ model TenantMembership {
   assignedOrders    Order[] @relation("OrderAssignee")
   confirmedOrders   Order[] @relation("OrderConfirmer")
   auditLogs         AuditLog[]
-  stockMovements    StockMovement[]
+  inventoryMovements InventoryMovement[] @relation("MovementCreator")
+  reservations       Reservation[] @relation("ReservationCreator")
   orderNotes        OrderNote[]
 
   createdAt DateTime @default(now())
@@ -891,8 +894,7 @@ model ProductVariant {
   
   attributeValues VariantAttributeValue[]
   images      ProductImage[]
-  inventoryLevels InventoryLevel[]
-  stockMovements  StockMovement[]
+  inventory   Inventory[]
   orderItems      OrderItem[]
   
   createdAt   DateTime @default(now())
@@ -1173,56 +1175,89 @@ model AuditLog {
 // PHASE 5: INVENTORY & STOCK MOVEMENT
 // ============================================
 
-enum StockMovementType {
-  RECEIPT
-  ADJUSTMENT_IN
-  ADJUSTMENT_OUT
-  RESERVATION
-  RELEASE
-  FULFILLMENT
+
+enum MovementType {
+  RECEIVE
+  SALE
   RETURN
+  RESERVE
+  RELEASE
+  CONSUME
   TRANSFER_IN
   TRANSFER_OUT
+  ADJUSTMENT
+  LOSS
+  DAMAGE
+}
+
+enum ReservationAction {
+  CREATE
+  RELEASE
+  CONSUME
+  EXPIRE
+}
+
+enum AdjustmentReason {
+  CYCLE_COUNT
+  SHRINKAGE
+  FOUND
+  EXPIRED
+}
+
+enum WarehouseType {
+  MAIN
+  STORE
+  RETURNS
+  SUPPLIER
+  VIRTUAL
 }
 
 model Warehouse {
   id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
   name        String
   code        String
+  type        WarehouseType @default(MAIN)
   description String?
   address     Json?
   isActive    Boolean  @default(true)
+  isDefault   Boolean  @default(false)
+  storeId     String?
+  store       Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
   
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id])
-  storeId     String
-  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  
-  inventoryLevels InventoryLevel[]
-  stockMovements  StockMovement[]
-  orders          Order[]
+  inventory   Inventory[]
+  orders      Order[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@unique([storeId, code])
+  @@unique([tenantId, code])
   @@index([tenantId])
   @@index([storeId])
   @@map("warehouses")
 }
 
-model InventoryLevel {
+model Inventory {
   id               String   @id @default(uuid())
-  quantityOnHand   Int      @default(0)
-  quantityReserved Int      @default(0)
-  lowStockThreshold Int?
-
   tenantId         String
   tenant           Tenant   @relation(fields: [tenantId], references: [id])
   warehouseId      String
   warehouse        Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
   productVariantId String
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  sku              String
+  barcode          String?
+  availableQuantity Int      @default(0)
+  reservedQuantity  Int      @default(0)
+  onHandQuantity    Int      @default(0)
+  incomingQuantity  Int      @default(0)
+  outgoingQuantity  Int      @default(0)
+  lowStockThreshold Int?
+
+  movements        InventoryMovement[]
+  reservations     Reservation[]
+  snapshots        InventorySnapshot[]
 
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -1231,41 +1266,90 @@ model InventoryLevel {
   @@index([tenantId])
   @@index([warehouseId])
   @@index([productVariantId])
-  @@map("inventory_levels")
+  @@index([sku])
+  @@map("inventory")
 }
 
-model StockMovement {
+model InventoryMovement {
   id               String   @id @default(uuid())
-  type             StockMovementType
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  inventoryId      String
+  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  type             MovementType
   quantity         Int
   
-  quantityBefore   Int
-  quantityAfter    Int
-  reservedBefore   Int?
-  reservedAfter    Int?
+  onHandBefore     Int
+  onHandAfter      Int
+  reservedBefore   Int
+  reservedAfter    Int
 
   referenceType    String?
   referenceId      String?
+  correlationId    String
   reason           String?
-
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id])
-  warehouseId      String
-  warehouse        Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
-  productVariantId String
-  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  notes            String?
   
   createdByMembershipId String?
-  createdByMembership   TenantMembership? @relation(fields: [createdByMembershipId], references: [id])
+  createdByMembership   TenantMembership? @relation("MovementCreator", fields: [createdByMembershipId], references: [id])
+
+  idempotencyKey   String
+
+  createdAt        DateTime @default(now())
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId])
+  @@index([inventoryId])
+  @@index([correlationId])
+  @@index([createdAt])
+  @@map("inventory_movements")
+}
+
+model Reservation {
+  id               String   @id @default(uuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  inventoryId      String
+  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  action           ReservationAction
+  quantity         Int
+  
+  referenceType    String?
+  referenceId      String?
+  correlationId    String
+  
+  createdByMembershipId String?
+  createdByMembership   TenantMembership? @relation("ReservationCreator", fields: [createdByMembershipId], references: [id])
 
   createdAt        DateTime @default(now())
 
   @@index([tenantId])
-  @@index([warehouseId])
-  @@index([productVariantId])
-  @@index([createdAt])
-  @@map("stock_movements")
+  @@index([inventoryId])
+  @@index([correlationId])
+  @@index([referenceId])
+  @@map("reservations")
 }
+
+model InventorySnapshot {
+  id               String   @id @default(uuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  warehouseId      String
+  inventoryId      String
+  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  availableQuantity Int
+  reservedQuantity  Int
+  onHandQuantity    Int
+  
+  capturedAt       DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([warehouseId])
+  @@index([inventoryId])
+  @@index([capturedAt])
+  @@map("inventory_snapshots")
+}
+
 
 
 model Payment {

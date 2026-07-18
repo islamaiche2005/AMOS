@@ -1,7 +1,7 @@
 
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { InventoryService } from '../inventory/inventory.service';
+
 import { CreateOrderDto } from './dto/create-order.dto';
 import { TransitionOrderDto } from './dto/transition-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
@@ -26,7 +26,6 @@ export class OrdersService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly inventoryService: InventoryService,
     private readonly eventEmitter: EventEmitter2
   ) {}
 
@@ -363,40 +362,21 @@ export class OrdersService {
         updateData.confirmedAt = new Date();
         updateData.confirmerId = membershipId;
 
-        for (const item of order.items) {
-          if (item.productVariantId) {
-            await this.inventoryService.reserveStockTx(tx, tenantId, finalWarehouseId as string, item.productVariantId, item.quantity, membershipId);
-          }
+        if (fromStatus === OrderStatus.DRAFT && toStatus === OrderStatus.CONFIRMED) {
+            this.eventEmitter.emit('order.confirmed', new OrderConfirmedEvent(tenantId, storeId, orderId));
         }
       }
 
       if (toStatus === OrderStatus.CANCELLED) {
         // If stock was reserved
-        const statusesWithReservedStock: OrderStatus[] = [
-            OrderStatus.CONFIRMED, 
-            OrderStatus.PROCESSING, 
-            OrderStatus.PACKED, 
-            OrderStatus.READY_TO_SHIP
-        ];
-        if (statusesWithReservedStock.includes(fromStatus)) {
-            if (!finalWarehouseId) throw new Error('Warehouse ID missing for reserved order');
-            for (const item of order.items) {
-            if (item.productVariantId) {
-                await this.inventoryService.releaseStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity, membershipId);
-            }
-            }
-        }
+            // The async event listener will handle release
         updateData.cancelledAt = new Date();
         updateData.cancellationReason = dto.reason;
       }
 
       if (toStatus === OrderStatus.SHIPPED) {
         if (!finalWarehouseId) throw new Error('Warehouse ID missing for SHIPPED transition');
-        for (const item of order.items) {
-          if (item.productVariantId) {
-            await this.inventoryService.fulfillReservedStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity, membershipId);
-          }
-        }
+        // Event listener handles consume
         updateData.shippedAt = new Date();
       }
 
@@ -406,11 +386,7 @@ export class OrdersService {
 
       if (toStatus === OrderStatus.RETURNED) {
         if (!finalWarehouseId) throw new Error('Warehouse ID missing for RETURNED transition');
-        for (const item of order.items) {
-          if (item.productVariantId) {
-            await this.inventoryService.returnStockTx(tx, tenantId, finalWarehouseId, item.productVariantId, item.quantity, membershipId);
-          }
-        }
+        // Event listener will handle return stock
         updateData.returnedAt = new Date();
       }
 

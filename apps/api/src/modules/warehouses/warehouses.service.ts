@@ -11,8 +11,8 @@ export class WarehousesService {
     // Verify uniqueness of code within store
     const existing = await this.prisma.warehouse.findUnique({
       where: {
-        storeId_code: {
-          storeId,
+        tenantId_code: {
+          tenantId,
           code: createWarehouseDto.code,
         },
       },
@@ -58,7 +58,7 @@ export class WarehousesService {
     if (updateWarehouseDto.code) {
       const existing = await this.prisma.warehouse.findFirst({
         where: {
-          storeId,
+          tenantId,
           code: updateWarehouseDto.code,
           id: { not: id },
         },
