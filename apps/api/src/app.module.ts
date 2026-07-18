@@ -25,6 +25,7 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { ShippingModule } from './modules/shipping/shipping.module';
 import { RedisModule } from './common/redis/redis.module';
 import { QueueModule } from './common/queue/queue.module';
+import { ContextModule } from './common/context/context.module';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { QueueModule } from './common/queue/queue.module';
     WarehousesModule,
     InventoryModule,
     ShippingModule,
+    ContextModule,
     RedisModule,
     QueueModule,
   ],
