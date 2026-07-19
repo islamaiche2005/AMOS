@@ -12,6 +12,12 @@ export interface ShippingHttpClientConfig {
   baseUrl: string;
   timeout?: number;
   defaultHeaders?: Record<string, string>;
+
+  // --- Phase 8.8 Extension Placeholders ---
+  enableRequestLogging?: boolean;
+  retryPolicy?: any;
+  circuitBreaker?: any;
+  rateLimiter?: any;
 }
 
 @Injectable()
@@ -50,6 +56,12 @@ export class ShippingHttpClient {
     const url = this.buildUrl(path, options?.params);
     const timeout = options?.timeout || this.config.timeout || 10000;
 
+    // --- Extension Point: Rate Limiter ---
+    // TODO: Await rate limiter token if configured
+
+    // --- Extension Point: Circuit Breaker ---
+    // TODO: Assert circuit is closed before proceeding
+
     const headers = new Headers(this.config.defaultHeaders);
     if (options?.headers) {
       Object.entries(options?.headers).forEach(([key, value]) => {
@@ -63,6 +75,12 @@ export class ShippingHttpClient {
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+    // --- Extension Point: Request Logging ---
+    // TODO: Log outgoing HTTP request details if enableRequestLogging is true
+
+    // --- Extension Point: Retry Policy ---
+    // TODO: Wrap the try-catch block inside a retry mechanism (e.g., exponential backoff)
 
     try {
       const response = await fetch(url, {
@@ -151,6 +169,14 @@ export class ShippingHttpClient {
     options?: HttpRequestOptions,
   ): Promise<HttpResponse<T>> {
     return this.execute<T>('PUT', path, data, options);
+  }
+
+  async patch<T>(
+    path: string,
+    data?: any,
+    options?: HttpRequestOptions,
+  ): Promise<HttpResponse<T>> {
+    return this.execute<T>('PATCH', path, data, options);
   }
 
   async delete<T>(
