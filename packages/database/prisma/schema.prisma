@@ -440,6 +440,8 @@ model Tenant {
   auditLogs          AuditLog[]
   warehouses         Warehouse[]
   inventory          Inventory[]
+  carrierSelectionRules CarrierSelectionRule[]
+  shippingPricingRules  ShippingPricingRule[]
   inventoryMovements InventoryMovement[]
   reservations       Reservation[]
   inventorySnapshots InventorySnapshot[]
@@ -600,6 +602,8 @@ model Category {
   tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   
   products    Product[]
+  carrierSelectionRules CarrierSelectionRule[]
+  shippingPricingRules  ShippingPricingRule[]
   
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
@@ -1164,6 +1168,8 @@ model Warehouse {
   inventory   Inventory[]
   orders      Order[]
   shipments   Shipment[]
+  carrierSelectionRules CarrierSelectionRule[]
+  shippingPricingRules  ShippingPricingRule[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1409,6 +1415,7 @@ model Shipment {
   packages          ShipmentPackage[]
   items             ShipmentItem[]
   addressSnapshot   ShipmentAddressSnapshot?
+  quoteSnapshot     ShippingQuoteSnapshot?
 
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -1505,4 +1512,117 @@ model ShipmentAddressSnapshot {
 
   @@index([shipmentId])
   @@map("shipment_address_snapshots")
+}
+
+enum PricingCalculationStrategy {
+  FLAT
+  WEIGHT
+  VOLUMETRIC
+  CUSTOM
+}
+
+model CarrierSelectionRule {
+  id                 String   @id @default(uuid())
+  tenantId           String
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name               String
+  priority           Int      @default(0)
+  enabled            Boolean  @default(true)
+  
+  // Matching Criteria
+  warehouseId        String?
+  warehouse          Warehouse? @relation(fields: [warehouseId], references: [id])
+  wilaya             String?
+  commune            String?
+  productCategoryId  String?
+  category           Category? @relation(fields: [productCategoryId], references: [id])
+  minWeight          Decimal? @db.Decimal(10, 3)
+  maxWeight          Decimal? @db.Decimal(10, 3)
+  volumetricWeight   Decimal? @db.Decimal(10, 3)
+  isCod              Boolean?
+  isExpress          Boolean?
+  customerPreference String?
+  providerId         String?
+  
+  // Decision Criteria
+  providerPriority   Int?
+  historicalSuccessRate Decimal? @db.Decimal(5, 2)
+  historicalReturnRate  Decimal? @db.Decimal(5, 2)
+  slaWeight          Int?
+  manualPriority     Int?
+  
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, enabled])
+  @@map("carrier_selection_rules")
+}
+
+model ShippingPricingRule {
+  id                 String   @id @default(uuid())
+  tenantId           String
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name               String
+  enabled            Boolean  @default(true)
+  priority           Int      @default(0)
+  
+  // Conditions
+  providerId         String?
+  warehouseId        String?
+  warehouse          Warehouse? @relation(fields: [warehouseId], references: [id])
+  wilaya             String?
+  commune            String?
+  productCategoryId  String?
+  category           Category? @relation(fields: [productCategoryId], references: [id])
+  minWeight          Decimal? @db.Decimal(10, 3)
+  maxWeight          Decimal? @db.Decimal(10, 3)
+  volumetricWeight   Decimal? @db.Decimal(10, 3)
+  
+  // Pricing
+  basePrice          Decimal  @default(0) @db.Decimal(10, 2)
+  codFee             Decimal  @default(0) @db.Decimal(10, 2)
+  insuranceFee       Decimal  @default(0) @db.Decimal(10, 2)
+  surcharge          Decimal  @default(0) @db.Decimal(10, 2)
+  fuelSurcharge      Decimal  @default(0) @db.Decimal(10, 2)
+  remoteAreaFee      Decimal  @default(0) @db.Decimal(10, 2)
+  
+  calculationStrategy PricingCalculationStrategy @default(FLAT)
+  
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, enabled])
+  @@map("shipping_pricing_rules")
+}
+
+model ShippingQuoteSnapshot {
+  id                 String   @id @default(uuid())
+  shipmentId         String   @unique
+  shipment           Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  
+  providerId         String?
+  warehouseId        String?
+  pricingRuleId      String?
+  
+  currency           String   @default("DZD")
+  
+  weight             Decimal? @db.Decimal(10, 3)
+  volumetricWeight   Decimal? @db.Decimal(10, 3)
+  
+  basePrice          Decimal  @default(0) @db.Decimal(10, 2)
+  codFee             Decimal  @default(0) @db.Decimal(10, 2)
+  insuranceFee       Decimal  @default(0) @db.Decimal(10, 2)
+  fuelSurcharge      Decimal  @default(0) @db.Decimal(10, 2)
+  remoteAreaFee      Decimal  @default(0) @db.Decimal(10, 2)
+  discount           Decimal  @default(0) @db.Decimal(10, 2)
+  tax                Decimal  @default(0) @db.Decimal(10, 2)
+  finalPrice         Decimal  @db.Decimal(10, 2)
+  
+  calculatedAt       DateTime @default(now())
+  pricingRuleVersion Int      @default(1)
+
+  @@index([shipmentId])
+  @@map("shipping_quote_snapshots")
 }
