@@ -482,6 +482,7 @@ model User {
   invitationsSent TenantInvitation[] @relation("InvitationSender")
   invitationsAccepted TenantInvitation[] @relation("InvitationAccepter")
   invitationsRevoked TenantInvitation[] @relation("InvitationRevoker")
+  shipmentNotes      ShipmentNote[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1420,6 +1421,9 @@ model Shipment {
   items             ShipmentItem[]
   addressSnapshot   ShipmentAddressSnapshot?
   quoteSnapshot     ShippingQuoteSnapshot?
+  timelineEvents    ShipmentTimelineEvent[]
+  notes             ShipmentNote[]
+  sla               ShipmentSLA?
 
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -1698,4 +1702,74 @@ model ProviderCapability {
   updatedAt                 DateTime @updatedAt
 
   @@map("provider_capabilities")
+}
+
+enum TimelineEventSource {
+  SYSTEM
+  PROVIDER
+  USER
+}
+
+enum ShipmentNoteType {
+  INTERNAL
+  CUSTOMER_SERVICE
+  COURIER
+  SYSTEM
+}
+
+model ShipmentTimelineEvent {
+  id               String   @id @default(uuid())
+  shipmentId       String
+  shipment         Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  
+  status           ShipmentStatus
+  title            String
+  description      String?
+  providerEventId  String?
+  eventSource      TimelineEventSource
+  
+  occurredAt       DateTime
+  createdAt        DateTime @default(now())
+
+  @@index([shipmentId])
+  @@index([occurredAt])
+  @@map("shipment_timeline_events")
+}
+
+model ShipmentNote {
+  id               String   @id @default(uuid())
+  shipmentId       String
+  shipment         Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  type             ShipmentNoteType
+  note             String
+  isInternal       Boolean  @default(true)
+  
+  createdAt        DateTime @default(now())
+
+  @@index([shipmentId])
+  @@map("shipment_notes")
+}
+
+model ShipmentSLA {
+  id                 String   @id @default(uuid())
+  shipmentId         String   @unique
+  shipment           Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  
+  expectedPickupAt   DateTime?
+  expectedDeliveryAt DateTime?
+  
+  actualPickupAt     DateTime?
+  actualDeliveryAt   DateTime?
+  
+  pickupBreached     Boolean  @default(false)
+  deliveryBreached   Boolean  @default(false)
+  
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("shipment_slas")
 }
