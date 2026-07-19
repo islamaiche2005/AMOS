@@ -828,6 +828,7 @@ model ProductVariant {
   images      ProductImage[]
   inventory   Inventory[]
   orderItems      OrderItem[]
+  shipmentItems   ShipmentItem[]
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1012,6 +1013,8 @@ model OrderItem {
   costPrice    Decimal? @db.Decimal(10, 2)
   totalPrice   Decimal  @db.Decimal(10, 2)
   currency     String   @default("DZD")
+  
+  shipmentItems ShipmentItem[]
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1402,6 +1405,10 @@ model Shipment {
   overriddenAt          DateTime?
 
   history           ShipmentStatusHistory[]
+  
+  packages          ShipmentPackage[]
+  items             ShipmentItem[]
+  addressSnapshot   ShipmentAddressSnapshot?
 
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -1429,4 +1436,73 @@ model ShipmentStatusHistory {
 
   @@index([shipmentId])
   @@map("shipment_status_history")
+}
+
+model ShipmentPackage {
+  id               String   @id @default(uuid())
+  shipmentId       String
+  shipment         Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  packageNumber    Int
+  weight           Decimal? @db.Decimal(10, 3)
+  length           Decimal? @db.Decimal(10, 2)
+  width            Decimal? @db.Decimal(10, 2)
+  height           Decimal? @db.Decimal(10, 2)
+  volumetricWeight Decimal? @db.Decimal(10, 3)
+  barcode          String?
+  qrCode           String?
+  labelUrl         String?
+  trackingNumber   String?
+  
+  items            ShipmentItem[]
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([shipmentId, packageNumber])
+  @@index([shipmentId])
+  @@map("shipment_packages")
+}
+
+model ShipmentItem {
+  id                  String   @id @default(uuid())
+  shipmentId          String
+  shipment            Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  shipmentPackageId   String
+  shipmentPackage     ShipmentPackage @relation(fields: [shipmentPackageId], references: [id], onDelete: Cascade)
+  
+  orderItemId         String
+  orderItem           OrderItem @relation(fields: [orderItemId], references: [id])
+  productVariantId    String?
+  productVariant      ProductVariant? @relation(fields: [productVariantId], references: [id])
+  
+  skuSnapshot         String
+  productNameSnapshot String
+  quantity            Int
+  
+  @@index([shipmentId])
+  @@index([shipmentPackageId])
+  @@index([orderItemId])
+  @@map("shipment_items")
+}
+
+model ShipmentAddressSnapshot {
+  id                   String   @id @default(uuid())
+  shipmentId           String   @unique
+  shipment             Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  
+  recipientName        String
+  phone                String
+  alternatePhone       String?
+  wilaya               String
+  commune              String
+  postalCode           String?
+  address              String
+  gpsLatitude          Decimal? @db.Decimal(10, 7)
+  gpsLongitude         Decimal? @db.Decimal(10, 7)
+  deliveryInstructions String?
+  
+  createdAt            DateTime @default(now())
+
+  @@index([shipmentId])
+  @@map("shipment_address_snapshots")
 }
