@@ -1424,6 +1424,7 @@ model Shipment {
   timelineEvents    ShipmentTimelineEvent[]
   notes             ShipmentNote[]
   sla               ShipmentSLA?
+  syncJobs          ShipmentSyncJob[]
 
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -1648,6 +1649,8 @@ model ShipmentProvider {
   capabilities     ProviderCapability?
   accounts         CourierAccount[]
   shipments        Shipment[]
+  syncJobs         ShipmentSyncJob[]
+  webhookLogs      WebhookDeliveryLog[]
   
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -1671,6 +1674,8 @@ model CourierAccount {
   enabled          Boolean  @default(true)
   
   shipments        Shipment[]
+  syncJobs         ShipmentSyncJob[]
+  webhookLogs      WebhookDeliveryLog[]
   
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -1772,4 +1777,78 @@ model ShipmentSLA {
   updatedAt          DateTime @updatedAt
 
   @@map("shipment_slas")
+}
+
+enum ShipmentSyncJobType {
+  CREATE
+  TRACK
+  CANCEL
+  LABEL
+  PICKUP
+}
+
+enum ShipmentSyncJobStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  RETRYING
+}
+
+model ShipmentSyncJob {
+  id               String   @id @default(uuid())
+  
+  shipmentId       String
+  shipment         Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  
+  providerId       String
+  provider         ShipmentProvider @relation(fields: [providerId], references: [id])
+  
+  accountId        String
+  account          CourierAccount @relation(fields: [accountId], references: [id])
+  
+  jobType          ShipmentSyncJobType
+  status           ShipmentSyncJobStatus @default(PENDING)
+  
+  attempts         Int      @default(0)
+  maxAttempts      Int      @default(3)
+  
+  lastError        String?  @db.Text
+  
+  nextRetryAt      DateTime?
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([shipmentId])
+  @@index([status, nextRetryAt])
+  @@map("shipment_sync_jobs")
+}
+
+model WebhookDeliveryLog {
+  id               String   @id @default(uuid())
+  
+  providerId       String
+  provider         ShipmentProvider @relation(fields: [providerId], references: [id])
+  
+  accountId        String?
+  account          CourierAccount? @relation(fields: [accountId], references: [id])
+  
+  externalEventId  String?
+  eventType        String
+  
+  payload          Json
+  signature        String?
+  
+  processed        Boolean  @default(false)
+  processedAt      DateTime?
+  
+  receivedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  @@index([providerId, externalEventId])
+  @@index([processed])
+  @@map("webhook_delivery_logs")
 }
