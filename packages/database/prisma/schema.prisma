@@ -442,6 +442,7 @@ model Tenant {
   inventory          Inventory[]
   carrierSelectionRules CarrierSelectionRule[]
   shippingPricingRules  ShippingPricingRule[]
+  courierAccounts    CourierAccount[]
   inventoryMovements InventoryMovement[]
   reservations       Reservation[]
   inventorySnapshots InventorySnapshot[]
@@ -1170,6 +1171,7 @@ model Warehouse {
   shipments   Shipment[]
   carrierSelectionRules CarrierSelectionRule[]
   shippingPricingRules  ShippingPricingRule[]
+  courierAccounts CourierAccount[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1392,7 +1394,9 @@ model Shipment {
   warehouse         Warehouse @relation(fields: [warehouseId], references: [id])
   
   providerId        String?
+  provider          ShipmentProvider? @relation(fields: [providerId], references: [id])
   courierAccountId  String?
+  courierAccount    CourierAccount? @relation(fields: [courierAccountId], references: [id])
   
   status            ShipmentStatus @default(DRAFT)
   
@@ -1625,4 +1629,73 @@ model ShippingQuoteSnapshot {
 
   @@index([shipmentId])
   @@map("shipping_quote_snapshots")
+}
+
+model ShipmentProvider {
+  id               String   @id @default(uuid())
+  code             String   @unique
+  name             String
+  country          String
+  website          String?
+  apiBaseUrl       String?
+  documentationUrl String?
+  enabled          Boolean  @default(true)
+  
+  capabilities     ProviderCapability?
+  accounts         CourierAccount[]
+  shipments        Shipment[]
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("shipment_providers")
+}
+
+model CourierAccount {
+  id               String   @id @default(uuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  providerId       String
+  provider         ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  warehouseId      String?
+  warehouse        Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  
+  name             String
+  accountNumber    String?
+  // Reserved for encrypted credentials. Encryption will be implemented in a future provider integration phase.
+  apiCredentials   String
+  enabled          Boolean  @default(true)
+  
+  shipments        Shipment[]
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([providerId])
+  @@index([warehouseId])
+  @@map("courier_accounts")
+}
+
+model ProviderCapability {
+  id                        String   @id @default(uuid())
+  providerId                String   @unique
+  provider                  ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  
+  supportsCOD               Boolean  @default(false)
+  supportsInsurance         Boolean  @default(false)
+  supportsInternational     Boolean  @default(false)
+  supportsBulkPickup        Boolean  @default(false)
+  supportsReverseLogistics  Boolean  @default(false)
+  supportsQRCode            Boolean  @default(false)
+  supportsExpress           Boolean  @default(false)
+  supportsScheduledDelivery Boolean  @default(false)
+  supportsMultiPackage      Boolean  @default(false)
+  supportsTrackingWebhook   Boolean  @default(false)
+  supportsLabelGeneration   Boolean  @default(false)
+  
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  @@map("provider_capabilities")
 }
