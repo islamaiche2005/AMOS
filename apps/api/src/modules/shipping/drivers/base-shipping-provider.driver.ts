@@ -13,6 +13,11 @@ import {
   ProviderAuthenticationError,
   ProviderValidationError,
 } from './errors/shipping-provider.errors';
+import {
+  ShippingProviderAuthStrategy,
+  AuthContext,
+} from './auth/shipping-auth.strategy';
+import { HttpRequestOptions } from '../http/shipping-http.types';
 
 export interface ProviderConfiguration {
   providerCode: string;
@@ -28,6 +33,20 @@ export abstract class BaseShippingProviderDriver
 
   public get providerCode(): string {
     return this.config.providerCode;
+  }
+
+  // --- Auth Abstraction ---
+
+  protected abstract getAuthStrategy(): ShippingProviderAuthStrategy;
+
+  protected async applyAuthentication(
+    options: HttpRequestOptions = {},
+  ): Promise<HttpRequestOptions> {
+    const authContext: AuthContext = {
+      credentials: this.config.credentials || {},
+      providerCode: this.providerCode,
+    };
+    return this.getAuthStrategy().applyAuth(options, authContext);
   }
 
   // --- Abstract Interface Methods ---

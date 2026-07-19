@@ -18,6 +18,8 @@ import {
   MAESTRO_ENDPOINTS,
 } from './maestro.constants';
 import { MaestroMapper } from './maestro.mapper';
+import { ShippingProviderAuthStrategy } from '../auth/shipping-auth.strategy';
+import { BearerTokenAuthStrategy } from '../auth/strategies/bearer-token-auth.strategy';
 
 @Injectable()
 export class MaestroProviderDriver extends BaseShippingProviderDriver {
@@ -26,6 +28,10 @@ export class MaestroProviderDriver extends BaseShippingProviderDriver {
       ...config,
       providerCode: MAESTRO_PROVIDER_CODE,
     });
+  }
+
+  protected getAuthStrategy(): ShippingProviderAuthStrategy {
+    return new BearerTokenAuthStrategy('apiKey'); // Assuming API key serves as the Bearer token
   }
 
   // --- Interface Implementations ---

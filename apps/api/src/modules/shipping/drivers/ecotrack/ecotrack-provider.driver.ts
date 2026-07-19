@@ -19,6 +19,8 @@ import {
 } from './ecotrack.constants';
 import { EcotrackCourierCode } from './ecotrack.types';
 import { EcotrackMapper } from './ecotrack.mapper';
+import { ShippingProviderAuthStrategy } from '../auth/shipping-auth.strategy';
+import { ApiKeyAuthStrategy } from '../auth/strategies/api-key-auth.strategy';
 
 @Injectable()
 export class EcotrackProviderDriver extends BaseShippingProviderDriver {
@@ -27,6 +29,10 @@ export class EcotrackProviderDriver extends BaseShippingProviderDriver {
       ...config,
       providerCode: ECOTRACK_PROVIDER_CODE,
     });
+  }
+
+  protected getAuthStrategy(): ShippingProviderAuthStrategy {
+    return new ApiKeyAuthStrategy('x-api-key', 'apiKey');
   }
 
   // --- Aggregator Extension Points ---
