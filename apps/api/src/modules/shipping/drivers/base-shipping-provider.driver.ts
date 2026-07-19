@@ -18,6 +18,7 @@ import {
   AuthContext,
 } from './auth/shipping-auth.strategy';
 import { HttpRequestOptions } from '../http/shipping-http.types';
+import { ShippingRequestBuilder } from './execution/shipping-request.builder';
 
 export interface ProviderConfiguration {
   providerCode: string;
@@ -47,6 +48,12 @@ export abstract class BaseShippingProviderDriver
       providerCode: this.providerCode,
     };
     return this.getAuthStrategy().applyAuth(options, authContext);
+  }
+
+  // --- Pipeline Builders ---
+
+  protected createRequestBuilder(): ShippingRequestBuilder {
+    return new ShippingRequestBuilder();
   }
 
   // --- Abstract Interface Methods ---
