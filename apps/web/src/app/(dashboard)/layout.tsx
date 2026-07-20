@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -17,34 +18,34 @@ export default function DashboardLayout({
           <h2 className="text-xl font-bold text-brand-600">AMOS</h2>
         </div>
         <nav className="scrollbar-thin space-y-1 overflow-y-auto p-4">
-          <div className="amos-nav-item active">
+          <Link href="/" className="amos-nav-item">
             <span>🏠</span>
             <span>لوحة التحكم</span>
-          </div>
-          <div className="amos-nav-item">
+          </Link>
+          <Link href="/stores" className="amos-nav-item">
             <span>🏪</span>
             <span>المتاجر</span>
-          </div>
-          <div className="amos-nav-item">
+          </Link>
+          <Link href="/products" className="amos-nav-item">
             <span>📦</span>
             <span>المنتجات</span>
-          </div>
-          <div className="amos-nav-item">
+          </Link>
+          <Link href="/orders" className="amos-nav-item active">
             <span>🛒</span>
             <span>الطلبات</span>
-          </div>
-          <div className="amos-nav-item">
+          </Link>
+          <Link href="/shipping" className="amos-nav-item">
             <span>🚚</span>
             <span>التوصيل</span>
-          </div>
-          <div className="amos-nav-item">
+          </Link>
+          <Link href="/analytics" className="amos-nav-item">
             <span>📊</span>
             <span>التحليلات</span>
-          </div>
-          <div className="amos-nav-item">
+          </Link>
+          <Link href="/settings" className="amos-nav-item">
             <span>⚙️</span>
             <span>الإعدادات</span>
-          </div>
+          </Link>
         </nav>
       </aside>
 

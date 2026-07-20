@@ -6,13 +6,11 @@ import { CreateOrderUseCase } from './application/usecases/create-order.usecase'
 import { OrderTransitionUseCase } from './application/usecases/order-transition.usecase';
 import { DefaultOrderApplicationService } from './application/implementations/default-order-application.service';
 
+import { InMemoryOrderRepository } from './infrastructure/in-memory-order.repository';
+
 const OrderRepositoryProvider = {
   provide: 'OrderRepository',
-  useValue: {
-    findById: async () => null,
-    save: async () => {},
-    saveTimelineEvent: async () => {},
-  },
+  useClass: InMemoryOrderRepository,
 };
 
 @Module({

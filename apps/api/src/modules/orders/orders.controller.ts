@@ -21,13 +21,13 @@ export class OrdersController {
   @Get()
   async findAll() {
     // Future integration: Pagination, Filtering, Sorting query parameters
-    return [];
+    return this.ordersService.getOrders();
   }
 
   @Get(':id')
-  async findOne(@Param('id') _id: string) {
+  async findOne(@Param('id') id: string) {
     // Future integration: Permissions check and Multi-tenancy isolation
-    return null;
+    return this.ordersService.getOrderById(id);
   }
 
   @Patch(':id/confirm')

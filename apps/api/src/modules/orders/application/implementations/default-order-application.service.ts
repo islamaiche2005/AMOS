@@ -5,6 +5,9 @@ import { OrderApplicationService } from '../interfaces/order-application-service
 import { CreateOrderUseCase } from '../usecases/create-order.usecase';
 import { OrderTransitionUseCase } from '../usecases/order-transition.usecase';
 
+import { OrderRepository } from '../../domain/repositories/order-repository.interface';
+import { Inject } from '@nestjs/common';
+
 /**
  * DefaultOrderApplicationService
  *
@@ -13,9 +16,19 @@ import { OrderTransitionUseCase } from '../usecases/order-transition.usecase';
  */
 export class DefaultOrderApplicationService implements OrderApplicationService {
   constructor(
+    @Inject('OrderRepository')
+    private readonly orderRepository: OrderRepository,
     private readonly createOrderUseCase: CreateOrderUseCase,
     private readonly transitionUseCase: OrderTransitionUseCase,
   ) {}
+
+  public async getOrders(): Promise<Order[]> {
+    return this.orderRepository.findAll();
+  }
+
+  public async getOrderById(id: string): Promise<Order | null> {
+    return this.orderRepository.findById(id);
+  }
 
   public async createOrder(id: string, dto: CreateOrderDto): Promise<Order> {
     return this.createOrderUseCase.execute(id, dto);
