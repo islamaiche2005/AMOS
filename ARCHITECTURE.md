@@ -64,6 +64,22 @@ All tenant-scoped tables include a `tenantId` foreign key. Every database query 
 
 ## Module Architecture
 
+### Application Modules vs Engine Modules
+
+The AMOS backend classifies modules into two distinct architectural categories:
+
+1. **Application Modules (e.g., Orders, Products)**
+   - Expose REST API Controllers.
+   - Follow strict layering: `Controller -> Application Service (Facade) -> Use Cases -> Domain`.
+   - Maintain UI-agnostic domain logic.
+   - Serve as the primary interaction point for the Next.js frontend.
+
+2. **Engine Modules (e.g., Shipping)**
+   - Infrastructure-heavy modules handling complex background processing.
+   - Do NOT expose direct REST API Controllers or Application layers.
+   - Follow pipeline, adapter, and driver patterns (e.g., resolving geographic shipping constraints, interacting with 3rd-party logistics APIs like Yalidine/Ecotrack).
+   - If a REST API is ever needed, it wraps the Engine rather than restructuring it.
+
 ### 1. Authentication & Users Module
 - JWT-based authentication with HttpOnly cookies
 - RefreshSession model for multi-device token rotation and revocation
@@ -154,6 +170,14 @@ SUPER_ADMIN          (Platform-level, manages all tenants)
 | Delivery Config | ✅ | ✅ | ✅ | ❌ |
 | Integrations | ✅ | ✅ | ❌ | ❌ |
 | Audit Logs | ✅ | ✅ | ❌ | ❌ |
+
+## Frontend Architecture
+
+AMOS utilizes a Next.js App Router frontend built with a strict Server/Client component split.
+
+- **Server Components (Default)**: Used for layout, data fetching, and read-only tables (e.g., `ProductsTable`, `ProductDetails`). They communicate directly with the Next.js API route or external API using dedicated API client wrappers (e.g., `lib/api/products.ts`). Inline `fetch` calls inside React components are strictly prohibited.
+- **Client Components**: Pushed to the leaves of the component tree, exclusively handling interactivity (e.g., `ConfirmActionDialog`, `ProductHeader` mutation buttons).
+- **Form Architecture**: All complex forms (e.g., `CreateProductForm`) utilize `react-hook-form` for performant, uncontrolled state management and validation.
 
 ## Data Flow
 
