@@ -1,0 +1,31 @@
+import { InventoryRepository } from '../../domain/interfaces/inventory.repository.interface';
+import { ReserveStockDto } from '../dtos/inventory-application.dtos';
+import { InventoryResult } from '../results/inventory-application.results';
+import { InventoryNotFoundException } from '../exceptions/inventory-application.exceptions';
+import { ReservationId } from '../../domain/value-objects/reservation-id.vo';
+import { StockQuantity } from '../../domain/value-objects/stock-quantity.vo';
+import { InventoryMapper } from '../mappers/inventory.mapper';
+
+export class ReserveStockUseCase {
+  constructor(private readonly repository: InventoryRepository) {}
+
+  async execute(id: string, reservationId: string, dto: ReserveStockDto): Promise<InventoryResult> {
+    const inventory = await this.repository.findById(id);
+    if (!inventory) {
+      throw new InventoryNotFoundException(id);
+    }
+
+    inventory.reserveStock(
+      ReservationId.create(reservationId),
+      StockQuantity.create(dto.quantity),
+      dto.referenceId,
+      dto.expiresAt,
+    );
+
+    // TODO: Emit Event - e.g. StockReservedEvent
+
+    await this.repository.save(inventory);
+
+    return InventoryMapper.toResult(inventory);
+  }
+}
