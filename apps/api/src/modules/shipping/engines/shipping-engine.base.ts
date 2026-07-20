@@ -1,6 +1,6 @@
-import { ShippingEngineConfiguration, ShippingEngineMetadata } from './shipping-engine.types';
+import { EngineCapabilities, ShippingCapability, ShippingEngineConfiguration, ShippingEngineMetadata } from './shipping-engine.types';
 
-export abstract class ShippingEngine {
+export abstract class ShippingEngine implements EngineCapabilities {
   protected constructor(protected readonly config: ShippingEngineConfiguration) {}
 
   public get engineCode(): string {
@@ -12,6 +12,14 @@ export abstract class ShippingEngine {
   }
 
   public abstract get metadata(): ShippingEngineMetadata;
+
+  public get supported(): ShippingCapability[] {
+    return this.metadata.capabilities;
+  }
+
+  public hasCapability(capability: ShippingCapability): boolean {
+    return this.supported.includes(capability);
+  }
   
   // Placed here for architectural compliance, pending future execution integration
   public abstract getAuthStrategy(): any;

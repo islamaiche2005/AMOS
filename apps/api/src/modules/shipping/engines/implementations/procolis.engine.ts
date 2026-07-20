@@ -1,5 +1,5 @@
 import { ShippingEngine } from '../shipping-engine.base';
-import { ShippingEngineConfiguration, ShippingEngineMetadata } from '../shipping-engine.types';
+import { ShippingEngineConfiguration, ShippingEngineMetadata, ShippingCapability } from '../shipping-engine.types';
 
 export class ProcolisEngine extends ShippingEngine {
   constructor(config: ShippingEngineConfiguration) {
@@ -10,6 +10,14 @@ export class ProcolisEngine extends ShippingEngine {
     return {
       name: 'Procolis Engine',
       engineVersion: '1.0.0',
+      capabilities: [
+        ShippingCapability.CreateShipment,
+        ShippingCapability.CancelShipment,
+        ShippingCapability.TrackShipment,
+        ShippingCapability.PrintLabel,
+        ShippingCapability.EstimatePrice,
+        ShippingCapability.GetCities,
+      ],
     };
   }
 
