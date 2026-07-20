@@ -6,6 +6,8 @@ export class InventoryAdjustment {
     private readonly reason: AdjustmentReason,
     private readonly quantityChange: number, // can be negative or positive
     private readonly note?: string,
+    private readonly createdAt: Date = new Date(),
+    private readonly updatedAt: Date = new Date(),
   ) {}
 
   static create(
@@ -14,7 +16,7 @@ export class InventoryAdjustment {
     quantityChange: number,
     note?: string,
   ): InventoryAdjustment {
-    return new InventoryAdjustment(id, reason, quantityChange, note);
+    return new InventoryAdjustment(id, reason, quantityChange, note, new Date(), new Date());
   }
 
   getId(): string {
@@ -31,5 +33,13 @@ export class InventoryAdjustment {
 
   getNote(): string | undefined {
     return this.note;
+  }
+
+  getCreatedAt(): Date {
+    return this.createdAt;
+  }
+
+  getUpdatedAt(): Date {
+    return this.updatedAt;
   }
 }

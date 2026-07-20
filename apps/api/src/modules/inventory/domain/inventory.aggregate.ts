@@ -21,6 +21,7 @@ export class Inventory {
     private physicalStock: StockQuantity,
     private status: InventoryStatus,
     private readonly reservations: InventoryReservation[],
+    private readonly adjustments: InventoryAdjustment[],
     private readonly movements: StockMovement[],
     private readonly createdAt: Date,
     private updatedAt: Date,
@@ -39,6 +40,7 @@ export class Inventory {
       warehouseId,
       initialStock,
       status,
+      [],
       [],
       [],
       new Date(),
@@ -62,11 +64,12 @@ export class Inventory {
     physicalStock: StockQuantity,
     status: InventoryStatus,
     reservations: InventoryReservation[],
+    adjustments: InventoryAdjustment[],
     movements: StockMovement[],
     createdAt: Date,
     updatedAt: Date,
   ): Inventory {
-    return new Inventory(id, variantId, warehouseId, physicalStock, status, reservations, movements, createdAt, updatedAt);
+    return new Inventory(id, variantId, warehouseId, physicalStock, status, reservations, adjustments, movements, createdAt, updatedAt);
   }
 
   getId(): InventoryId {
@@ -99,6 +102,10 @@ export class Inventory {
 
   getReservations(): InventoryReservation[] {
     return [...this.reservations];
+  }
+
+  getAdjustments(): InventoryAdjustment[] {
+    return [...this.adjustments];
   }
 
   getMovements(): StockMovement[] {
@@ -154,7 +161,8 @@ export class Inventory {
 
   adjustStock(reason: AdjustmentReason, quantityChange: number, note?: string): void {
     const adjustmentId = generateId();
-    InventoryAdjustment.create(adjustmentId, reason, quantityChange, note);
+    const adjustment = InventoryAdjustment.create(adjustmentId, reason, quantityChange, note);
+    this.adjustments.push(adjustment);
 
     if (quantityChange > 0) {
       this.physicalStock = this.physicalStock.add(quantityChange);

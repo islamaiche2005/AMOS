@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InventoryController } from './inventory.controller';
-import { InMemoryInventoryRepository } from './infrastructure/in-memory-inventory.repository';
+import { PrismaInventoryRepository } from './infrastructure/prisma-inventory.repository';
 import { DefaultInventoryApplicationService } from './application/implementations/default-inventory-application.service';
 import { CreateInventoryUseCase } from './application/use-cases/create-inventory.use-case';
 import { AdjustStockUseCase } from './application/use-cases/adjust-stock.use-case';
@@ -14,7 +14,7 @@ import { InventoryRepository } from './domain/interfaces/inventory.repository.in
 
 const inventoryRepositoryProvider = {
   provide: 'InventoryRepository',
-  useClass: InMemoryInventoryRepository,
+  useClass: PrismaInventoryRepository,
 };
 
 const useCaseProviders = [
