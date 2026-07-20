@@ -12,10 +12,15 @@ import {
   CourierResolutionException,
   EngineExecutionException,
 } from './shipping-operation.exceptions';
+import { ShippingExecutionPipeline } from '../pipeline/shipping-execution.pipeline';
+import { ShippingPipelineContext } from '../pipeline/context/shipping-pipeline.context';
 
 @Injectable()
 export class ShippingOperationResolver {
-  constructor(private readonly factory: ShippingEngineFactory) {}
+  constructor(
+    private readonly factory: ShippingEngineFactory,
+    private readonly pipeline: ShippingExecutionPipeline,
+  ) {}
 
   public async execute<TPayload = any, TData = any>(
     context: ShippingOperationContext<TPayload>,
@@ -32,37 +37,39 @@ export class ShippingOperationResolver {
       throw new EngineCapabilityException(engine.engineCode, requiredCapability);
     }
 
-    // 4. Execute Operation
+    // 4. Execute via Pipeline
     try {
-      let data: any;
+      const pipelineContext: ShippingPipelineContext = {
+        tenantId: context.tenantId,
+        courierId: context.courierId,
+        engineCode: engine.engineCode,
+        operation: context.operation,
+        payload: context.payload,
+        metadata: {},
+      };
 
-      switch (context.operation) {
-        case ShippingOperation.CreateShipment:
-          data = await engine.createShipment(context.payload);
-          break;
-        case ShippingOperation.CancelShipment:
-          data = await engine.cancelShipment(context.payload as unknown as string);
-          break;
-        case ShippingOperation.TrackShipment:
-          data = await engine.trackShipment(context.payload as unknown as string);
-          break;
-        case ShippingOperation.PrintLabel:
-          data = await engine.generateLabel(context.payload as unknown as string);
-          break;
-        case ShippingOperation.PickupRequest:
-          data = await engine.schedulePickup(context.payload);
-          break;
-        case ShippingOperation.EstimatePrice:
-          data = await engine.calculateRates(context.payload);
-          break;
-        // GetCities & GetOffices implementations are pending in base engine, skipping for placeholder
-        default:
-          throw new EngineExecutionException(
-            `Operation mapping not implemented in resolver: ${context.operation}`,
-            engine.engineCode,
-            context.operation,
-          );
-      }
+      const data = await this.pipeline.execute<TData>(pipelineContext, async () => {
+        switch (context.operation) {
+          case ShippingOperation.CreateShipment:
+            return await engine.createShipment(context.payload);
+          case ShippingOperation.CancelShipment:
+            return await engine.cancelShipment(context.payload as unknown as string);
+          case ShippingOperation.TrackShipment:
+            return await engine.trackShipment(context.payload as unknown as string);
+          case ShippingOperation.PrintLabel:
+            return await engine.generateLabel(context.payload as unknown as string);
+          case ShippingOperation.PickupRequest:
+            return await engine.schedulePickup(context.payload);
+          case ShippingOperation.EstimatePrice:
+            return await engine.calculateRates(context.payload);
+          default:
+            throw new EngineExecutionException(
+              `Operation mapping not implemented in resolver: ${context.operation}`,
+              engine.engineCode,
+              context.operation,
+            );
+        }
+      });
 
       // 5. Return Unified Result
       return {
