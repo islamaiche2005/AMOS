@@ -1,45 +1,44 @@
-import { IsString, IsOptional, IsEnum, IsNumber, IsBoolean } from 'class-validator';
-import { ProductVisibility } from '@prisma/client';
+import { IsString, IsNotEmpty, IsOptional, IsNumber, IsBoolean, IsEnum } from 'class-validator';
+import { ProductType } from '../domain/enums/product-type.enum';
 
 export class CreateProductDto {
   @IsString()
+  @IsNotEmpty()
   name!: string;
 
   @IsString()
+  @IsNotEmpty()
   slug!: string;
 
   @IsString()
-  @IsOptional()
-  description?: string;
-
-  @IsEnum(ProductVisibility)
-  @IsOptional()
-  visibility?: ProductVisibility;
+  @IsNotEmpty()
+  description!: string;
 
   @IsString()
   @IsOptional()
-  categoryId?: string;
+  shortDescription?: string;
 
-  @IsString()
+  @IsEnum(ProductType)
   @IsOptional()
-  brandId?: string;
+  type?: ProductType;
 
   @IsNumber()
-  price!: number;
+  @IsNotEmpty()
+  basePrice!: number;
 
   @IsString()
-  @IsOptional()
-  sku?: string;
+  @IsNotEmpty()
+  currency!: string;
 
-  @IsString()
+  @IsNumber()
   @IsOptional()
-  barcode?: string;
+  compareAtPrice?: number;
+
+  @IsNumber()
+  @IsOptional()
+  costPrice?: number;
 
   @IsBoolean()
   @IsOptional()
-  isDigital?: boolean;
-
-  @IsBoolean()
-  @IsOptional()
-  requiresShipping?: boolean;
+  isTaxable?: boolean;
 }
