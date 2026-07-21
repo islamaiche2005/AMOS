@@ -448,6 +448,8 @@ model Tenant {
   stockMovements        StockMovement[]
   roles              Role[]
   departments        Department[]
+  mediaFolders       MediaFolder[]
+  media              Media[]
   teams              Team[]
   invitations        TenantInvitation[]
 
@@ -788,6 +790,10 @@ model Product {
   collections ProductCollection[]
   tags        ProductTag[]
   variants    ProductVariant[]
+  
+  featuredMediaId String?
+  featuredMedia   Media? @relation("ProductFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
+  productMedia    ProductMedia[]
   images      ProductImage[]
   orderItems  OrderItem[]
   
@@ -1833,4 +1839,109 @@ model WebhookDeliveryLog {
   @@index([providerId, externalEventId])
   @@index([processed])
   @@map("webhook_delivery_logs")
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+  AUDIO
+  OTHER
+}
+
+enum StorageDriver {
+  LOCAL
+  S3
+  R2
+  MINIO
+}
+
+model MediaFolder {
+  id        String        @id @default(uuid())
+  tenantId  String
+  name      String
+  parentId  String?
+  parent    MediaFolder?  @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children  MediaFolder[] @relation("FolderHierarchy")
+  
+  media     Media[]
+  
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  
+  @@unique([tenantId, parentId, name])
+  @@index([tenantId])
+  @@map("media_folders")
+}
+
+model Media {
+  id             String        @id @default(uuid())
+  tenantId       String
+  folderId       String?
+  
+  filename       String
+  originalName   String
+  mimeType       String
+  size           Int
+  sha256         String
+  
+  path           String
+  storageDriver  StorageDriver @default(LOCAL)
+  
+  type           MediaType     @default(IMAGE)
+  altText        String?
+  width          Int?
+  height         Int?
+  metadata       Json?
+  
+  deletedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  folder         MediaFolder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  products       ProductMedia[]
+  featuredIn     Product[]     @relation("ProductFeaturedMedia")
+  variants       MediaVariant[]
+
+  @@index([tenantId, sha256])
+  @@index([folderId])
+  @@map("media")
+}
+
+model MediaVariant {
+  id        String   @id @default(uuid())
+  mediaId   String
+  variant   String   
+  path      String
+  mimeType  String
+  width     Int?
+  height    Int?
+  size      Int
+  
+  createdAt DateTime @default(now())
+  
+  media     Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  
+  @@unique([mediaId, variant])
+  @@index([mediaId])
+  @@map("media_variants")
+}
+
+model ProductMedia {
+  id         String   @id @default(uuid())
+  productId  String
+  mediaId    String
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  media      Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, mediaId])
+  @@index([productId])
+  @@index([mediaId])
+  @@map("product_media")
 }
