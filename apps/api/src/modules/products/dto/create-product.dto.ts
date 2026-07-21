@@ -1,5 +1,11 @@
-import { IsString, IsNotEmpty, IsOptional, IsNumber, IsBoolean, IsEnum } from 'class-validator';
-import { ProductType } from '../domain/enums/product-type.enum';
+import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsNumber, IsEnum, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export enum ProductStatus {
+  DRAFT = 'DRAFT',
+  ACTIVE = 'ACTIVE',
+  ARCHIVED = 'ARCHIVED',
+}
 
 export class CreateProductDto {
   @IsString()
@@ -7,38 +13,53 @@ export class CreateProductDto {
   name!: string;
 
   @IsString()
-  @IsNotEmpty()
-  slug!: string;
+  @IsOptional()
+  slug?: string;
 
   @IsString()
-  @IsNotEmpty()
-  description!: string;
+  @IsOptional()
+  sku?: string;
+
+  @IsString()
+  @IsOptional()
+  barcode?: string;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
 
   @IsString()
   @IsOptional()
   shortDescription?: string;
 
-  @IsEnum(ProductType)
+  @IsEnum(ProductStatus)
   @IsOptional()
-  type?: ProductType;
+  status?: ProductStatus;
 
   @IsNumber()
-  @IsNotEmpty()
-  basePrice!: number;
-
-  @IsString()
-  @IsNotEmpty()
-  currency!: string;
+  @Type(() => Number)
+  @Min(0)
+  price!: number;
 
   @IsNumber()
   @IsOptional()
+  @Type(() => Number)
+  @Min(0)
   compareAtPrice?: number;
 
   @IsNumber()
   @IsOptional()
+  @Type(() => Number)
+  @Min(0)
   costPrice?: number;
+
+  @IsNumber()
+  @IsOptional()
+  @Type(() => Number)
+  @Min(0)
+  weight?: number;
 
   @IsBoolean()
   @IsOptional()
-  isTaxable?: boolean;
+  trackInventory?: boolean;
 }
