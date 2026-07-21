@@ -53,8 +53,13 @@ describe('MediaService', () => {
             media: {
               findFirst: jest.fn(),
               findUnique: jest.fn(),
+              findMany: jest.fn(),
+              count: jest.fn(),
               create: jest.fn(),
               update: jest.fn(),
+            },
+            product: {
+              findFirst: jest.fn(),
             },
             mediaVariant: {
               deleteMany: jest.fn(),
@@ -135,6 +140,7 @@ describe('MediaService', () => {
   describe('delete', () => {
     it('should soft delete and remove physical files', async () => {
       (prisma.media.findUnique as jest.Mock).mockResolvedValue(mockMediaRecord);
+      (prisma.product.findFirst as jest.Mock).mockResolvedValue(null);
       
       await service.delete(mockMediaId);
       

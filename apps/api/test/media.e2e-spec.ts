@@ -13,6 +13,7 @@ describe('Media API (e2e)', () => {
   let tenantAId: string;
   let userAToken: string;
   let userACsrf: string;
+  let uploadedMediaId: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -115,6 +116,8 @@ describe('Media API (e2e)', () => {
       expect(res.body.data.mimeType).toBe('image/webp');
       expect(res.body.data.width).toBe(1);
       expect(res.body.data.height).toBe(1);
+      
+      uploadedMediaId = res.body.data.id;
     });
 
     it('should return 401 Unauthorized if no token is provided', async () => {
@@ -152,6 +155,98 @@ describe('Media API (e2e)', () => {
         .attach('file', path.join(__dirname, 'large.png'));
         
       expect(res.status).toBe(413);
+    });
+  });
+
+  describe('GET /api/v1/media', () => {
+    it('should return a paginated list of media files', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/media?take=5')
+        .set('Cookie', [userAToken])
+        .set('x-csrf-token', userACsrf);
+        
+      expect(res.status).toBe(200);
+      expect(res.body.data.data).toBeInstanceOf(Array);
+      expect(res.body.data.total).toBeGreaterThanOrEqual(1);
+      expect(res.body.data.data[0].id).toBeDefined();
+    });
+
+    it('should filter by search filename', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/media?search=test')
+        .set('Cookie', [userAToken])
+        .set('x-csrf-token', userACsrf);
+        
+      expect(res.status).toBe(200);
+      expect(res.body.data.data.some(m => m.originalName.includes('test'))).toBeTruthy();
+    });
+  });
+
+  describe('GET /api/v1/media/:id', () => {
+    it('should return complete media details by ID', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/media/${uploadedMediaId}`)
+        .set('Cookie', [userAToken])
+        .set('x-csrf-token', userACsrf);
+        
+      expect(res.status).toBe(200);
+      expect(res.body.data.id).toBe(uploadedMediaId);
+      expect(res.body.data.variants).toBeDefined();
+    });
+
+    it('should return 404 for invalid ID', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/media/00000000-0000-0000-0000-000000000000')
+        .set('Cookie', [userAToken])
+        .set('x-csrf-token', userACsrf);
+        
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe('DELETE /api/v1/media/:id', () => {
+    it('should reject deletion if media is referenced by a Product', async () => {
+      // Create a dummy store and product to reference the media
+      const store = await prisma.store.create({
+        data: { name: 'Test Store', slug: 'test-store', tenantId: tenantAId }
+      });
+      const product = await prisma.product.create({
+        data: {
+          name: 'Test Product',
+          slug: 'test-product',
+          tenantId: tenantAId,
+          storeId: store.id,
+          featuredMediaId: uploadedMediaId,
+        }
+      });
+
+      const res = await request(app.getHttpServer())
+        .delete(`/api/v1/media/${uploadedMediaId}`)
+        .set('Cookie', [userAToken])
+        .set('x-csrf-token', userACsrf);
+        
+      expect(res.status).toBe(400);
+
+      // Clean up product so we can delete the media normally
+      await prisma.product.delete({ where: { id: product.id } });
+      await prisma.store.delete({ where: { id: store.id } });
+    });
+
+    it('should successfully delete a media file', async () => {
+      const res = await request(app.getHttpServer())
+        .delete(`/api/v1/media/${uploadedMediaId}`)
+        .set('Cookie', [userAToken])
+        .set('x-csrf-token', userACsrf);
+        
+      expect(res.status).toBe(204);
+
+      // Verify it's deleted
+      const getRes = await request(app.getHttpServer())
+        .get(`/api/v1/media/${uploadedMediaId}`)
+        .set('Cookie', [userAToken])
+        .set('x-csrf-token', userACsrf);
+        
+      expect(getRes.status).toBe(404);
     });
   });
 });

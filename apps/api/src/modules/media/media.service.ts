@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ImageProcessorService, PipelineResult } from './pipelines/image-processor.service';
@@ -18,6 +18,25 @@ export interface ReplaceMediaParams {
   mediaId: string;
   buffer: Buffer;
   originalName: string;
+}
+
+export interface FindAllMediaParams {
+  tenantId: string;
+  skip?: number;
+  take?: number;
+  search?: string;
+  mimeType?: string;
+  startDate?: Date;
+  endDate?: Date;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  skip: number;
+  take: number;
 }
 
 export type MediaWithVariants = Media & { variants: MediaVariant[] };
@@ -130,13 +149,75 @@ export class MediaService {
     return media;
   }
 
+  async findAll(params: FindAllMediaParams): Promise<PaginatedResult<MediaWithVariants>> {
+    const { tenantId, skip = 0, take = 10, search, mimeType, startDate, endDate, sortBy = 'createdAt', sortOrder = 'desc' } = params;
+
+    const where: any = {
+      tenantId,
+      deletedAt: null,
+    };
+
+    if (search) {
+      where.originalName = { contains: search, mode: 'insensitive' };
+    }
+
+    if (mimeType) {
+      where.mimeType = mimeType;
+    }
+
+    if (startDate || endDate) {
+      where.createdAt = {};
+      if (startDate) where.createdAt.gte = startDate;
+      if (endDate) where.createdAt.lte = endDate;
+    }
+
+    const [total, data] = await Promise.all([
+      this.prisma.media.count({ where }),
+      this.prisma.media.findMany({
+        where,
+        skip,
+        take,
+        orderBy: {
+          [sortBy]: sortOrder,
+        },
+        include: {
+          variants: true,
+        },
+      }),
+    ]);
+
+    return {
+      data,
+      total,
+      skip,
+      take,
+    };
+  }
+
   async delete(mediaId: string): Promise<void> {
     const media = await this.getById(mediaId);
 
-    // Soft delete in database first
-    await this.prisma.media.update({
-      where: { id: mediaId },
-      data: { deletedAt: new Date() },
+    // Reject deletion if media is referenced by a Product
+    const isReferenced = await this.prisma.product.findFirst({
+      where: {
+        OR: [
+          { featuredMediaId: mediaId },
+          { productMedia: { some: { mediaId } } }
+        ]
+      }
+    });
+
+    if (isReferenced) {
+      throw new BadRequestException('Cannot delete media because it is referenced by a product');
+    }
+
+    // Wrap DB deletion in transaction to ensure safety
+    await this.prisma.$transaction(async (tx) => {
+      // Soft delete in database
+      await tx.media.update({
+        where: { id: mediaId },
+        data: { deletedAt: new Date() },
+      });
     });
 
     // Remove all physical files

@@ -1,6 +1,11 @@
 import {
   Controller,
   Post,
+  Get,
+  Delete,
+  Param,
+  Query,
+  HttpCode,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -9,11 +14,13 @@ import {
   FileTypeValidator,
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
-  BadRequestException
+  BadRequestException,
+  NotFoundException
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiConsumes, ApiBody, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiConsumes, ApiBody, ApiBearerAuth, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
 import { MediaService } from './media.service';
+import { FindAllMediaDto } from './dto/find-all-media.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
@@ -77,7 +84,6 @@ export class MediaController {
       originalName: file.originalname,
     });
 
-    // Return exact requested format
     return {
       id: media.id,
       path: media.path,
@@ -87,5 +93,60 @@ export class MediaController {
       mimeType: media.mimeType,
       size: media.size,
     };
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'List media files with pagination and filtering' })
+  @ApiResponse({ status: 200, description: 'Paginated media list returned successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden (Tenant isolation)' })
+  async findAll(
+    @CurrentTenant() tenantId: string,
+    @Query() query: FindAllMediaDto,
+  ) {
+    return this.mediaService.findAll({
+      tenantId,
+      ...query,
+    });
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get complete media details by ID' })
+  @ApiParam({ name: 'id', description: 'Media ID' })
+  @ApiResponse({ status: 200, description: 'Media details returned successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden (Tenant isolation)' })
+  @ApiResponse({ status: 404, description: 'Media not found' })
+  async findOne(
+    @CurrentTenant() tenantId: string, // Implicit check if we want, but service doesn't take tenantId yet, wait getById doesn't take tenantId?
+    @Param('id') id: string,
+  ) {
+    const media = await this.mediaService.getById(id);
+    if (media.tenantId !== tenantId) {
+      throw new NotFoundException('Media not found');
+    }
+    return media;
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a media file completely' })
+  @ApiParam({ name: 'id', description: 'Media ID' })
+  @ApiResponse({ status: 204, description: 'Media successfully deleted' })
+  @ApiResponse({ status: 400, description: 'Cannot delete media referenced by a product' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden (Tenant isolation)' })
+  @ApiResponse({ status: 404, description: 'Media not found' })
+  async remove(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+  ) {
+    // Check ownership
+    const media = await this.mediaService.getById(id);
+    if (media.tenantId !== tenantId) {
+      throw new NotFoundException('Media not found'); // Hide the fact it belongs to someone else
+    }
+    
+    await this.mediaService.delete(id);
   }
 }
