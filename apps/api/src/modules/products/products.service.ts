@@ -65,6 +65,26 @@ export class ProductsService {
     return store.id;
   }
 
+  private async getDefaultWarehouse(tenantId: string): Promise<string> {
+    let warehouse = await this.prisma.warehouse.findFirst({
+      where: { tenantId },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    if (!warehouse) {
+      warehouse = await this.prisma.warehouse.create({
+        data: {
+          tenantId,
+          name: 'Default Warehouse',
+          code: 'DEFAULT',
+          isActive: true,
+        }
+      });
+    }
+
+    return warehouse.id;
+  }
+
   async create(tenantId: string, createProductDto: CreateProductDto) {
     const storeId = await this.getDefaultStoreId(tenantId);
     const baseSlug = createProductDto.slug || this.generateSlug(createProductDto.name);
@@ -88,6 +108,8 @@ export class ProductsService {
       }
     }
 
+    const warehouseId = await this.getDefaultWarehouse(tenantId);
+
     const product = await this.prisma.product.create({
       data: {
         tenantId,
@@ -109,6 +131,16 @@ export class ProductsService {
             compareAtPrice: createProductDto.compareAtPrice,
             costPrice: createProductDto.costPrice,
             weight: createProductDto.weight,
+            inventory: {
+              create: {
+                tenantId,
+                warehouseId,
+                physicalStock: 0,
+                availableStock: 0,
+                reservedStock: 0,
+                status: 'OUT_OF_STOCK'
+              }
+            }
           }
         }
       },

@@ -1,0 +1,221 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { QueryOrderDto } from './dto/query-order.dto';
+import { OrderStatus, Prisma } from '@prisma/client';
+
+@Injectable()
+export class OrdersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private generateOrderNumber(): string {
+    return `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  }
+
+  async create(tenantId: string, dto: CreateOrderDto) {
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Calculate totals and prepare items
+      let subtotal = 0;
+      const itemsData: any[] = [];
+
+      for (const item of dto.items) {
+        if (item.quantity <= 0) {
+          throw new BadRequestException('Quantity must be greater than zero');
+        }
+
+        const product = await tx.product.findFirst({
+          where: { id: item.productId, tenantId, deletedAt: null },
+        });
+        if (!product) {
+          throw new NotFoundException(`Product ${item.productId} not found`);
+        }
+
+        const variant = await tx.productVariant.findFirst({
+          where: { id: item.productVariantId, tenantId, productId: item.productId },
+        });
+        if (!variant) {
+          throw new NotFoundException(`Variant ${item.productVariantId} not found or invalid`);
+        }
+
+        const inventory = await tx.inventory.findFirst({
+          where: { productVariantId: variant.id, tenantId },
+        });
+
+        if (!inventory) {
+          throw new BadRequestException(`No inventory record found for variant ${variant.id}`);
+        }
+
+        if (inventory.availableStock < item.quantity) {
+          throw new BadRequestException(`Unavailable inventory for variant ${variant.id}`);
+        }
+
+        // Reserve inventory
+        await tx.inventory.update({
+          where: { id: inventory.id },
+          data: {
+            reservedStock: { increment: item.quantity },
+            availableStock: { decrement: item.quantity },
+          },
+        });
+
+        const unitPrice = variant.price ? Number(variant.price.toString()) : 0;
+        const totalPrice = unitPrice * item.quantity;
+        subtotal += totalPrice;
+
+        itemsData.push({
+          productId: product.id,
+          productVariantId: variant.id,
+          productName: product.name,
+          sku: variant.sku,
+          barcode: variant.barcode,
+          quantity: item.quantity,
+          unitPrice: new Prisma.Decimal(unitPrice),
+          totalPrice: new Prisma.Decimal(totalPrice),
+        });
+      }
+
+      const shippingCost = dto.shippingCost ?? 0;
+      const discount = dto.discount ?? 0;
+      const total = subtotal + shippingCost - discount;
+
+      // 2. Create Order
+      const order = await tx.order.create({
+        data: {
+          tenantId,
+          storeId: dto.storeId,
+          customerId: dto.customerId,
+          notes: dto.notes ? {
+            create: [
+              {
+                content: dto.notes,
+                tenant: { connect: { id: tenantId } },
+              }
+            ]
+          } : undefined,
+          orderNumber: this.generateOrderNumber(),
+          status: OrderStatus.PENDING,
+          subtotal: new Prisma.Decimal(subtotal),
+          shippingCost: new Prisma.Decimal(shippingCost),
+          discount: new Prisma.Decimal(discount),
+          total: new Prisma.Decimal(total),
+          items: {
+            create: itemsData,
+          },
+        },
+        include: {
+          items: true,
+        },
+      });
+
+      return order;
+    });
+  }
+
+  async findAll(tenantId: string, query: QueryOrderDto) {
+    const { page = 1, limit = 10, storeId, customerId, status } = query;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.OrderWhereInput = {
+      tenantId,
+      deletedAt: null,
+    };
+
+    if (storeId) where.storeId = storeId;
+    if (customerId) where.customerId = customerId;
+    if (status) where.status = status as OrderStatus;
+
+    const [items, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: { items: true },
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async findOne(tenantId: string, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      include: { items: true },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    return order;
+  }
+
+  async updateStatus(tenantId: string, id: string, dto: UpdateOrderStatusDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id, tenantId, deletedAt: null },
+        include: { items: true },
+      });
+
+      if (!order) {
+        throw new NotFoundException('Order not found');
+      }
+
+      // If already cancelled, do nothing
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException('Order is already cancelled');
+      }
+
+      const updateData: Prisma.OrderUpdateInput = {
+        status: dto.status,
+      };
+
+      if (dto.status === OrderStatus.CONFIRMED) {
+        updateData.confirmedAt = new Date();
+      } else if (dto.status === OrderStatus.SHIPPED) {
+        updateData.shippedAt = new Date();
+      } else if (dto.status === OrderStatus.DELIVERED) {
+        updateData.deliveredAt = new Date();
+      }
+
+      // Release inventory if cancelling
+      if (dto.status === OrderStatus.CANCELLED) {
+        updateData.cancelledAt = new Date();
+
+        for (const item of order.items) {
+          if (!item.productVariantId) continue; // Should not happen in unified architecture
+
+          const inventory = await tx.inventory.findFirst({
+            where: { productVariantId: item.productVariantId, tenantId },
+          });
+
+          if (inventory) {
+            await tx.inventory.update({
+              where: { id: inventory.id },
+              data: {
+                reservedStock: { decrement: item.quantity },
+                availableStock: { increment: item.quantity },
+              },
+            });
+          }
+        }
+      }
+
+      return tx.order.update({
+        where: { id },
+        data: updateData,
+        include: { items: true },
+      });
+    });
+  }
+}

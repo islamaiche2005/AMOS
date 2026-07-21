@@ -1,34 +1,9 @@
 import { Module } from '@nestjs/common';
 import { OrdersController } from './orders.controller';
-import { OrderFactory } from './domain/factories/order.factory';
-import { DefaultOrderLifecycleService } from './lifecycle/implementations/default-order-lifecycle.service';
-import { CreateOrderUseCase } from './application/usecases/create-order.usecase';
-import { OrderTransitionUseCase } from './application/usecases/order-transition.usecase';
-import { DefaultOrderApplicationService } from './application/implementations/default-order-application.service';
-
-import { InMemoryOrderRepository } from './infrastructure/in-memory-order.repository';
-
-const OrderRepositoryProvider = {
-  provide: 'OrderRepository',
-  useClass: InMemoryOrderRepository,
-};
+import { OrdersService } from './orders.service';
 
 @Module({
   controllers: [OrdersController],
-  providers: [
-    OrderRepositoryProvider,
-    OrderFactory,
-    {
-      provide: 'OrderLifecycleService',
-      useClass: DefaultOrderLifecycleService,
-    },
-    CreateOrderUseCase,
-    OrderTransitionUseCase,
-    {
-      provide: 'OrderApplicationService',
-      useClass: DefaultOrderApplicationService,
-    },
-  ],
-  exports: ['OrderApplicationService'],
+  providers: [OrdersService]
 })
 export class OrdersModule {}

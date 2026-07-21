@@ -1,158 +1,55 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsArray, ValidateNested, IsNumber, Min, IsObject } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { OrderSource } from '../domain/enums/order-source.enum';
-import { OrderPriority } from '../domain/enums/order-priority.enum';
+import { IsArray, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
 
-export class RESTOrderAddressDto {
-  @IsString()
-  @IsNotEmpty()
-  fullName!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  phone!: string;
-
-  @IsOptional()
-  @IsString()
-  phone2?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  streetLine1!: string;
-
-  @IsOptional()
-  @IsString()
-  streetLine2?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  city!: string;
-
-  @IsOptional()
-  @IsString()
-  state?: string;
-
-  @IsOptional()
-  @IsString()
-  zipCode?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  country!: string;
-
-  @IsOptional()
-  @IsNumber()
-  latitude?: number;
-
-  @IsOptional()
-  @IsNumber()
-  longitude?: number;
-}
-
-export class RESTOrderMoneyDto {
-  @IsNumber()
-  @Min(0)
-  amount!: number;
-
-  @IsString()
-  @IsNotEmpty()
-  currency!: string;
-}
-
-export class RESTCreateOrderItemDto {
-  @IsString()
+export class CreateOrderItemDto {
+  @ApiProperty({ description: 'The ID of the product' })
+  @IsUUID()
   @IsNotEmpty()
   productId!: string;
 
-  @IsOptional()
-  @IsString()
-  variantId?: string;
-
-  @IsString()
+  @ApiProperty({ description: 'The ID of the product variant' })
+  @IsUUID()
   @IsNotEmpty()
-  skuSnapshot!: string;
+  productVariantId!: string;
 
-  @IsString()
-  @IsNotEmpty()
-  productNameSnapshot!: string;
-
+  @ApiProperty({ description: 'Quantity to order', minimum: 1 })
   @IsNumber()
   @Min(1)
   quantity!: number;
-
-  @IsObject()
-  @ValidateNested()
-  @Type(() => RESTOrderMoneyDto)
-  unitPrice!: RESTOrderMoneyDto;
-
-  @IsOptional()
-  @IsObject()
-  @ValidateNested()
-  @Type(() => RESTOrderMoneyDto)
-  discount?: RESTOrderMoneyDto;
-
-  @IsOptional()
-  @IsObject()
-  @ValidateNested()
-  @Type(() => RESTOrderMoneyDto)
-  tax?: RESTOrderMoneyDto;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  weight?: number;
-
-  @IsOptional()
-  @IsObject()
-  metadata?: Record<string, unknown>;
 }
 
 export class CreateOrderDto {
-  @IsString()
+  @ApiProperty({ description: 'The store ID where the order is placed' })
+  @IsUUID()
   @IsNotEmpty()
-  tenantId!: string;
+  storeId!: string;
 
+  @ApiPropertyOptional({ description: 'The ID of the customer placing the order' })
+  @IsUUID()
+  @IsOptional()
+  customerId?: string;
+
+  @ApiPropertyOptional({ description: 'Notes for the order' })
   @IsString()
-  @IsNotEmpty()
-  customerId!: string;
-
-  @IsObject()
-  @ValidateNested()
-  @Type(() => RESTOrderAddressDto)
-  deliveryAddress!: RESTOrderAddressDto;
-
   @IsOptional()
-  @IsObject()
-  @ValidateNested()
-  @Type(() => RESTOrderAddressDto)
-  billingAddress?: RESTOrderAddressDto;
-
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => RESTCreateOrderItemDto)
-  items!: RESTCreateOrderItemDto[];
-
-  @IsEnum(OrderSource)
-  source!: OrderSource;
-
-  @IsOptional()
-  @IsEnum(OrderPriority)
-  priority?: OrderPriority;
-
-  @IsOptional()
-  @IsString()
-  externalReference?: string;
-
-  @IsOptional()
-  @IsString()
   notes?: string;
 
+  @ApiPropertyOptional({ description: 'Shipping cost to add to the order' })
+  @IsNumber()
   @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  tags?: string[];
+  @Min(0)
+  shippingCost?: number;
 
+  @ApiPropertyOptional({ description: 'Discount to subtract from the order' })
+  @IsNumber()
   @IsOptional()
-  @IsObject()
-  metadata?: Record<string, unknown>;
+  @Min(0)
+  discount?: number;
+
+  @ApiProperty({ type: [CreateOrderItemDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateOrderItemDto)
+  items!: CreateOrderItemDto[];
 }
