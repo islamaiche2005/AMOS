@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { Order } from '../../domain/entities/order.entity';
 import { OrderStatus } from '../../domain/enums/order-status.enum';
 import { OrderRepository } from '../../domain/repositories/order-repository.interface';
@@ -10,8 +10,8 @@ import { OrderNotFoundAppException } from '../exceptions/order-application.excep
 @Injectable()
 export class OrderTransitionUseCase {
   constructor(
-    private readonly repository: OrderRepository,
-    private readonly lifecycleService: OrderLifecycleService,
+    @Inject('OrderRepository') private readonly repository: OrderRepository,
+    @Inject('OrderLifecycleService') private readonly lifecycleService: OrderLifecycleService,
   ) {}
 
   public async execute(

@@ -25,7 +25,14 @@ apiClient.interceptors.request.use((config) => {
 
 // Interceptor to handle 401s (token refresh)
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // The NestJS backend uses a TransformInterceptor that wraps all JSON responses in { data: T, timestamp: string }.
+    // We unwrap it here so frontend code (e.g., res.data.user) works transparently.
+    if (response.data && response.data.data !== undefined && response.data.timestamp) {
+      response.data = response.data.data;
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     
@@ -36,8 +43,8 @@ apiClient.interceptors.response.use(
         await apiClient.post('/auth/refresh');
         return apiClient(originalRequest);
       } catch (e) {
-        // If refresh fails, redirect to login
-        if (typeof window !== 'undefined') {
+        // If refresh fails, redirect to login (unless already there)
+        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
           window.location.href = '/login';
         }
         return Promise.reject(e);

@@ -21,7 +21,9 @@ export function Sidebar() {
         
         <ul className="space-y-1 px-3 flex-1 font-medium">
           {NAVIGATION_LINKS.map((link) => {
-            const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
+            const isActive = link.href === '/dashboard' 
+              ? pathname === link.href 
+              : pathname.startsWith(link.href);
             return (
               <li key={link.name}>
                 <Link

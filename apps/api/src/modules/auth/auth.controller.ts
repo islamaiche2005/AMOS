@@ -8,6 +8,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { CsrfExempt } from '../../common/decorators/csrf.decorator';
 import * as crypto from 'crypto';
+import { UseGuards } from '@nestjs/common';
+import { LocalAuthGuard } from './guards/local-auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -18,17 +20,18 @@ export class AuthController {
 
   @Public()
   @CsrfExempt()
+  @UseGuards(LocalAuthGuard)
   @Post('login')
   async login(
     @Body() loginDto: LoginDto,
-    @Req() req: Request,
+    @Req() req: Request & { user?: any },
     @Res({ passthrough: true }) res: Response,
   ) {
     const deviceInfo = req.headers['user-agent'];
     const ipAddress = req.ip;
 
     const result = await this.authService.login(
-      undefined as any,
+      req.user,
       loginDto.tenantId,
       deviceInfo,
       ipAddress,

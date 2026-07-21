@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { Order } from '../../domain/entities/order.entity';
 import { OrderFactory } from '../../domain/factories/order.factory';
 import { OrderRepository } from '../../domain/repositories/order-repository.interface';
@@ -10,9 +10,9 @@ import { CreateOrderDto } from '../dto/create-order.dto';
 @Injectable()
 export class CreateOrderUseCase {
   constructor(
-    private readonly repository: OrderRepository,
+    @Inject('OrderRepository') private readonly repository: OrderRepository,
     private readonly factory: OrderFactory,
-    private readonly lifecycleService: OrderLifecycleService,
+    @Inject('OrderLifecycleService') private readonly lifecycleService: OrderLifecycleService,
   ) {}
 
   public async execute(id: string, dto: CreateOrderDto): Promise<Order> {
