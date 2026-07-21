@@ -9,14 +9,20 @@ import {
   UseGuards,
   Query,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
+import { AttachProductMediaDto } from './dto/attach-product-media.dto';
+import { SetFeaturedMediaDto } from './dto/set-featured-media.dto';
+import { ReorderProductMediaDto } from './dto/reorder-product-media.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
+@ApiTags('Products')
+@ApiBearerAuth()
 @Controller('products')
 @UseGuards(AuthGuard, TenantGuard)
 export class ProductsController {
@@ -61,5 +67,63 @@ export class ProductsController {
     @Param('id') id: string,
   ) {
     return this.productsService.remove(tenantId, id);
+  }
+
+  @Post(':id/media')
+  @ApiOperation({ summary: 'Attach media to a product' })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  @ApiBody({ type: AttachProductMediaDto })
+  @ApiResponse({ status: 201, description: 'Media attached successfully' })
+  @ApiResponse({ status: 400, description: 'Media not found or invalid' })
+  @ApiResponse({ status: 404, description: 'Product not found' })
+  attachMedia(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: AttachProductMediaDto,
+  ) {
+    return this.productsService.attachMedia(tenantId, id, dto);
+  }
+
+  @Patch(':id/media/featured')
+  @ApiOperation({ summary: 'Set featured media for a product' })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  @ApiBody({ type: SetFeaturedMediaDto })
+  @ApiResponse({ status: 200, description: 'Featured media set successfully' })
+  @ApiResponse({ status: 400, description: 'Media must be attached to the product first' })
+  @ApiResponse({ status: 404, description: 'Product not found' })
+  setFeaturedMedia(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: SetFeaturedMediaDto,
+  ) {
+    return this.productsService.setFeaturedMedia(tenantId, id, dto);
+  }
+
+  @Patch(':id/media/order')
+  @ApiOperation({ summary: 'Reorder product media gallery' })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  @ApiBody({ type: ReorderProductMediaDto })
+  @ApiResponse({ status: 200, description: 'Media reordered successfully' })
+  @ApiResponse({ status: 404, description: 'Product not found' })
+  reorderMedia(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: ReorderProductMediaDto,
+  ) {
+    return this.productsService.reorderMedia(tenantId, id, dto);
+  }
+
+  @Delete(':id/media/:mediaId')
+  @ApiOperation({ summary: 'Detach media from a product' })
+  @ApiParam({ name: 'id', description: 'Product ID' })
+  @ApiParam({ name: 'mediaId', description: 'Media ID' })
+  @ApiResponse({ status: 200, description: 'Media detached successfully' })
+  @ApiResponse({ status: 404, description: 'Product or media attachment not found' })
+  detachMedia(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+    @Param('mediaId') mediaId: string,
+  ) {
+    return this.productsService.detachMedia(tenantId, id, mediaId);
   }
 }

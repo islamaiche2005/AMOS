@@ -3,6 +3,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
+import { AttachProductMediaDto } from './dto/attach-product-media.dto';
+import { SetFeaturedMediaDto } from './dto/set-featured-media.dto';
+import { ReorderProductMediaDto } from './dto/reorder-product-media.dto';
 import { Prisma, ProductVisibility } from '@prisma/client';
 
 @Injectable()
@@ -258,6 +261,145 @@ export class ProductsService {
     await this.prisma.product.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+
+    return { success: true };
+  }
+
+  async attachMedia(tenantId: string, id: string, dto: AttachProductMediaDto) {
+    const product = await this.prisma.product.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    const mediaList = await this.prisma.media.findMany({
+      where: {
+        id: { in: dto.mediaIds },
+        tenantId,
+        deletedAt: null,
+      }
+    });
+
+    if (mediaList.length !== dto.mediaIds.length) {
+      throw new BadRequestException('One or more media items not found or do not belong to this tenant');
+    }
+
+    const currentMedia = await this.prisma.productMedia.findMany({
+      where: { productId: id },
+      orderBy: { position: 'desc' }
+    });
+
+    let currentPos = currentMedia.length > 0 ? currentMedia[0].position + 1 : 0;
+    const existingMediaIds = new Set(currentMedia.map(m => m.mediaId));
+
+    const newAttachments = [];
+    for (const mId of dto.mediaIds) {
+      if (!existingMediaIds.has(mId)) {
+        newAttachments.push({
+          productId: id,
+          mediaId: mId,
+          position: currentPos++,
+        });
+        existingMediaIds.add(mId); // in case duplicates are in the input array
+      }
+    }
+
+    if (newAttachments.length > 0) {
+      await this.prisma.productMedia.createMany({
+        data: newAttachments,
+        skipDuplicates: true,
+      });
+    }
+
+    return { success: true, attachedCount: newAttachments.length };
+  }
+
+  async setFeaturedMedia(tenantId: string, id: string, dto: SetFeaturedMediaDto) {
+    const product = await this.prisma.product.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    const link = await this.prisma.productMedia.findUnique({
+      where: { productId_mediaId: { productId: id, mediaId: dto.mediaId } }
+    });
+
+    if (!link) {
+      throw new BadRequestException('Media must be attached to the product before being set as featured');
+    }
+
+    await this.prisma.product.update({
+      where: { id },
+      data: { featuredMediaId: dto.mediaId }
+    });
+
+    return { success: true };
+  }
+
+  async reorderMedia(tenantId: string, id: string, dto: ReorderProductMediaDto) {
+    const product = await this.prisma.product.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    const currentMedia = await this.prisma.productMedia.findMany({
+      where: { productId: id }
+    });
+
+    if (currentMedia.length !== dto.mediaIds.length) {
+      throw new BadRequestException('Reorder list must contain exactly all attached media IDs');
+    }
+
+    const currentIds = new Set(currentMedia.map(m => m.mediaId));
+    const uniqueSubmittedIds = new Set(dto.mediaIds);
+
+    if (uniqueSubmittedIds.size !== dto.mediaIds.length) {
+      throw new BadRequestException('Duplicate media IDs are not allowed in the reorder list');
+    }
+
+    for (const mId of dto.mediaIds) {
+      if (!currentIds.has(mId)) {
+        throw new BadRequestException(`Media ID ${mId} is not attached to this product`);
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      for (let i = 0; i < dto.mediaIds.length; i++) {
+        await tx.productMedia.update({
+          where: { productId_mediaId: { productId: id, mediaId: dto.mediaIds[i] } },
+          data: { position: i }
+        });
+      }
+    });
+
+    return { success: true };
+  }
+
+  async detachMedia(tenantId: string, id: string, mediaId: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    const link = await this.prisma.productMedia.findUnique({
+      where: { productId_mediaId: { productId: id, mediaId } }
+    });
+
+    if (!link) {
+      throw new NotFoundException('Media attachment not found on this product');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.productMedia.delete({
+        where: { productId_mediaId: { productId: id, mediaId } }
+      });
+
+      if (product.featuredMediaId === mediaId) {
+        await tx.product.update({
+          where: { id },
+          data: { featuredMediaId: null }
+        });
+      }
     });
 
     return { success: true };
