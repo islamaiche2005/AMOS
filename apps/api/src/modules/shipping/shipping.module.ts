@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
-import { OrdersModule } from '../orders/orders.module';
+import { FlatRateCalculator } from './calculators/flat-rate.calculator';
+import { WilayaCalculator } from './calculators/wilaya.calculator';
+import { ShippingEngine } from './shipping.engine';
 
 @Module({
-  imports: [OrdersModule],
+  imports: [],
   controllers: [],
-  providers: []
+  providers: [FlatRateCalculator, WilayaCalculator, ShippingEngine],
+  exports: [ShippingEngine],
 })
 export class ShippingModule {}

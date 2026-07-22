@@ -213,8 +213,6 @@ describe('Orders API (e2e)', () => {
         .set('x-csrf-token', userACsrf)
         .send({
           storeId: storeAId,
-          shippingCost: 50,
-          discount: 10,
           items: [
             { productId: productAId, productVariantId: variantAId, quantity: 2 }
           ],
@@ -224,7 +222,7 @@ describe('Orders API (e2e)', () => {
       orderId = res.body.data.id;
       expect(res.body.data.status).toBe(OrderStatus.PENDING);
       expect(Number(res.body.data.subtotal)).toBe(200); // 2 * 100
-      expect(Number(res.body.data.total)).toBe(240); // 200 + 50 - 10
+      expect(Number(res.body.data.total)).toBe(200); // 200 + 0 - 0
 
       // Check inventory reservation
       const inventory = await prisma.inventory.findUnique({ where: { id: inventoryAId } });

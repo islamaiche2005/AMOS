@@ -4,10 +4,14 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { QueryOrderDto } from './dto/query-order.dto';
 import { OrderStatus, Prisma } from '@prisma/client';
+import { PricingService } from '../pricing/pricing.service';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pricingService: PricingService,
+  ) {}
 
   private generateOrderNumber(): string {
     return `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -75,9 +79,31 @@ export class OrdersService {
         });
       }
 
-      const shippingCost = dto.shippingCost ?? 0;
-      const discount = dto.discount ?? 0;
-      const total = subtotal + shippingCost - discount;
+      // 1.5 Calculate totals using Pricing Engine pipeline
+      let couponId: string | undefined = undefined;
+      if (dto.couponCode) {
+        const coupon = await tx.coupon.findUnique({
+          where: { tenantId_code: { tenantId, code: dto.couponCode } },
+        });
+        if (!coupon) {
+          throw new BadRequestException(`Coupon ${dto.couponCode} not found`);
+        }
+        couponId = coupon.id;
+      }
+
+      const pricingContext = await this.pricingService.calculateOrderTotals({
+        tenantId,
+        storeId: dto.storeId,
+        customerId: dto.customerId,
+        items: dto.items.map(i => ({
+          productId: i.productId,
+          productVariantId: i.productVariantId,
+          quantity: i.quantity,
+        })),
+        couponId,
+        shippingMethodId: dto.shippingMethodId,
+        wilayaId: dto.wilayaId,
+      });
 
       // 2. Create Order
       const order = await tx.order.create({
@@ -95,10 +121,19 @@ export class OrdersService {
           } : undefined,
           orderNumber: this.generateOrderNumber(),
           status: OrderStatus.PENDING,
-          subtotal: new Prisma.Decimal(subtotal),
-          shippingCost: new Prisma.Decimal(shippingCost),
-          discount: new Prisma.Decimal(discount),
-          total: new Prisma.Decimal(total),
+          subtotal: new Prisma.Decimal(pricingContext.subtotal),
+          shippingCost: new Prisma.Decimal(pricingContext.shippingCost),
+          discountTotal: new Prisma.Decimal(pricingContext.discountTotal),
+          total: new Prisma.Decimal(pricingContext.grandTotal),
+          couponId: pricingContext.appliedCouponId,
+          couponUsages: pricingContext.appliedCouponId ? {
+            create: [
+              {
+                couponId: pricingContext.appliedCouponId,
+                customerId: dto.customerId,
+              }
+            ]
+          } : undefined,
           items: {
             create: itemsData,
           },

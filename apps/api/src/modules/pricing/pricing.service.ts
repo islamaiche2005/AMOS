@@ -1,0 +1,85 @@
+import { Injectable, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { PricingPipeline } from './pipeline/pricing-pipeline';
+import { PricingContext, OrderItemContext } from './pipeline/pricing-context';
+import { CouponModifier } from './modifiers/coupon.modifier';
+import { AutomaticPromotionModifier } from './modifiers/automatic-promotion.modifier';
+import { ShippingModifier } from './modifiers/shipping.modifier';
+
+export interface CalculateTotalsPayload {
+  tenantId: string;
+  customerId?: string;
+  storeId: string;
+  items: {
+    productId: string;
+    productVariantId: string;
+    quantity: number;
+  }[];
+  couponId?: string;
+  shippingMethodId?: string;
+  wilayaId?: string;
+}
+
+@Injectable()
+export class PricingService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pipeline: PricingPipeline,
+  ) {}
+
+  async calculateOrderTotals(payload: CalculateTotalsPayload): Promise<PricingContext> {
+    if (!payload.items || payload.items.length === 0) {
+      throw new BadRequestException('Order items cannot be empty');
+    }
+
+    // 1. Resolve DB Base Prices
+    const itemContexts: OrderItemContext[] = [];
+
+    for (const item of payload.items) {
+      const variant = await this.prisma.productVariant.findFirst({
+        where: { id: item.productVariantId, tenantId: payload.tenantId },
+      });
+
+      if (!variant) {
+        throw new BadRequestException(`Variant ${item.productVariantId} not found`);
+      }
+
+      const unitPrice = variant.price ? Number(variant.price.toString()) : 0;
+      
+      itemContexts.push({
+        productId: item.productId,
+        productVariantId: item.productVariantId,
+        quantity: item.quantity,
+        unitPrice,
+        totalPrice: unitPrice * item.quantity,
+        discountAmount: 0,
+        finalPrice: unitPrice * item.quantity,
+      });
+    }
+
+    // 2. Initialize Context
+    const initialContext: PricingContext = {
+      tenantId: payload.tenantId,
+      customerId: payload.customerId,
+      storeId: payload.storeId,
+      items: itemContexts,
+      couponId: payload.couponId,
+      shippingMethodId: payload.shippingMethodId,
+      wilayaId: payload.wilayaId,
+      
+      subtotal: 0,
+      shippingCost: 0,
+      discountTotal: 0,
+      couponDiscount: 0,
+      taxTotal: 0,
+      grandTotal: 0,
+      
+      appliedPromotionIds: [],
+    };
+
+    // 3. Execute Pipeline
+    const finalContext = await this.pipeline.execute(initialContext);
+
+    return finalContext;
+  }
+}

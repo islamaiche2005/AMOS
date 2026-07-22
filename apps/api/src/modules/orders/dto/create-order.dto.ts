@@ -46,6 +46,20 @@ export class CreateOrderDto {
   @IsOptional()
   @Min(0)
   discount?: number;
+  @ApiPropertyOptional({ description: 'Coupon code to apply' })
+  @IsString()
+  @IsOptional()
+  couponCode?: string;
+
+  @ApiPropertyOptional({ description: 'Shipping method ID (e.g. flat, wilaya)' })
+  @IsString()
+  @IsOptional()
+  shippingMethodId?: string;
+
+  @ApiPropertyOptional({ description: 'Wilaya ID for shipping calculation' })
+  @IsString()
+  @IsOptional()
+  wilayaId?: string;
 
   @ApiProperty({ type: [CreateOrderItemDto] })
   @IsArray()

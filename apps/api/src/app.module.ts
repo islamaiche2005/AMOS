@@ -46,6 +46,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { CustomersModule } from './modules/customers/customers.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MediaModule } from './modules/media/media.module';
+import { PricingModule } from './modules/pricing/pricing.module';
 
 @Module({
   imports: [
@@ -93,6 +94,7 @@ import { MediaModule } from './modules/media/media.module';
     CustomersModule,
     PaymentsModule,
     MediaModule,
+    PricingModule,
   ],
   controllers: [AppController],
   providers: [
