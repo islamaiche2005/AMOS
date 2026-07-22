@@ -154,6 +154,10 @@ describe('Orders API (e2e)', () => {
   });
 
   afterAll(async () => {
+    const server = app.getHttpServer();
+    if (server && typeof server.closeAllConnections === 'function') {
+      server.closeAllConnections();
+    }
     await prisma.$disconnect();
     await app.close();
   });
