@@ -88,7 +88,7 @@ describe('Media API (e2e)', () => {
       fs.unlinkSync(path.join(__dirname, 'test.png'));
       fs.unlinkSync(path.join(__dirname, 'test.txt'));
       fs.unlinkSync(path.join(__dirname, 'large.png'));
-    } catch (e) {}
+    } catch (_e) {}
   });
 
   const validImageBuffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

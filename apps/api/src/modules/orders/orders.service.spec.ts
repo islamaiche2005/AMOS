@@ -1,15 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PricingService } from '../pricing/pricing.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
 
 describe('OrdersService', () => {
   let service: OrdersService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     $transaction: jest.fn(async (cb) => cb(mockPrisma)),
+    coupon: {
+      findFirst: jest.fn(),
+    },
     product: {
       findFirst: jest.fn(),
     },
@@ -29,16 +32,27 @@ describe('OrdersService', () => {
     },
   };
 
+  const mockPricingService = {
+    calculateOrderTotals: jest.fn().mockResolvedValue({
+      subtotal: 200,
+      shippingCost: 0,
+      discountTotal: 0,
+      grandTotal: 200,
+      appliedCouponId: null,
+      items: [],
+    }),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: PricingService, useValue: mockPricingService },
       ],
     }).compile();
 
     service = module.get<OrdersService>(OrdersService);
-    prisma = module.get<PrismaService>(PrismaService);
     jest.clearAllMocks();
   });
 

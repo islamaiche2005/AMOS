@@ -1,6 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ShippingProviderRegistry } from './shipping-provider.registry';
-import { ShippingProvider, CreateShipmentPayload, ShipmentTrackingInfo, ShipmentDetails } from './interfaces/shipping-provider.interface';
+import { 
+  CreateShipmentPayload, 
+  ShipmentTrackingInfo, 
+  ShipmentDetails,
+  ProviderHealthCheck
+} from './interfaces/shipping-provider.interface';
+import { ProviderConfigurationResolver } from './provider-configuration.resolver';
 
 @Injectable()
 export class ShippingManager {
@@ -8,13 +14,15 @@ export class ShippingManager {
 
   constructor(
     private readonly registry: ShippingProviderRegistry,
+    private readonly configResolver: ProviderConfigurationResolver,
   ) {}
 
-  private getActiveProvider(tenantId: string, requestedProviderId?: string): ShippingProvider {
-    // In a real scenario, this might look up tenant settings to see what their default provider is.
-    // For now, if a specific provider is requested, we use it. Otherwise, fallback to MOCK.
+  private async getProviderAndContext(tenantId: string, requestedProviderId?: string) {
     const providerId = requestedProviderId || 'MOCK_PROVIDER';
-    return this.registry.getProvider(providerId);
+    const provider = this.registry.getProvider(providerId);
+    const context = await this.configResolver.buildContext(tenantId, providerId);
+    
+    return { provider, context };
   }
 
   async createShipment(
@@ -22,25 +30,45 @@ export class ShippingManager {
     requestedProviderId: string | undefined, 
     payload: CreateShipmentPayload
   ): Promise<{ providerId: string; trackingInfo: ShipmentTrackingInfo }> {
-    const provider = this.getActiveProvider(tenantId, requestedProviderId);
+    const { provider, context } = await this.getProviderAndContext(tenantId, requestedProviderId);
     this.logger.log(`Dispatching createShipment to provider: ${provider.providerId}`);
     
-    const trackingInfo = await provider.createShipment(payload);
+    const trackingInfo = await provider.createShipment(context, payload);
     return { providerId: provider.providerId, trackingInfo };
   }
 
-  async getShipmentDetails(tenantId: string, providerId: string, trackingNumber: string): Promise<ShipmentDetails> {
-    const provider = this.getActiveProvider(tenantId, providerId);
-    return provider.getShipment(trackingNumber);
+  async trackShipment(tenantId: string, providerId: string, trackingNumber: string): Promise<ShipmentDetails> {
+    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
+    
+    if (!provider.capabilities.tracking) {
+      throw new BadRequestException(`Provider ${provider.providerId} does not support real-time tracking`);
+    }
+
+    return provider.trackShipment(context, trackingNumber);
+  }
+
+  async syncShipment(tenantId: string, providerId: string, trackingNumber: string): Promise<string> {
+    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
+    
+    if (!provider.capabilities.tracking) {
+      throw new BadRequestException(`Provider ${provider.providerId} does not support status synchronization`);
+    }
+
+    return provider.syncShipment(context, trackingNumber);
   }
 
   async cancelShipment(tenantId: string, providerId: string, trackingNumber: string): Promise<boolean> {
-    const provider = this.getActiveProvider(tenantId, providerId);
-    return provider.cancelShipment(trackingNumber);
+    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
+    
+    if (!provider.capabilities.cancellation) {
+      throw new BadRequestException(`Provider ${provider.providerId} does not support shipment cancellation`);
+    }
+
+    return provider.cancelShipment(context, trackingNumber);
   }
 
-  async refreshStatus(tenantId: string, providerId: string, trackingNumber: string): Promise<string> {
-    const provider = this.getActiveProvider(tenantId, providerId);
-    return provider.refreshStatus(trackingNumber);
+  async getProviderHealth(tenantId: string, providerId: string): Promise<ProviderHealthCheck> {
+    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
+    return provider.healthCheck(context);
   }
 }

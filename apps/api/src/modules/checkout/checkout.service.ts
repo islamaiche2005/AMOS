@@ -1,4 +1,4 @@
-import { Injectable, Inject, ConflictException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, Inject, ConflictException, BadRequestException } from '@nestjs/common';
 import { OrdersService } from '../orders/orders.service';
 import { CheckoutRequestDto } from './dto/checkout-request.dto';
 import { REDIS_CLIENT } from '../../common/redis/redis.module';

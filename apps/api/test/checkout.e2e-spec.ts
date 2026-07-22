@@ -3,17 +3,12 @@ import { INestApplication, ValidationPipe, HttpStatus, VersioningType } from '@n
 const request = require('supertest');
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { JwtService } from '@nestjs/jwt';
 import { hash } from 'bcrypt';
-import { REDIS_CLIENT } from '../src/common/redis/redis.module';
-import Redis from 'ioredis';
 import * as crypto from 'crypto';
 
 describe('Checkout API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let jwtService: JwtService;
-  let redisClient: Redis;
   
   let tenantId: string;
   let csrfToken: string;
@@ -49,8 +44,6 @@ describe('Checkout API (e2e)', () => {
     await app.init();
 
     prisma = app.get<PrismaService>(PrismaService);
-    jwtService = app.get<JwtService>(JwtService);
-    redisClient = app.get<Redis>(REDIS_CLIENT);
 
     // Clean up
     await prisma.orderItem.deleteMany();

@@ -1,90 +1,92 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { 
+  ShippingProvider, 
   CreateShipmentPayload, 
-  ShipmentDetails, 
   ShipmentTrackingInfo, 
-  ShippingProvider 
+  ShipmentDetails,
+  ProviderCapabilities,
+  ProviderHealthCheck,
+  ProviderMetadata,
+  ShippingProviderContext,
+  ProviderStatus
 } from '../interfaces/shipping-provider.interface';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class MockShippingProvider implements ShippingProvider {
-  private readonly logger = new Logger(MockShippingProvider.name);
   readonly providerId = 'MOCK_PROVIDER';
 
-  // In-memory store to simulate provider database
-  private shipments = new Map<string, ShipmentDetails>();
+  readonly metadata: ProviderMetadata = {
+    providerId: 'MOCK_PROVIDER',
+    displayName: 'Mock Delivery',
+    country: 'DZ',
+    logo: 'https://mock-provider.com/logo.png',
+    website: 'https://mock-provider.com',
+    supportedFeatures: ['TRACKING', 'COD'],
+    supportedCountries: ['DZ'],
+  };
 
-  private delay(ms: number) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+  readonly capabilities: ProviderCapabilities = {
+    supportsWebhook: true,
+    supportsCOD: true,
+    supportsLabelGeneration: true,
+    tracking: true,
+    cancellation: true,
+    pickupScheduling: false,
+    returnShipments: true,
+  };
+
+  async validateCredentials(_context: ShippingProviderContext): Promise<boolean> {
+    // Mock always returns true
+    return !!_context.credentials.apiKey;
   }
 
-  async createShipment(payload: CreateShipmentPayload): Promise<ShipmentTrackingInfo> {
-    this.logger.log(`Creating mock shipment for order ${payload.orderId}`);
-    
-    // Simulate network latency
-    await this.delay(500);
-
-    const trackingNumber = `TRK-MOCK-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
-    const status = 'PENDING';
-
-    this.shipments.set(trackingNumber, {
-      trackingNumber,
-      status,
-      history: [
-        { status, date: new Date(), location: 'Mock Origin Warehouse' }
-      ]
-    });
-
+  async healthCheck(_context: ShippingProviderContext): Promise<ProviderHealthCheck> {
     return {
-      trackingNumber,
-      status,
-      labelUrl: `https://mock-provider.com/labels/${trackingNumber}.pdf`
+      status: ProviderStatus.HEALTHY,
+      latency: 45, // ms
+      lastCheck: new Date(),
+      version: '1.0.0'
     };
   }
 
-  async getShipment(trackingNumber: string): Promise<ShipmentDetails> {
-    this.logger.log(`Fetching mock shipment details for ${trackingNumber}`);
+  async createShipment(_context: ShippingProviderContext, _payload: CreateShipmentPayload): Promise<ShipmentTrackingInfo> {
+    // Generate a mock tracking number
+    const uniqueId = crypto.randomBytes(4).toString('hex').toUpperCase();
+    const trackingNumber = `TRK-MOCK-${uniqueId}`;
     
-    await this.delay(300);
-    
-    const shipment = this.shipments.get(trackingNumber);
-    if (!shipment) {
-      throw new Error(`Shipment ${trackingNumber} not found in mock provider`);
-    }
-
-    return shipment;
+    return {
+      trackingNumber,
+      labelUrl: `https://mock-provider.com/labels/${trackingNumber}.pdf`,
+      status: 'WAITING_PICKUP'
+    };
   }
 
-  async cancelShipment(trackingNumber: string): Promise<boolean> {
-    this.logger.log(`Cancelling mock shipment ${trackingNumber}`);
-    
-    await this.delay(400);
+  async trackShipment(context: ShippingProviderContext, trackingNumber: string): Promise<ShipmentDetails> {
+    return {
+      trackingNumber,
+      status: 'IN_TRANSIT',
+      history: [
+        {
+          status: 'CREATED',
+          date: new Date(Date.now() - 86400000),
+          location: 'Sender Warehouse'
+        },
+        {
+          status: 'IN_TRANSIT',
+          date: new Date(),
+          location: 'Sorting Center Algiers'
+        }
+      ]
+    };
+  }
 
-    const shipment = this.shipments.get(trackingNumber);
-    if (!shipment) return false;
-
-    shipment.status = 'CANCELLED';
-    shipment.history.push({ status: 'CANCELLED', date: new Date() });
-    
+  async cancelShipment(_context: ShippingProviderContext, _trackingNumber: string): Promise<boolean> {
     return true;
   }
 
-  async refreshStatus(trackingNumber: string): Promise<string> {
-    this.logger.log(`Refreshing mock status for ${trackingNumber}`);
-    
-    await this.delay(200);
-
-    const shipment = this.shipments.get(trackingNumber);
-    if (!shipment) {
-      throw new Error(`Shipment ${trackingNumber} not found in mock provider`);
-    }
-
-    // Optionally auto-advance status for testing purposes if it is PENDING
-    if (shipment.status === 'PENDING') {
-      shipment.status = 'SHIPPED';
-      shipment.history.push({ status: 'SHIPPED', date: new Date() });
-    }
-
-    return shipment.status;
+  async syncShipment(_context: ShippingProviderContext, _trackingNumber: string): Promise<string> {
+    // For mock, just return IN_TRANSIT
+    return 'IN_TRANSIT';
   }
 }

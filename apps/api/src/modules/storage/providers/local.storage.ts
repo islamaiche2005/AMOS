@@ -23,7 +23,7 @@ export class LocalStorageProvider implements StorageProvider {
       const fullPath = this.getAbsolutePath(relativePath);
       await fs.mkdir(path.dirname(fullPath), { recursive: true });
       await fs.writeFile(fullPath, buffer);
-    } catch (error) {
+    } catch (_error) {
       throw new InternalServerErrorException('Failed to upload file to local storage');
     }
   }
@@ -35,7 +35,7 @@ export class LocalStorageProvider implements StorageProvider {
       if (fileExists) {
         await fs.unlink(fullPath);
       }
-    } catch (error) {
+    } catch (_error) {
       throw new InternalServerErrorException('Failed to delete file from local storage');
     }
   }
@@ -62,7 +62,7 @@ export class LocalStorageProvider implements StorageProvider {
       const destPath = this.getAbsolutePath(destination);
       await fs.mkdir(path.dirname(destPath), { recursive: true });
       await fs.copyFile(sourcePath, destPath);
-    } catch (error) {
+    } catch (_error) {
       throw new InternalServerErrorException('Failed to copy file in local storage');
     }
   }
@@ -73,7 +73,7 @@ export class LocalStorageProvider implements StorageProvider {
       const destPath = this.getAbsolutePath(destination);
       await fs.mkdir(path.dirname(destPath), { recursive: true });
       await fs.rename(sourcePath, destPath);
-    } catch (error) {
+    } catch (_error) {
       throw new InternalServerErrorException('Failed to move file in local storage');
     }
   }

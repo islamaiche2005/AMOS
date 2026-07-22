@@ -7,7 +7,6 @@ import { QueryOrderDto } from './dto/query-order.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
-import { Tenant } from '@prisma/client';
 
 @ApiTags('Orders')
 @ApiBearerAuth()

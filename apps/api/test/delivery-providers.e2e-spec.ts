@@ -3,7 +3,6 @@ import { INestApplication, HttpStatus, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import { VersioningType } from '@nestjs/common';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { JwtService } from '@nestjs/jwt';
 import { hash } from 'bcrypt';
 const request = require('supertest');
 
@@ -83,9 +82,12 @@ describe('Delivery Providers API (e2e)', () => {
       data: { tenantId, name: 'Del WH', code: 'WH-DEL' },
     });
 
-    const wilaya = await prisma.wilaya.findFirst({ where: { code: 16 } }) || await prisma.wilaya.create({
-      data: { code: 16, nameAr: 'Alger', nameFr: 'Alger', nameEn: 'Algiers' },
-    });
+    const wilaya = await prisma.wilaya.findFirst({ where: { code: 16 } });
+    if (!wilaya) {
+      await prisma.wilaya.create({
+        data: { code: 16, nameAr: 'Alger', nameFr: 'Alger', nameEn: 'Algiers' },
+      });
+    }
 
     const product = await prisma.product.create({
       data: { tenantId, storeId, name: 'Del Product', slug: 'del-product' },
@@ -215,7 +217,7 @@ describe('Delivery Providers API (e2e)', () => {
   });
 
   const getReq = (method: 'post' | 'get', url: string) => {
-    let req = request(app.getHttpServer())[method](url)
+    const req = request(app.getHttpServer())[method](url)
       .set('x-csrf-token', csrfToken)
       .set('Cookie', [authToken, `csrf-token=${csrfToken}`])
       .set('x-tenant-id', tenantId);

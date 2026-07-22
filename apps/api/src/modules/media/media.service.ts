@@ -1,10 +1,9 @@
 import { Injectable, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { ImageProcessorService, PipelineResult } from './pipelines/image-processor.service';
+import { ImageProcessorService } from './pipelines/image-processor.service';
 import { StorageDriver, MediaType, Media, MediaVariant } from '@prisma/client';
 import { randomUUID, createHash } from 'crypto';
-import * as path from 'path';
 
 export interface CreateMediaParams {
   tenantId: string;

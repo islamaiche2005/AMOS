@@ -42,11 +42,11 @@ export class ShipmentsService {
     // 2. Prepare Payload for Provider
     const payload: CreateShipmentPayload = {
       orderId: order.id,
-      recipientName: order.address.recipientName,
-      phone: order.address.phone,
+      recipientName: order.address.customerName,
+      phone: order.address.customerPhone,
       address: order.address.address,
-      wilaya: order.address.wilaya,
-      commune: order.address.commune,
+      wilaya: order.address.wilayaId,
+      commune: order.address.communeId || '',
       isCod: Number(order.total) > 0, // Simplified assumption
       codAmount: Number(order.total),
       packages: [
@@ -118,7 +118,7 @@ export class ShipmentsService {
     const mainPackage = shipment.packages[0];
     if (!mainPackage?.trackingNumber) throw new BadRequestException('No tracking number found');
 
-    const latestStatus = await this.manager.refreshStatus(tenantId, shipment.provider.code, mainPackage.trackingNumber);
+    const latestStatus = await this.manager.syncShipment(tenantId, shipment.provider.code, mainPackage.trackingNumber);
 
     // If status changed, map and update
     // Note: MOCK provider returns "PENDING" or "SHIPPED". We can map this to our internal ShipmentStatus enum.

@@ -47,7 +47,6 @@ export class OrdersService {
     return this.prisma.$transaction(async (tx) => {
       // 2. Prepare items and reserve inventory
       // 1. Calculate totals and prepare items
-      let subtotal = 0;
       const itemsData: any[] = [];
 
       for (const item of dto.items) {
@@ -92,7 +91,6 @@ export class OrdersService {
 
         const unitPrice = variant.price ? Number(variant.price.toString()) : 0;
         const totalPrice = unitPrice * item.quantity;
-        subtotal += totalPrice;
 
         itemsData.push({
           productId: product.id,

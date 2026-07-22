@@ -2,9 +2,6 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingPipeline } from './pipeline/pricing-pipeline';
 import { PricingContext, OrderItemContext } from './pipeline/pricing-context';
-import { CouponModifier } from './modifiers/coupon.modifier';
-import { AutomaticPromotionModifier } from './modifiers/automatic-promotion.modifier';
-import { ShippingModifier } from './modifiers/shipping.modifier';
 
 export interface CalculateTotalsPayload {
   tenantId: string;

@@ -11,14 +11,13 @@ import {
   UploadedFile,
   ParseFilePipe,
   MaxFileSizeValidator,
-  FileTypeValidator,
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
   BadRequestException,
   NotFoundException
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiConsumes, ApiBody, ApiBearerAuth, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiConsumes, ApiBody, ApiBearerAuth, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { MediaService } from './media.service';
 import { FindAllMediaDto } from './dto/find-all-media.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';

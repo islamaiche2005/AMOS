@@ -72,7 +72,7 @@ describe('Product Media API (e2e)', () => {
       data: { userId: userA.id, tenantId: tenantAId },
     });
 
-    const storeA = await prisma.store.create({
+    await prisma.store.create({
       data: { tenantId: tenantAId, name: 'Store A', slug: 'store-a' },
     });
 

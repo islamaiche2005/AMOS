@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { ShippingProvider } from '../interfaces/shipping-provider.interface';
+import { ShippingProvider, ProviderMetadata } from './interfaces/shipping-provider.interface';
 import { MockShippingProvider } from './providers/mock-shipping.provider';
 
 @Injectable()
@@ -27,7 +27,11 @@ export class ShippingProviderRegistry {
     return provider;
   }
 
-  getAllProviders(): string[] {
-    return Array.from(this.providers.keys());
+  getProvidersMetadata(): ProviderMetadata[] {
+    const metadata: ProviderMetadata[] = [];
+    for (const provider of this.providers.values()) {
+      metadata.push(provider.metadata);
+    }
+    return metadata;
   }
 }

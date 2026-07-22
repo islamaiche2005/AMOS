@@ -134,8 +134,8 @@ export class VariantsService {
       throw new BadRequestException('Reserved quantity cannot be negative');
     }
 
-    let targetStock = dto.stockQuantity !== undefined ? dto.stockQuantity : variant.inventory[0]?.physicalStock || 0;
-    let targetReserved = dto.reservedQuantity !== undefined ? dto.reservedQuantity : variant.inventory[0]?.reservedStock || 0;
+    const targetStock = dto.stockQuantity !== undefined ? dto.stockQuantity : variant.inventory[0]?.physicalStock || 0;
+    const targetReserved = dto.reservedQuantity !== undefined ? dto.reservedQuantity : variant.inventory[0]?.reservedStock || 0;
 
     if (targetStock < targetReserved) {
       throw new BadRequestException('Reserved stock cannot exceed total physical stock');

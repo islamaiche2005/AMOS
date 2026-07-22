@@ -6,7 +6,7 @@ import { S3StorageProvider } from './providers/s3.storage';
 import { R2StorageProvider } from './providers/r2.storage';
 import { MinioStorageProvider } from './providers/minio.storage';
 import { StorageDriver } from '@prisma/client';
-import { NotImplementedException, InternalServerErrorException } from '@nestjs/common';
+import { NotImplementedException } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';

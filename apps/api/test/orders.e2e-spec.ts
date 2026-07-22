@@ -3,14 +3,12 @@ import { INestApplication, ValidationPipe, HttpStatus, VersioningType } from '@n
 const request = require('supertest');
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { JwtService } from '@nestjs/jwt';
 import { hash } from 'bcrypt';
 import { OrderStatus } from '@prisma/client';
 
 describe('Orders API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let jwtService: JwtService;
   let tenantAId: string;
   let userACsrf: string;
   let userAToken: string;
@@ -79,7 +77,7 @@ describe('Orders API (e2e)', () => {
         planId: plan.id,
       },
     });
-    const memA = await prisma.tenantMembership.create({ data: { userId: userA.id, tenantId: tenantA.id } });
+    await prisma.tenantMembership.create({ data: { userId: userA.id, tenantId: tenantA.id } });
     tenantAId = tenantA.id;
 
     // Create Tenant B
@@ -93,7 +91,7 @@ describe('Orders API (e2e)', () => {
         planId: plan.id,
       },
     });
-    const memB = await prisma.tenantMembership.create({ data: { userId: userB.id, tenantId: tenantB.id } });
+    await prisma.tenantMembership.create({ data: { userId: userB.id, tenantId: tenantB.id } });
     tenantBId = tenantB.id;
 
     // Create Store A
