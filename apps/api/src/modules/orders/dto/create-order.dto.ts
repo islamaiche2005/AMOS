@@ -61,6 +61,31 @@ export class CreateOrderDto {
   @IsOptional()
   wilayaId?: string;
 
+  @ApiPropertyOptional({ description: 'Customer name (guest)' })
+  @IsString()
+  @IsOptional()
+  customerName?: string;
+
+  @ApiPropertyOptional({ description: 'Customer phone (guest)' })
+  @IsString()
+  @IsOptional()
+  customerPhone?: string;
+
+  @ApiPropertyOptional({ description: 'Commune ID' })
+  @IsString()
+  @IsOptional()
+  communeId?: string;
+
+  @ApiPropertyOptional({ description: 'Street address' })
+  @IsString()
+  @IsOptional()
+  address?: string;
+
+  @ApiPropertyOptional({ description: 'Delivery instructions' })
+  @IsString()
+  @IsOptional()
+  deliveryInstructions?: string;
+
   @ApiProperty({ type: [CreateOrderItemDto] })
   @IsArray()
   @ValidateNested({ each: true })

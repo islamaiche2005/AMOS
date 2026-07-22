@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingPipeline } from './pipeline/pricing-pipeline';
 import { PricingContext, OrderItemContext } from './pipeline/pricing-context';
@@ -41,7 +41,7 @@ export class PricingService {
       });
 
       if (!variant) {
-        throw new BadRequestException(`Variant ${item.productVariantId} not found`);
+        throw new NotFoundException(`Variant ${item.productVariantId} not found`);
       }
 
       const unitPrice = variant.price ? Number(variant.price.toString()) : 0;

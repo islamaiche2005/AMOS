@@ -18,7 +18,34 @@ export class OrdersService {
   }
 
   async create(tenantId: string, dto: CreateOrderDto) {
+    // 1. Calculate totals using Pricing Engine pipeline OUTSIDE the transaction
+    let couponId: string | undefined = undefined;
+    if (dto.couponCode) {
+      const coupon = await this.prisma.coupon.findUnique({
+        where: { tenantId_code: { tenantId, code: dto.couponCode } },
+      });
+      if (!coupon) {
+        throw new BadRequestException(`Coupon ${dto.couponCode} not found`);
+      }
+      couponId = coupon.id;
+    }
+
+    const pricingContext = await this.pricingService.calculateOrderTotals({
+      tenantId,
+      storeId: dto.storeId,
+      customerId: dto.customerId,
+      items: dto.items.map(i => ({
+        productId: i.productId,
+        productVariantId: i.productVariantId,
+        quantity: i.quantity,
+      })),
+      couponId,
+      shippingMethodId: dto.shippingMethodId,
+      wilayaId: dto.wilayaId,
+    });
+
     return this.prisma.$transaction(async (tx) => {
+      // 2. Prepare items and reserve inventory
       // 1. Calculate totals and prepare items
       let subtotal = 0;
       const itemsData: any[] = [];
@@ -79,32 +106,6 @@ export class OrdersService {
         });
       }
 
-      // 1.5 Calculate totals using Pricing Engine pipeline
-      let couponId: string | undefined = undefined;
-      if (dto.couponCode) {
-        const coupon = await tx.coupon.findUnique({
-          where: { tenantId_code: { tenantId, code: dto.couponCode } },
-        });
-        if (!coupon) {
-          throw new BadRequestException(`Coupon ${dto.couponCode} not found`);
-        }
-        couponId = coupon.id;
-      }
-
-      const pricingContext = await this.pricingService.calculateOrderTotals({
-        tenantId,
-        storeId: dto.storeId,
-        customerId: dto.customerId,
-        items: dto.items.map(i => ({
-          productId: i.productId,
-          productVariantId: i.productVariantId,
-          quantity: i.quantity,
-        })),
-        couponId,
-        shippingMethodId: dto.shippingMethodId,
-        wilayaId: dto.wilayaId,
-      });
-
       // 2. Create Order
       const order = await tx.order.create({
         data: {
@@ -137,6 +138,18 @@ export class OrdersService {
           items: {
             create: itemsData,
           },
+          address: (dto.customerName && dto.customerPhone && dto.wilayaId && dto.address) ? {
+            create: {
+              tenantId,
+              customerName: dto.customerName,
+              customerPhone: dto.customerPhone,
+              customerPhoneRaw: dto.customerPhone,
+              address: dto.address,
+              wilayaId: dto.wilayaId,
+              communeId: dto.communeId,
+              deliveryInstructions: dto.deliveryInstructions,
+            }
+          } : undefined,
         },
         include: {
           items: true,
