@@ -229,7 +229,7 @@ describe('Delivery Providers API (e2e)', () => {
 
     it('should create a shipment for an order using MOCK provider', async () => {
       const res = await getReq('post', `/api/v1/shipments/order/${orderId}`)
-        .send({ providerId: 'MOCK_PROVIDER' });
+        .send({ providerId: 'MOCK' });
 
       expect(res.status).toBe(HttpStatus.CREATED);
       expect(res.body.data.orderId).toBe(orderId);

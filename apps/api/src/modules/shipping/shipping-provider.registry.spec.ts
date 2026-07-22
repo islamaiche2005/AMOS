@@ -1,6 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ShippingProviderRegistry } from './shipping-provider.registry';
 import { MockShippingProvider } from './providers/mock-shipping.provider';
+import { EcotrackProvider } from './providers/ecotrack.provider';
+import { YalidineProvider } from './providers/yalidine.provider';
+import { ZRExpressProvider } from './providers/zr-express.provider';
+import { NoestProvider } from './providers/noest.provider';
+import { MaystroProvider } from './providers/maystro.provider';
 import { NotFoundException } from '@nestjs/common';
 
 describe('ShippingProviderRegistry', () => {
@@ -11,6 +16,11 @@ describe('ShippingProviderRegistry', () => {
       providers: [
         ShippingProviderRegistry,
         MockShippingProvider,
+        EcotrackProvider,
+        YalidineProvider,
+        ZRExpressProvider,
+        NoestProvider,
+        MaystroProvider,
       ],
     }).compile();
 
@@ -22,9 +32,9 @@ describe('ShippingProviderRegistry', () => {
   });
 
   it('should register and return the mock provider', () => {
-    const provider = registry.getProvider('MOCK_PROVIDER');
+    const provider = registry.getProvider('MOCK');
     expect(provider).toBeDefined();
-    expect(provider.providerId).toBe('MOCK_PROVIDER');
+    expect(provider.providerId).toBe('MOCK');
   });
 
   it('should throw NotFoundException for unknown provider', () => {
@@ -36,7 +46,8 @@ describe('ShippingProviderRegistry', () => {
   it('should return metadata for all registered providers', () => {
     const metadataList = registry.getProvidersMetadata();
     expect(metadataList.length).toBeGreaterThan(0);
-    expect(metadataList[0].providerId).toBe('MOCK_PROVIDER');
-    expect(metadataList[0].displayName).toBe('Mock Delivery');
+    const mockMeta = metadataList.find(m => m.name === 'Mock');
+    expect(mockMeta).toBeDefined();
+    expect(mockMeta?.displayName).toBe('Mock Shipping Provider');
   });
 });

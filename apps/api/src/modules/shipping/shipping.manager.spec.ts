@@ -3,6 +3,11 @@ import { ShippingManager } from './shipping.manager';
 import { ShippingProviderRegistry } from './shipping-provider.registry';
 import { ProviderConfigurationResolver } from './provider-configuration.resolver';
 import { MockShippingProvider } from './providers/mock-shipping.provider';
+import { EcotrackProvider } from './providers/ecotrack.provider';
+import { YalidineProvider } from './providers/yalidine.provider';
+import { ZRExpressProvider } from './providers/zr-express.provider';
+import { NoestProvider } from './providers/noest.provider';
+import { MaystroProvider } from './providers/maystro.provider';
 import { ConfigService } from '@nestjs/config';
 import { BadRequestException } from '@nestjs/common';
 import { ProviderStatus } from './interfaces/shipping-provider.interface';
@@ -17,6 +22,11 @@ describe('ShippingManager', () => {
         ShippingManager,
         ShippingProviderRegistry,
         MockShippingProvider,
+        EcotrackProvider,
+        YalidineProvider,
+        ZRExpressProvider,
+        NoestProvider,
+        MaystroProvider,
         ProviderConfigurationResolver,
         {
           provide: ConfigService,
@@ -52,25 +62,25 @@ describe('ShippingManager', () => {
     };
 
     const result = await manager.createShipment('tenant-1', undefined, payload);
-    expect(result.providerId).toBe('MOCK_PROVIDER');
+    expect(result.providerId).toBe('MOCK');
     expect(result.trackingInfo).toBeDefined();
     expect(result.trackingInfo.trackingNumber).toMatch(/^TRK-MOCK-/);
   });
 
   it('should throw BadRequestException if tracking is unsupported', async () => {
     // Override capability temporarily for testing
-    const mockProvider = registry.getProvider('MOCK_PROVIDER') as any;
+    const mockProvider = registry.getProvider('MOCK') as any;
     const originalTracking = mockProvider.capabilities.tracking;
     mockProvider.capabilities.tracking = false;
 
-    await expect(manager.trackShipment('tenant-1', 'MOCK_PROVIDER', 'TRK-123')).rejects.toThrow(BadRequestException);
+    await expect(manager.trackShipment('tenant-1', 'MOCK', 'TRK-123')).rejects.toThrow(BadRequestException);
 
     // Restore
     mockProvider.capabilities.tracking = originalTracking;
   });
 
   it('should successfully get provider health', async () => {
-    const health = await manager.getProviderHealth('tenant-1', 'MOCK_PROVIDER');
+    const health = await manager.getProviderHealth('tenant-1', 'MOCK');
     expect(health.status).toBe(ProviderStatus.HEALTHY);
     expect(health.version).toBe('1.0.0');
   });

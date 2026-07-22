@@ -17,10 +17,13 @@ export class ShippingManager {
     private readonly configResolver: ProviderConfigurationResolver,
   ) {}
 
-  private async getProviderAndContext(tenantId: string, requestedProviderId?: string) {
-    const providerId = requestedProviderId || 'MOCK_PROVIDER';
+  private async getProviderAndContext(tenantId: string, requestedCompanyId?: string) {
+    const companyId = requestedCompanyId || 'MOCK';
+    const context = await this.configResolver.buildContext(tenantId, companyId);
+    
+    // context.credentials.engineId comes from the resolver if it's a real company
+    const providerId = context.credentials.engineId || companyId;
     const provider = this.registry.getProvider(providerId);
-    const context = await this.configResolver.buildContext(tenantId, providerId);
     
     return { provider, context };
   }

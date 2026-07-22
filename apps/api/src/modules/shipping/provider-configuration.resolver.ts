@@ -1,41 +1,60 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ProviderConfiguration, ShippingProviderContext } from './interfaces/shipping-provider.interface';
+import { ShippingProviderContext, ShippingCompany } from './interfaces/shipping-provider.interface';
+import { SHIPPING_COMPANIES } from './config/shipping-companies.config';
 
 @Injectable()
 export class ProviderConfigurationResolver {
   constructor(private readonly configService: ConfigService) {}
 
-  async resolveConfiguration(tenantId: string, providerId: string): Promise<ProviderConfiguration> {
-    // In the future, this will look up tenant-specific configurations from the database or vault.
-    // For now, we simulate fetching from ConfigService or using mock values.
+  async resolveCompany(companyId: string): Promise<ShippingCompany> {
+    const company = SHIPPING_COMPANIES.find(c => c.id === companyId.toUpperCase() || c.name.toUpperCase() === companyId.toUpperCase());
+    if (!company) {
+      throw new NotFoundException(`Shipping company ${companyId} not found in configuration.`);
+    }
+    if (!company.enabled) {
+      throw new Error(`Shipping company ${companyId} is currently disabled.`);
+    }
+    return company;
+  }
+
+  async buildContext(tenantId: string, companyId: string): Promise<ShippingProviderContext> {
+    // If companyId is 'MOCK' or 'MOCK_PROVIDER', handle it directly
+    if (companyId === 'MOCK' || companyId === 'MOCK_PROVIDER') {
+      return {
+        tenantId,
+        environment: 'SANDBOX',
+        configuration: { isProduction: false, apiKey: 'mock' },
+        credentials: { apiUrl: 'https://mock.com', apiToken: 'mock' }
+      };
+    }
+
+    const company = await this.resolveCompany(companyId);
     
     // Simulate resolving environment (Sandbox vs Production)
     const isProduction = this.configService.get<string>('NODE_ENV') === 'production';
 
-    // Simulate resolving credentials
-    const apiKey = this.configService.get<string>(`${providerId.toUpperCase()}_API_KEY`) || 'mock_api_key';
-    const apiSecret = this.configService.get<string>(`${providerId.toUpperCase()}_API_SECRET`);
-    const baseUrl = this.configService.get<string>(`${providerId.toUpperCase()}_BASE_URL`);
+    // Simulate resolving credentials from Database/Vault based on tenantId and companyId
+    // In this mock, we read from ConfigService or fallback to some dummies
+    const apiToken = this.configService.get<string>(`${company.id}_API_TOKEN`) || 'mock_api_token';
+    const apiId = this.configService.get<string>(`${company.id}_API_ID`);
+    const userGuid = this.configService.get<string>(`${company.id}_USER_GUID`);
+    const configuredApiUrl = this.configService.get<string>(`${company.id}_API_URL`);
 
-    return {
-      isProduction,
-      apiKey,
-      apiSecret,
-      baseUrl,
-    };
-  }
-
-  async buildContext(tenantId: string, providerId: string): Promise<ShippingProviderContext> {
-    const configuration = await this.resolveConfiguration(tenantId, providerId);
-    
     return {
       tenantId,
-      environment: configuration.isProduction ? 'PRODUCTION' : 'SANDBOX',
-      configuration,
+      environment: isProduction ? 'PRODUCTION' : 'SANDBOX',
+      configuration: {
+        isProduction,
+        apiKey: apiToken,
+      },
       credentials: {
-        apiKey: configuration.apiKey,
-        ...(configuration.apiSecret && { apiSecret: configuration.apiSecret })
+        apiUrl: configuredApiUrl || company.defaultApiUrl,
+        apiToken,
+        ...(apiId && { apiId }),
+        ...(userGuid && { userGuid }),
+        companyId: company.id,
+        engineId: company.engine,
       }
     };
   }

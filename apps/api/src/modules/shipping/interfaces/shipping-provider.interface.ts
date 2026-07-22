@@ -45,14 +45,33 @@ export interface ProviderHealthCheck {
   version?: string;
 }
 
-export interface ProviderMetadata {
-  providerId: string;
-  displayName: string;
-  country: string;
+export enum ShippingEngine {
+  MOCK = 'MOCK',
+  ECOTRACK = 'ECOTRACK',
+  YALIDINE = 'YALIDINE',
+  ZREXPRESS = 'ZREXPRESS',
+  NOEST = 'NOEST',
+  MAYSTRO = 'MAYSTRO',
+}
+
+export interface ShippingCompany {
+  id: string;
+  name: string;
+  engine: ShippingEngine;
   logo: string;
-  website: string;
+  enabled: boolean;
+  defaultApiUrl: string;
+}
+
+export interface ProviderMetadata {
+  name: string;
+  displayName: string;
   supportedFeatures: string[];
-  supportedCountries: string[];
+  requiredCredentials: string[];
+  supportsWebhook: boolean;
+  supportsLabel: boolean;
+  supportsPriceCalculation: boolean;
+  supportsPickupPoints: boolean;
 }
 
 export interface ProviderConfiguration {
@@ -106,12 +125,53 @@ export interface ShippingProvider {
   trackShipment(context: ShippingProviderContext, trackingNumber: string): Promise<ShipmentDetails>;
 
   /**
+   * Gets full shipment data
+   */
+  getShipment(context: ShippingProviderContext, trackingNumber: string): Promise<any>;
+
+  /**
+   * Updates an existing shipment
+   */
+  updateShipment(context: ShippingProviderContext, trackingNumber: string, payload: any): Promise<any>;
+
+  /**
    * Cancels the shipment with the provider
    */
   cancelShipment(context: ShippingProviderContext, trackingNumber: string): Promise<boolean>;
+
+  /**
+   * Prints the label for the shipment
+   */
+  printLabel(context: ShippingProviderContext, trackingNumber: string): Promise<{ type: string; data: string }>;
+
+  /**
+   * Calculates shipping price
+   */
+  calculatePrice(context: ShippingProviderContext, payload: any): Promise<number>;
+
+  /**
+   * Gets supported Wilayas
+   */
+  getWilayas(context: ShippingProviderContext): Promise<any[]>;
+
+  /**
+   * Gets supported Communes
+   */
+  getCommunes(context: ShippingProviderContext, wilayaId: string): Promise<any[]>;
+
+  /**
+   * Gets pickup offices (StopDesk)
+   */
+  getOffices(context: ShippingProviderContext, communeId?: string): Promise<any[]>;
+
+  /**
+   * Verifies webhook payload signature
+   */
+  verifyWebhookSignature(context: ShippingProviderContext, payload: any, signature: string): Promise<boolean>;
 
   /**
    * Fetches the latest status string
    */
   syncShipment(context: ShippingProviderContext, trackingNumber: string): Promise<string>;
 }
+
