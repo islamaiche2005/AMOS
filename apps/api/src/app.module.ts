@@ -49,6 +49,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { MediaModule } from './modules/media/media.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -99,6 +100,7 @@ import { AuditModule } from './modules/audit/audit.module';
     MediaModule,
     PricingModule,
     AuditModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

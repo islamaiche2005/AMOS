@@ -1,0 +1,59 @@
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { INotificationChannel, SendNotificationPayload } from './notification-channel.interface';
+import { NotificationChannel } from '@prisma/client';
+import { ProviderRegistryService } from './provider-registry.service';
+import { createHmac } from 'crypto';
+
+@Injectable()
+export class WebhookChannel implements INotificationChannel, OnModuleInit {
+  private readonly logger = new Logger(WebhookChannel.name);
+  
+  readonly channelType = NotificationChannel.WEBHOOK;
+  readonly providerName = 'internal-webhook';
+
+  constructor(private readonly providerRegistry: ProviderRegistryService) {}
+
+  onModuleInit() {
+    this.providerRegistry.register(this);
+  }
+
+  async send(payload: SendNotificationPayload): Promise<{ success: boolean; providerId?: string; error?: string }> {
+    try {
+      this.logger.log(`Sending webhook to ${payload.to}`);
+      const secret = payload.data?.secret;
+      
+      const requestPayload = JSON.stringify({
+        event: payload.data?.event,
+        payload: payload.data?.eventPayload,
+        timestamp: new Date().toISOString(),
+      });
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+
+      if (secret) {
+        headers['X-Amos-Signature'] = createHmac('sha256', secret)
+          .update(requestPayload)
+          .digest('hex');
+      }
+
+      // We use native fetch available in Node.js 18+
+      const response = await fetch(payload.to, {
+        method: 'POST',
+        headers,
+        body: requestPayload,
+      });
+
+      if (!response.ok) {
+         throw new Error(`HTTP ${response.status} ${response.statusText}`);
+      }
+
+      return { success: true, providerId: `wh-${Date.now()}` };
+    } catch (err) {
+      const error = err as Error;
+      this.logger.error(`Failed to send webhook to ${payload.to}: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  }
+}

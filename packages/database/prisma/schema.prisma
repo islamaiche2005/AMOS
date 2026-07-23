@@ -429,6 +429,12 @@ model Tenant {
   invitations        TenantInvitation[]
   coupons            Coupon[]
   promotions         Promotion[]
+  
+  notificationTemplates NotificationTemplate[]
+  notificationPreferences NotificationPreference[]
+  notifications         Notification[]
+  webhookEndpoints      WebhookEndpoint[]
+  eventLogs             EventLog[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -462,6 +468,9 @@ model User {
   invitationsAccepted TenantInvitation[] @relation("InvitationAccepter")
   invitationsRevoked TenantInvitation[] @relation("InvitationRevoker")
   shipmentNotes      ShipmentNote[]
+  
+  notificationPreferences NotificationPreference[]
+  notifications         Notification[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2005,4 +2014,192 @@ model ProductMedia {
   @@index([productId])
   @@index([mediaId])
   @@map("product_media")
+}
+
+// ============================================
+// PHASE 16: NOTIFICATIONS & EVENT SYSTEM
+// ============================================
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  TELEGRAM
+  WEBHOOK
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  RETRYING
+}
+
+model NotificationTemplate {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  code        String   // e.g. "order.created"
+  name        String
+  description String?
+  channel     NotificationChannel
+  
+  // Content
+  subject     String?
+  body        String?
+  html        String?
+  
+  variables   Json?    // Array of required variables
+  language    String   @default("en")
+  
+  version     Int      @default(1)
+  isActive    Boolean  @default(true)
+  
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // For versioning, we can self-reference
+  previousVersionId String?
+  previousVersion   NotificationTemplate? @relation("TemplateVersions", fields: [previousVersionId], references: [id])
+  nextVersions      NotificationTemplate[] @relation("TemplateVersions")
+
+  @@index([tenantId, code, channel, isActive])
+  @@map("notification_templates")
+}
+
+model NotificationPreference {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  channel     NotificationChannel
+  enabled     Boolean  @default(true)
+  
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, userId, channel])
+  @@map("notification_preferences")
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  message     String
+  data        Json?
+  
+  eventId     String?  // Reference to the EventLog
+  event       EventLog? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  deliveries  NotificationDelivery[]
+
+  @@index([tenantId, userId])
+  @@index([eventId])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id              String   @id @default(uuid())
+  notificationId  String
+  notification    Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  
+  channel         NotificationChannel
+  status          NotificationDeliveryStatus @default(PENDING)
+  providerId      String?  // External ID (e.g. email provider message ID)
+  error           String?
+  
+  idempotencyKey  String?   @unique // Prevent duplicate delivery
+  attempts        Int       @default(0)
+  nextRetry       DateTime?
+  
+  sentAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([notificationId, channel])
+  @@index([status])
+  @@map("notification_deliveries")
+}
+
+model WebhookEndpoint {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  url         String
+  secret      String   // For HMAC signing
+  description String?
+  isActive    Boolean  @default(true)
+  
+  events      Json     // Array of event names, e.g. ["order.created", "payment.captured"]
+  
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  deliveries  WebhookDelivery[]
+
+  @@index([tenantId, isActive])
+  @@map("webhook_endpoints")
+}
+
+model WebhookDelivery {
+  id                String   @id @default(uuid())
+  webhookEndpointId String
+  webhookEndpoint   WebhookEndpoint @relation(fields: [webhookEndpointId], references: [id], onDelete: Cascade)
+  
+  eventId           String
+  event             EventLog @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  
+  status            NotificationDeliveryStatus @default(PENDING)
+  statusCode        Int?
+  response          String?
+  error             String?
+  
+  idempotencyKey    String?  @unique // To prevent duplicate deliveries for same event + endpoint
+  duration          Int?     // milliseconds
+  attempts          Int      @default(0)
+  nextRetry         DateTime?
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([webhookEndpointId, status])
+  @@index([eventId])
+  @@map("webhook_deliveries")
+}
+
+model EventLog {
+  id          String   @id @default(uuid()) // Unique Event ID
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  eventName   String
+  eventVersion String  @default("1.0")
+  source      String
+  
+  payload     Json
+  metadata    Json?
+  
+  createdAt   DateTime @default(now())
+
+  webhookDeliveries WebhookDelivery[]
+  notifications     Notification[]
+
+  @@index([tenantId, eventName])
+  @@index([createdAt])
+  @@map("event_logs")
 }
