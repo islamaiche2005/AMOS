@@ -12,6 +12,7 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
     "clean": "turbo run clean && rm -rf node_modules",
     "db:generate": "npm run generate --workspace=@amos/database",
@@ -20,8 +21,8 @@
     "db:studio": "npm run studio --workspace=@amos/database"
   },
   "devDependencies": {
-    "turbo": "^2.4.0",
     "prettier": "^3.3.0",
+    "turbo": "^2.4.0",
     "typescript": "^5.7.0"
   },
   "engines": {
@@ -35,5 +36,8 @@
     "@prisma/engines@6.19.3": true,
     "bcrypt@5.1.1": true,
     "@nestjs/core@10.4.22": true
+  },
+  "dependencies": {
+    "@nestjs/schedule": "6.1.3"
   }
 }

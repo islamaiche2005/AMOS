@@ -124,6 +124,21 @@ enum InvitationStatus {
   EXPIRED
 }
 
+enum WorkflowStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum WorkflowExecutionStatus {
+  PENDING
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
 // ============================================
 // GLOBAL MODELS (not tenant-scoped)
 // ============================================
@@ -435,6 +450,9 @@ model Tenant {
   notifications         Notification[]
   webhookEndpoints      WebhookEndpoint[]
   eventLogs             EventLog[]
+  
+  workflows             Workflow[]
+  workflowExecutions    WorkflowExecution[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2202,4 +2220,217 @@ model EventLog {
   @@index([tenantId, eventName])
   @@index([createdAt])
   @@map("event_logs")
+}
+
+// ============================================
+// PHASE 17: WORKFLOW ENGINE
+// ============================================
+
+model Workflow {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  status      WorkflowStatus @default(DRAFT)
+  
+  activeVersionId String?
+  activeVersion   WorkflowVersion? @relation("ActiveWorkflowVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  
+  versions    WorkflowVersion[] @relation("WorkflowVersions")
+  executions  WorkflowExecution[]
+
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("workflows")
+}
+
+model WorkflowVersion {
+  id          String   @id @default(uuid())
+  workflowId  String
+  workflow    Workflow @relation("WorkflowVersions", fields: [workflowId], references: [id], onDelete: Cascade)
+  version     Int      @default(1)
+  
+  status      WorkflowStatus @default(DRAFT)
+  
+  triggers    WorkflowTrigger[]
+  conditions  WorkflowCondition[]
+  actions     WorkflowAction[]
+  variables   WorkflowVariable[]
+  schedules   WorkflowSchedule[]
+
+  activeForWorkflows Workflow[] @relation("ActiveWorkflowVersion")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workflowId, version])
+  @@map("workflow_versions")
+}
+
+model WorkflowTrigger {
+  id        String   @id @default(uuid())
+  versionId String
+  version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  type      String   // e.g. "order.created", "schedule"
+  config    Json?    // Trigger configuration
+  nextNodes Json?    // Array of next node IDs
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([versionId])
+  @@map("workflow_triggers")
+}
+
+model WorkflowCondition {
+  id        String   @id @default(uuid())
+  versionId String
+  version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    WorkflowCondition? @relation("ConditionToCondition", fields: [parentId], references: [id], onDelete: Cascade)
+  children  WorkflowCondition[] @relation("ConditionToCondition")
+  
+  type      String   // e.g. "AND", "OR", "Equals", "GreaterThan"
+  field     String?  // The variable path to check
+  operator  String?
+  value     Json?    // Value to compare against
+
+  nextNodes Json?    // Array of next node IDs or branch mappings (e.g. true: [id], false: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([versionId])
+  @@map("workflow_conditions")
+}
+
+model WorkflowAction {
+  id        String   @id @default(uuid())
+  versionId String
+  version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  
+  type      String   // e.g. "SendEmail", "UpdateOrder", "Branch", "Delay", "Parallel"
+  config    Json     // Action configuration/mapping
+  
+  // Error handling config
+  continueOnError Boolean @default(false)
+  stopWorkflow    Boolean @default(false)
+  retryCount      Int     @default(0)
+  timeoutMs       Int?
+  
+  nextNodes Json?    // Array of next node IDs or branch mappings
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([versionId])
+  @@map("workflow_actions")
+}
+
+model WorkflowVariable {
+  id        String   @id @default(uuid())
+  versionId String
+  version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  
+  name      String
+  type      String   // string, number, boolean, object
+  defaultValue Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([versionId])
+  @@map("workflow_variables")
+}
+
+model WorkflowSchedule {
+  id        String   @id @default(uuid())
+  versionId String
+  version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  
+  cronExpression String
+  timezone       String @default("UTC")
+  startDate      DateTime?
+  endDate        DateTime?
+  maxExecutions  Int?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([versionId])
+  @@map("workflow_schedules")
+}
+
+model WorkflowExecution {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workflowId  String
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  versionId   String?  // The version that was executed
+  
+  status      WorkflowExecutionStatus @default(PENDING)
+  context     Json     // Initial execution context/payload
+  state       Json?    // Current state (variables, etc)
+  
+  startedAt   DateTime?
+  completedAt DateTime?
+  error       String?
+  retryCount  Int      @default(0)
+  
+  steps       WorkflowExecutionStep[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([workflowId])
+  @@index([status])
+  @@map("workflow_executions")
+}
+
+model WorkflowExecutionStep {
+  id          String   @id @default(uuid())
+  executionId String
+  execution   WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  
+  nodeId      String   // Reference to the Action/Condition/Trigger ID
+  type        String   // "TRIGGER", "CONDITION", "ACTION", "DELAY", "PARALLEL", "BRANCH", "MERGE", "SUB_WORKFLOW"
+  status      WorkflowExecutionStatus
+  
+  input       Json?
+  output      Json?
+  error       String?
+  
+  startedAt   DateTime?
+  completedAt DateTime?
+  durationMs  Int?
+
+  createdAt   DateTime @default(now())
+  
+  @@index([executionId])
+  @@index([nodeId])
+  @@map("workflow_execution_steps")
+}
+
+model WorkflowTemplate {
+  id          String   @id @default(uuid())
+  isGlobal    Boolean  @default(false)
+  tenantId    String?  // Nullable ONLY if isGlobal is true
+  
+  name        String
+  description String?
+  category    String?
+  definition  Json     // The complete workflow definition (DAG)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([isGlobal])
+  @@map("workflow_templates")
 }

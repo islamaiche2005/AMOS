@@ -50,6 +50,7 @@ import { MediaModule } from './modules/media/media.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { WorkflowsModule } from './modules/workflows/workflows.module';
 
 @Module({
   imports: [
@@ -101,6 +102,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     PricingModule,
     AuditModule,
     NotificationsModule,
+    WorkflowsModule,
   ],
   controllers: [AppController],
   providers: [
