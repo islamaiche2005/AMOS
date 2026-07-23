@@ -1,19 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe, HttpStatus, VersioningType } from '@nestjs/common';
-const request = require('supertest');
+import { INestApplication, HttpStatus } from '@nestjs/common';
+import request from 'supertest';
+import * as crypto from 'crypto';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { hash } from 'bcrypt';
-import * as crypto from 'crypto';
+import { setupTestApp } from './helpers/app.helper';
+import { clearDatabase } from './helpers/database.helper';
+import { createTestAuthContext, getAuthHeaders, TestAuthContext } from './helpers/auth.helper';
 
 describe('Checkout API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   
-  let tenantId: string;
-  let csrfToken: string;
-  let authToken: string;
-  
+  let authContext: TestAuthContext;
   let storeId: string;
   let productVariantId: string;
   let productId: string;
@@ -24,96 +23,32 @@ describe('Checkout API (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    
-    app.setGlobalPrefix('api');
-    app.enableVersioning({
-      type: VersioningType.URI,
-      defaultVersion: '1',
-    });
-
-    const cookieParser = require('cookie-parser');
-    app.use(cookieParser());
-    
-    const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
-    const { HttpExceptionFilter } = require('../src/common/filters/http-exception.filter');
-    app.useGlobalInterceptors(new TransformInterceptor());
-    app.useGlobalFilters(new HttpExceptionFilter());
-
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-    await app.init();
+    app = await setupTestApp(moduleFixture);
 
     prisma = app.get<PrismaService>(PrismaService);
 
-    // Clean up
-    await prisma.orderItem.deleteMany();
-    await prisma.orderAddress.deleteMany();
-    await prisma.order.deleteMany();
-    await prisma.inventory.deleteMany();
-    await prisma.productVariant.deleteMany();
-    await prisma.product.deleteMany();
-    await prisma.store.deleteMany();
-    await prisma.warehouse.deleteMany();
-    await prisma.wilaya.deleteMany();
-    await prisma.tenantMembership.deleteMany();
-    await prisma.user.deleteMany();
-    await prisma.tenant.deleteMany();
-    await prisma.plan.deleteMany();
+    await clearDatabase(prisma);
 
-    // Create test data
-    const plan = await prisma.plan.create({
-      data: { name: 'Checkout Plan', slug: 'checkout-plan', price: 0 },
+    authContext = await createTestAuthContext(app, prisma, {
+      tenantName: 'Checkout Tenant',
+      storeName: 'Checkout Store',
     });
-
-    const tenant = await prisma.tenant.create({
-      data: { name: 'Checkout Tenant', slug: 'checkout-tenant', planId: plan.id },
-    });
-    tenantId = tenant.id;
-
-    const user = await prisma.user.create({
-      data: {
-        email: 'checkout@example.com',
-        passwordHash: await hash('password123', 10),
-        firstName: 'Checkout',
-        lastName: 'User',
-      },
-    });
-
-    await prisma.tenantMembership.create({
-      data: {
-        userId: user.id,
-        tenantId: tenant.id,
-      },
-    });
-
-    // Authenticate
-    const loginRes = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ email: 'checkout@example.com', password: 'password123', tenantId });
-      
-    authToken = loginRes.headers['set-cookie'].find((c: string) => c.startsWith('amos-access-token')).split(';')[0];
     
-    const csrfRes = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
-    csrfToken = csrfRes.body.data.csrfToken;
-
-    const store = await prisma.store.create({
-      data: { tenantId, name: 'Checkout Store', slug: 'checkout-store' },
-    });
-    storeId = store.id;
+    storeId = authContext.storeId;
 
     const wilaya = await prisma.wilaya.create({
-      data: { code: 16, nameAr: 'الجزائر', nameFr: 'Alger', nameEn: 'Algiers' },
+      data: { id: '16', code: 16, nameAr: 'الجزائر', nameFr: 'Alger', nameEn: 'Algiers' },
     });
     wilayaId = wilaya.id;
 
     const product = await prisma.product.create({
-      data: { tenantId, storeId, name: 'Checkout Product', slug: 'checkout-product' },
+      data: { tenantId: authContext.tenantId, storeId, name: 'Checkout Product', slug: 'checkout-product' },
     });
     productId = product.id;
 
     const variant = await prisma.productVariant.create({
       data: {
-        tenantId,
+        tenantId: authContext.tenantId,
         productId: product.id,
         sku: 'CHK-001',
         price: 100,
@@ -122,12 +57,12 @@ describe('Checkout API (e2e)', () => {
     productVariantId = variant.id;
 
     const warehouse = await prisma.warehouse.create({
-      data: { tenantId, name: 'Main', code: 'W-01' },
+      data: { tenantId: authContext.tenantId, storeId, name: 'Main', code: 'W-01' },
     });
 
     await prisma.inventory.create({
       data: {
-        tenantId,
+        tenantId: authContext.tenantId,
         warehouseId: warehouse.id,
         productVariantId: variant.id,
         availableStock: 50,
@@ -137,6 +72,7 @@ describe('Checkout API (e2e)', () => {
   });
 
   afterAll(async () => {
+    await clearDatabase(prisma);
     await prisma.$disconnect();
     await app.close();
   });
@@ -145,9 +81,7 @@ describe('Checkout API (e2e)', () => {
     it('should reject checkout without idempotency key', async () => {
       const response = await request(app.getHttpServer())
         .post('/api/v1/checkout')
-        .set('Cookie', [authToken])
-        .set('x-csrf-token', csrfToken)
-        .set('x-tenant-id', tenantId)
+        .set(getAuthHeaders(authContext))
         .send({
           storeId,
           items: [{ productId, productVariantId, quantity: 1 }],
@@ -169,9 +103,7 @@ describe('Checkout API (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .post('/api/v1/checkout')
-        .set('Cookie', [authToken])
-        .set('x-csrf-token', csrfToken)
-        .set('x-tenant-id', tenantId)
+        .set(getAuthHeaders(authContext))
         .set('idempotency-key', idempotencyKey)
         .send(payload);
 
@@ -203,9 +135,7 @@ describe('Checkout API (e2e)', () => {
       // First request
       const response1 = await request(app.getHttpServer())
         .post('/api/v1/checkout')
-        .set('Cookie', [authToken])
-        .set('x-csrf-token', csrfToken)
-        .set('x-tenant-id', tenantId)
+        .set(getAuthHeaders(authContext))
         .set('idempotency-key', idempotencyKey)
         .send(payload);
 
@@ -214,9 +144,7 @@ describe('Checkout API (e2e)', () => {
       // Second request (identical)
       const response2 = await request(app.getHttpServer())
         .post('/api/v1/checkout')
-        .set('Cookie', [authToken])
-        .set('x-csrf-token', csrfToken)
-        .set('x-tenant-id', tenantId)
+        .set(getAuthHeaders(authContext))
         .set('idempotency-key', idempotencyKey)
         .send(payload);
 
@@ -239,18 +167,14 @@ describe('Checkout API (e2e)', () => {
       // First request
       await request(app.getHttpServer())
         .post('/api/v1/checkout')
-        .set('Cookie', [authToken])
-        .set('x-csrf-token', csrfToken)
-        .set('x-tenant-id', tenantId)
+        .set(getAuthHeaders(authContext))
         .set('idempotency-key', idempotencyKey)
         .send(payload1);
 
       // Second request (different payload)
       const response = await request(app.getHttpServer())
         .post('/api/v1/checkout')
-        .set('Cookie', [authToken])
-        .set('x-csrf-token', csrfToken)
-        .set('x-tenant-id', tenantId)
+        .set(getAuthHeaders(authContext))
         .set('idempotency-key', idempotencyKey)
         .send(payload2);
 

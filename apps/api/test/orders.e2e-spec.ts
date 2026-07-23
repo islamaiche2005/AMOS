@@ -1,125 +1,75 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe, HttpStatus, VersioningType } from '@nestjs/common';
-const request = require('supertest');
+import { INestApplication, HttpStatus } from '@nestjs/common';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { hash } from 'bcrypt';
+import { setupTestApp } from './helpers/app.helper';
+import { clearDatabase } from './helpers/database.helper';
+import { createTestAuthContext, getAuthHeaders, TestAuthContext } from './helpers/auth.helper';
 import { OrderStatus } from '@prisma/client';
 
 describe('Orders API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let tenantAId: string;
-  let userACsrf: string;
-  let userAToken: string;
+  
+  let authA: TestAuthContext;
+  let authB: TestAuthContext;
 
-  let tenantBId: string;
-  let userBCsrf: string;
-  let userBToken: string;
-  let storeAId: string;
   let productAId: string;
   let variantAId: string;
   let inventoryAId: string;
+
+  const req = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, auth: TestAuthContext) => {
+    const r = request(app.getHttpServer())[method](url);
+    const headers = getAuthHeaders(auth);
+    for (const [key, value] of Object.entries(headers)) {
+      r.set(key, value as string);
+    }
+    return r;
+  };
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    app = await setupTestApp(moduleFixture);
+    prisma = app.get(PrismaService);
     
-    app.setGlobalPrefix('api');
-    app.enableVersioning({
-      type: VersioningType.URI,
-      defaultVersion: '1',
+    await clearDatabase(prisma);
+
+    authA = await createTestAuthContext(app, prisma, {
+      tenantName: 'Tenant A',
+      storeName: 'Store A',
+      userEmail: 'orders-usera@example.com'
     });
 
-    const cookieParser = require('cookie-parser');
-    app.use(cookieParser());
-    
-    const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
-    const { HttpExceptionFilter } = require('../src/common/filters/http-exception.filter');
-    app.useGlobalInterceptors(new TransformInterceptor());
-    app.useGlobalFilters(new HttpExceptionFilter());
-
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-    await app.init();
-
-    prisma = app.get<PrismaService>(PrismaService);
-
-    // Clean up
-    await prisma.orderItem.deleteMany();
-    await prisma.order.deleteMany();
-    await prisma.inventory.deleteMany();
-    await prisma.productVariant.deleteMany();
-    await prisma.product.deleteMany();
-    await prisma.warehouse.deleteMany();
-    await prisma.store.deleteMany();
-    await prisma.tenantMembership.deleteMany();
-    await prisma.user.deleteMany();
-    await prisma.tenant.deleteMany();
-    await prisma.plan.deleteMany();
-
-    const plan = await prisma.plan.create({
-      data: { name: 'Pro Plan', slug: 'pro-orders', price: 0 },
+    authB = await createTestAuthContext(app, prisma, {
+      tenantName: 'Tenant B',
+      storeName: 'Store B',
+      userEmail: 'orders-userb@example.com'
     });
-
-    const pwd = await hash('password123', 10);
-
-    // Create Tenant A and User A
-    const userA = await prisma.user.create({
-      data: { email: 'userA_orders@example.com', passwordHash: pwd, firstName: 'A', lastName: 'A' },
-    });
-    const tenantA = await prisma.tenant.create({
-      data: {
-        name: 'Tenant A',
-        slug: 'tenant-a-orders',
-        planId: plan.id,
-      },
-    });
-    await prisma.tenantMembership.create({ data: { userId: userA.id, tenantId: tenantA.id } });
-    tenantAId = tenantA.id;
-
-    // Create Tenant B
-    const userB = await prisma.user.create({
-      data: { email: 'userB_orders@example.com', passwordHash: pwd, firstName: 'B', lastName: 'B' },
-    });
-    const tenantB = await prisma.tenant.create({
-      data: {
-        name: 'Tenant B',
-        slug: 'tenant-b-orders',
-        planId: plan.id,
-      },
-    });
-    await prisma.tenantMembership.create({ data: { userId: userB.id, tenantId: tenantB.id } });
-    tenantBId = tenantB.id;
-
-    // Create Store A
-    const storeA = await prisma.store.create({
-      data: { name: 'Store A', slug: 'store-a', tenantId: tenantAId },
-    });
-    storeAId = storeA.id;
 
     // Create Warehouse A
     const warehouseA = await prisma.warehouse.create({
-      data: { tenantId: tenantAId, name: 'Warehouse A', code: 'W-A' },
+      data: { tenantId: authA.tenantId, name: 'Warehouse A', code: 'W-A' },
     });
 
     // Create Product and Variant A
     const productA = await prisma.product.create({
-      data: { tenantId: tenantAId, storeId: storeAId, name: 'Product A', slug: 'product-a', visibility: 'PUBLIC' },
+      data: { tenantId: authA.tenantId, storeId: authA.storeId, name: 'Product A', slug: 'product-a', visibility: 'PUBLIC' },
     });
     productAId = productA.id;
 
     const variantA = await prisma.productVariant.create({
       data: {
-        tenantId: tenantAId,
+        tenantId: authA.tenantId,
         productId: productAId,
         price: 100,
         sku: 'SKU-A',
         inventory: {
           create: {
-            tenantId: tenantAId,
+            tenantId: authA.tenantId,
             warehouseId: warehouseA.id,
             physicalStock: 10,
             availableStock: 10,
@@ -132,44 +82,20 @@ describe('Orders API (e2e)', () => {
     });
     variantAId = variantA.id;
     inventoryAId = variantA.inventory[0].id;
-
-    const loginA = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ email: 'userA_orders@example.com', password: 'password123', tenantId: tenantAId });
-    if (!loginA.headers['set-cookie']) {
-      console.log('LOGIN ERROR:', loginA.status, loginA.body);
-    }
-    userAToken = loginA.headers['set-cookie'].find((c: string) => c.startsWith('amos-access-token')).split(';')[0];
-    const csrfA = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
-    userACsrf = csrfA.body.data.csrfToken;
-
-    const loginB = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ email: 'userB_orders@example.com', password: 'password123', tenantId: tenantBId });
-    userBToken = loginB.headers['set-cookie'].find((c: string) => c.startsWith('amos-access-token')).split(';')[0];
-    const csrfB = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
-    userBCsrf = csrfB.body.data.csrfToken;
   });
 
   afterAll(async () => {
-    const server = app.getHttpServer();
-    if (server && typeof server.closeAllConnections === 'function') {
-      server.closeAllConnections();
-    }
-    await prisma.$disconnect();
-    await app.close();
+    if (prisma) await prisma.$disconnect();
+    if (app) await app.close();
   });
 
   describe('Orders Engine', () => {
     let orderId: string;
 
     it('should reject order with zero quantity', () => {
-      return request(app.getHttpServer())
-        .post('/api/v1/orders')
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      return req('post', '/api/v1/orders', authA)
         .send({
-          storeId: storeAId,
+          storeId: authA.storeId,
           items: [
             { productId: productAId, productVariantId: variantAId, quantity: 0 }
           ],
@@ -178,12 +104,9 @@ describe('Orders API (e2e)', () => {
     });
 
     it('should reject order with unavailable inventory', () => {
-      return request(app.getHttpServer())
-        .post('/api/v1/orders')
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      return req('post', '/api/v1/orders', authA)
         .send({
-          storeId: storeAId,
+          storeId: authA.storeId,
           items: [
             { productId: productAId, productVariantId: variantAId, quantity: 20 }
           ],
@@ -195,12 +118,9 @@ describe('Orders API (e2e)', () => {
     });
 
     it('should reject order for product from another tenant', () => {
-      return request(app.getHttpServer())
-        .post('/api/v1/orders')
-        .set('Cookie', [userBToken])
-        .set('x-csrf-token', userBCsrf)
+      return req('post', '/api/v1/orders', authB)
         .send({
-          storeId: storeAId,
+          storeId: authA.storeId, // using tenant A storeId just to see if tenant B can order from it
           items: [
             { productId: productAId, productVariantId: variantAId, quantity: 1 }
           ],
@@ -209,12 +129,9 @@ describe('Orders API (e2e)', () => {
     });
 
     it('should create an order and reserve inventory', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/orders')
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      const res = await req('post', '/api/v1/orders', authA)
         .send({
-          storeId: storeAId,
+          storeId: authA.storeId,
           items: [
             { productId: productAId, productVariantId: variantAId, quantity: 2 }
           ],
@@ -234,26 +151,17 @@ describe('Orders API (e2e)', () => {
     });
 
     it('should list orders with tenant isolation', async () => {
-      const resA = await request(app.getHttpServer())
-        .get('/api/v1/orders')
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      const resA = await req('get', '/api/v1/orders', authA)
         .expect(HttpStatus.OK);
       expect(resA.body.data.items.length).toBe(1);
 
-      const resB = await request(app.getHttpServer())
-        .get('/api/v1/orders')
-        .set('Cookie', [userBToken])
-        .set('x-csrf-token', userBCsrf)
+      const resB = await req('get', '/api/v1/orders', authB)
         .expect(HttpStatus.OK);
       expect(resB.body.data.items.length).toBe(0);
     });
 
     it('should get order details', () => {
-      return request(app.getHttpServer())
-        .get(`/api/v1/orders/${orderId}`)
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      return req('get', `/api/v1/orders/${orderId}`, authA)
         .expect(HttpStatus.OK)
         .expect((res) => {
           expect(res.body.data.id).toBe(orderId);
@@ -262,10 +170,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('should update status to CONFIRMED without releasing inventory', async () => {
-      await request(app.getHttpServer())
-        .patch(`/api/v1/orders/${orderId}/status`)
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      await req('patch', `/api/v1/orders/${orderId}/status`, authA)
         .send({ status: OrderStatus.CONFIRMED })
         .expect(HttpStatus.OK);
 
@@ -274,10 +179,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('should release inventory when cancelled', async () => {
-      await request(app.getHttpServer())
-        .patch(`/api/v1/orders/${orderId}/status`)
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      await req('patch', `/api/v1/orders/${orderId}/status`, authA)
         .send({ status: OrderStatus.CANCELLED })
         .expect(HttpStatus.OK);
 
@@ -288,10 +190,7 @@ describe('Orders API (e2e)', () => {
     });
 
     it('should reject state change if already cancelled', () => {
-      return request(app.getHttpServer())
-        .patch(`/api/v1/orders/${orderId}/status`)
-        .set('Cookie', [userAToken])
-        .set('x-csrf-token', userACsrf)
+      return req('patch', `/api/v1/orders/${orderId}/status`, authA)
         .send({ status: OrderStatus.SHIPPED })
         .expect(HttpStatus.BAD_REQUEST);
     });

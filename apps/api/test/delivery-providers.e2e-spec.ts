@@ -1,76 +1,39 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, HttpStatus, ValidationPipe } from '@nestjs/common';
+import { INestApplication, HttpStatus } from '@nestjs/common';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { VersioningType } from '@nestjs/common';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { hash } from 'bcrypt';
-const request = require('supertest');
+import { setupTestApp } from './helpers/app.helper';
+import { clearDatabase } from './helpers/database.helper';
+import { createTestAuthContext, getAuthHeaders, TestAuthContext } from './helpers/auth.helper';
 
 describe('Delivery Providers API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let tenantId: string;
+  let authContext: TestAuthContext;
   let storeId: string;
   let orderId: string;
   let order2Id: string;
-  let authToken: string;
-  let csrfToken: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    const cookieParser = require('cookie-parser');
-    app.use(cookieParser());
-    app.setGlobalPrefix('api');
-    app.enableVersioning({
-      type: VersioningType.URI,
-      defaultVersion: '1',
-    });
-    
-    const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
-    const { HttpExceptionFilter } = require('../src/common/filters/http-exception.filter');
-    app.useGlobalInterceptors(new TransformInterceptor());
-    app.useGlobalFilters(new HttpExceptionFilter());
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-    
-    await app.init();
-    prisma = app.get<PrismaService>(PrismaService);
+    app = await setupTestApp(moduleFixture);
+    prisma = app.get(PrismaService);
 
-    // 1. Create Tenant & User
-    const plan = await prisma.plan.findFirst() || await prisma.plan.create({
-      data: { name: 'Test Plan', slug: 'test-plan-dlv' }
-    });
+    await clearDatabase(prisma);
 
-    const tenant = await prisma.tenant.create({
-      data: { name: 'Delivery Tenant', slug: 'delivery-tenant', planId: plan.id },
+    authContext = await createTestAuthContext(app, prisma, {
+      tenantName: 'Delivery Tenant',
+      storeName: 'Del Store',
     });
-    tenantId = tenant.id;
-
-    const pwd = await hash('password123', 10);
-    const user = await prisma.user.create({
-      data: {
-        email: 'delivery@example.com',
-        passwordHash: pwd,
-        firstName: 'Del',
-        lastName: 'User',
-      },
-    });
-
-    await prisma.tenantMembership.create({
-      data: { userId: user.id, tenantId: tenant.id },
-    });
-
-    const store = await prisma.store.create({
-      data: { tenantId, name: 'Del Store', slug: 'del-store' },
-    });
-    storeId = store.id;
+    storeId = authContext.storeId;
 
     const customer = await prisma.customer.create({
       data: {
-        tenantId,
+        tenantId: authContext.tenantId,
         firstName: 'Del',
         lastName: 'Customer',
         email: 'customer@example.com',
@@ -79,61 +42,40 @@ describe('Delivery Providers API (e2e)', () => {
     });
 
     const warehouse = await prisma.warehouse.create({
-      data: { tenantId, name: 'Del WH', code: 'WH-DEL' },
+      data: { tenantId: authContext.tenantId, storeId, name: 'Del WH', code: 'WH-DEL' },
     });
 
-    const wilaya = await prisma.wilaya.findFirst({ where: { code: 16 } });
-    if (!wilaya) {
-      await prisma.wilaya.create({
-        data: { code: 16, nameAr: 'Alger', nameFr: 'Alger', nameEn: 'Algiers' },
-      });
-    }
+    const wilaya = await prisma.wilaya.findFirst({ where: { code: 16 } }) || await prisma.wilaya.create({
+      data: { id: '16', code: 16, nameAr: 'Alger', nameFr: 'Alger', nameEn: 'Algiers' },
+    });
 
     const product = await prisma.product.create({
-      data: { tenantId, storeId, name: 'Del Product', slug: 'del-product' },
+      data: { tenantId: authContext.tenantId, storeId, name: 'Del Product', slug: 'del-product' },
     });
 
     const variant = await prisma.productVariant.create({
-      data: { tenantId, productId: product.id, price: 100 },
+      data: { tenantId: authContext.tenantId, productId: product.id, price: 100 },
     });
 
     await prisma.inventory.create({
       data: {
-        tenantId,
+        tenantId: authContext.tenantId,
         warehouseId: warehouse.id,
         productVariantId: variant.id,
         availableStock: 50,
       }
     });
 
-    const loginRes = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ email: 'delivery@example.com', password: 'password123' });
-
-    if (!loginRes.headers['set-cookie']) {
-      throw new Error('Login failed: ' + JSON.stringify(loginRes.body));
-    }
-    
-    authToken = loginRes.headers['set-cookie'].find((c: string) => c.startsWith('amos-access-token')).split(';')[0];
-
-    const csrfRes = await request(app.getHttpServer()).get('/api/v1/auth/csrf');
-    
-    if (csrfRes.body?.data?.csrfToken) {
-      csrfToken = csrfRes.body.data.csrfToken;
-    } else if (csrfRes.body?.csrfToken) {
-      csrfToken = csrfRes.body.csrfToken;
-    }
-
     // 3. Create an Order
     const order = await prisma.order.create({
       data: {
-        tenantId,
+        tenantId: authContext.tenantId,
         storeId,
         customerId: customer.id,
         orderNumber: 'DEL-0001',
         subtotal: 100,
         total: 100,
-        status: 'CONFIRMED', // Set directly to confirmed for testing
+        status: 'CONFIRMED',
         items: {
           create: {
             product: { connect: { id: product.id } },
@@ -148,12 +90,12 @@ describe('Delivery Providers API (e2e)', () => {
         },
         address: {
           create: {
-            tenant: { connect: { id: tenantId } },
+            tenant: { connect: { id: authContext.tenantId } },
             customerName: 'Test Customer',
             customerPhone: '123456789',
             customerPhoneRaw: '123456789',
             address: '123 Test St',
-            wilaya: { connect: { code: 16 } }
+            wilaya: { connect: { id: wilaya.id } }
           }
         }
       }
@@ -163,7 +105,7 @@ describe('Delivery Providers API (e2e)', () => {
     // 4. Create a second isolated Order for dynamic provider failure test
     const order2 = await prisma.order.create({
       data: {
-        tenantId,
+        tenantId: authContext.tenantId,
         storeId,
         customerId: customer.id,
         orderNumber: 'DEL-0002',
@@ -184,12 +126,12 @@ describe('Delivery Providers API (e2e)', () => {
         },
         address: {
           create: {
-            tenant: { connect: { id: tenantId } },
+            tenant: { connect: { id: authContext.tenantId } },
             customerName: 'Test Customer',
             customerPhone: '123456789',
             customerPhoneRaw: '123456789',
             address: '123 Test St',
-            wilaya: { connect: { code: 16 } }
+            wilaya: { connect: { id: wilaya.id } }
           }
         }
       }
@@ -198,30 +140,14 @@ describe('Delivery Providers API (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.shipmentStatusHistory.deleteMany({ where: { shipment: { tenantId } } });
-    await prisma.shipment.deleteMany({ where: { tenantId } });
-    await prisma.orderAddress.deleteMany({ where: { order: { tenantId } } });
-    await prisma.orderItem.deleteMany({ where: { order: { tenantId } } });
-    await prisma.order.deleteMany({ where: { tenantId } });
-    await prisma.customer.deleteMany({ where: { tenantId } });
-    await prisma.inventory.deleteMany({ where: { tenantId } });
-    await prisma.productVariant.deleteMany({ where: { tenantId } });
-    await prisma.product.deleteMany({ where: { tenantId } });
-    await prisma.warehouse.deleteMany({ where: { tenantId } });
-    await prisma.store.deleteMany({ where: { tenantId } });
-    await prisma.tenantMembership.deleteMany({ where: { tenantId } });
-    await prisma.user.deleteMany({ where: { email: 'delivery@example.com' } });
-    await prisma.tenant.deleteMany({ where: { id: tenantId } });
-    
+    await clearDatabase(prisma);
+    await prisma.$disconnect();
     await app.close();
   });
 
   const getReq = (method: 'post' | 'get', url: string) => {
-    const req = request(app.getHttpServer())[method](url)
-      .set('x-csrf-token', csrfToken)
-      .set('Cookie', [authToken, `csrf-token=${csrfToken}`])
-      .set('x-tenant-id', tenantId);
-    return req;
+    return request(app.getHttpServer())[method](url)
+      .set(getAuthHeaders(authContext));
   };
 
   describe('Delivery Provider Plugin Flow', () => {
@@ -250,6 +176,7 @@ describe('Delivery Providers API (e2e)', () => {
         .send({ providerId: 'NON_EXISTENT' });
 
       expect(res.status).toBe(HttpStatus.NOT_FOUND);
+      expect(res.body.message).toContain('Shipping company NON_EXISTENT not found in configuration.');
     });
   });
 });

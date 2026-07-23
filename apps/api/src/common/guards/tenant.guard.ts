@@ -37,6 +37,8 @@ export class TenantGuard implements CanActivate {
       throw new ForbiddenException('Invalid or inactive tenant membership');
     }
 
+    (request as any).tenantMembership = membership;
+
     return true;
   }
 }

@@ -2,6 +2,7 @@ import {
   ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { InventoryDomainException } from '../../modules/inventory/domain/exceptions/inventory.exceptions';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -27,6 +28,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = exception.message;
         error = 'Error';
       }
+    } else if (exception instanceof InventoryDomainException) {
+      status = HttpStatus.BAD_REQUEST;
+      message = exception.message;
+      error = 'Bad Request';
     } else {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
       message = 'Internal server error';

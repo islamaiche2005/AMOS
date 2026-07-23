@@ -11,7 +11,7 @@ import { ShipmentsService } from './shipments.service';
 export class ShipmentsController {
   constructor(private readonly shipmentsService: ShipmentsService) {}
 
-  @Post('/order/:orderId')
+  @Post('order/:orderId')
   async createShipment(
     @Headers('x-tenant-id') tenantId: string,
     @Param('orderId') orderId: string,
@@ -21,7 +21,7 @@ export class ShipmentsController {
     return shipment;
   }
 
-  @Post('/:id/sync')
+  @Post(':id/sync')
   async syncShipment(
     @Headers('x-tenant-id') tenantId: string,
     @Param('id') shipmentId: string,

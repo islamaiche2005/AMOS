@@ -18,7 +18,7 @@ export class InventoryController {
     private readonly applicationService: InventoryApplicationService,
   ) {}
 
-  @Post('api/v1/products/:variantId/inventory')
+  @Post('products/:variantId/inventory')
   // TODO: Permission check (e.g. CanManageInventory)
   async createInventory(
     @Param('variantId') variantId: string,
@@ -29,7 +29,7 @@ export class InventoryController {
     return this.applicationService.createInventory(id, { ...dto, variantId });
   }
 
-  @Post('api/v1/inventory/:id/adjust')
+  @Post('inventory/:id/adjust')
   // TODO: Permission check (e.g. CanAdjustStock)
   async adjustStock(
     @Param('id') id: string,
@@ -38,7 +38,7 @@ export class InventoryController {
     return this.applicationService.adjustStock(id, dto);
   }
 
-  @Post('api/v1/inventory/:id/reserve')
+  @Post('inventory/:id/reserve')
   // TODO: System/Internal Permission check (usually called by Orders module)
   async reserveStock(
     @Param('id') id: string,
@@ -48,7 +48,7 @@ export class InventoryController {
     return this.applicationService.reserveStock(id, reservationId, dto);
   }
 
-  @Post('api/v1/inventory/:id/release')
+  @Post('inventory/:id/release')
   // TODO: System/Internal Permission check
   async releaseReservation(
     @Param('id') id: string,
@@ -57,7 +57,7 @@ export class InventoryController {
     return this.applicationService.releaseReservation(id, dto.reservationId);
   }
 
-  @Post('api/v1/inventory/:id/commit')
+  @Post('inventory/:id/commit')
   // TODO: System/Internal Permission check
   async commitReservation(
     @Param('id') id: string,
@@ -66,19 +66,19 @@ export class InventoryController {
     return this.applicationService.commitReservation(id, dto.reservationId);
   }
 
-  @Get('api/v1/inventory/:id')
+  @Get('inventory/:id')
   // TODO: Permission check
   async getInventory(@Param('id') id: string): Promise<InventoryResult> {
     return this.applicationService.getInventory(id);
   }
 
-  @Get('api/v1/inventory/variant/:variantId')
+  @Get('inventory/variant/:variantId')
   // TODO: Permission check
   async getInventoryByVariant(@Param('variantId') variantId: string): Promise<InventoryResult[]> {
     return this.applicationService.getInventoryByVariant(variantId);
   }
 
-  @Get('api/v1/inventory/availability/:variantId')
+  @Get('inventory/availability/:variantId')
   // TODO: Permission check
   async getStockAvailability(
     @Param('variantId') variantId: string,

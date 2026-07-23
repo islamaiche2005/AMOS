@@ -49,7 +49,7 @@ export class Inventory {
 
     if (initialStock.getValue() > 0) {
       inventory.movements.push(
-        StockMovement.record(generateId(), MovementType.IN, initialStock)
+        StockMovement.record(generateId(), MovementType.RECEIVE, initialStock)
       );
     }
 
@@ -137,7 +137,7 @@ export class Inventory {
 
     reservation.commit();
     this.physicalStock = this.physicalStock.subtract(reservation.getQuantity().getValue());
-    this.movements.push(StockMovement.record(generateId(), MovementType.OUT, reservation.getQuantity(), reservationId.getValue()));
+    this.movements.push(StockMovement.record(generateId(), MovementType.CONSUME, reservation.getQuantity(), reservationId.getValue()));
     
     this.updateStatusAndTimestamp();
   }
@@ -166,7 +166,7 @@ export class Inventory {
 
     if (quantityChange > 0) {
       this.physicalStock = this.physicalStock.add(quantityChange);
-      this.movements.push(StockMovement.record(generateId(), MovementType.IN, StockQuantity.create(quantityChange), adjustmentId));
+      this.movements.push(StockMovement.record(generateId(), MovementType.ADJUSTMENT, StockQuantity.create(quantityChange), adjustmentId));
     } else if (quantityChange < 0) {
       const absoluteChange = Math.abs(quantityChange);
       
@@ -177,7 +177,7 @@ export class Inventory {
       }
 
       this.physicalStock = this.physicalStock.subtract(absoluteChange);
-      this.movements.push(StockMovement.record(generateId(), MovementType.OUT, StockQuantity.create(absoluteChange), adjustmentId));
+      this.movements.push(StockMovement.record(generateId(), MovementType.ADJUSTMENT, StockQuantity.create(absoluteChange), adjustmentId));
     }
 
     this.updateStatusAndTimestamp();

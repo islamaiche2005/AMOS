@@ -39,7 +39,7 @@ export class InventoryPrismaMapper {
       new (StockMovement as any)(
         m.id,
         m.type as MovementType,
-        m.quantity,
+        StockQuantity.create(m.quantity),
         m.referenceId,
         m.createdAt
       )

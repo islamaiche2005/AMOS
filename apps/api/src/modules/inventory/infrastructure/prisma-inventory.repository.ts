@@ -57,13 +57,16 @@ export class PrismaInventoryRepository implements InventoryRepository {
   }
 
   async save(inventory: Inventory): Promise<void> {
-    // Determine tenantId from context in a real multi-tenant app. 
-    // Here we use a placeholder or assume it's attached via some tenant extraction logic.
-    // For AMOS architecture, tenantId usually comes from the ClsService context.
-    // However, since we don't have it explicitly inside the Domain, we will fallback to a default or 
-    // retrieve it if stored. To pass compilation and Prisma requirements, we need tenantId.
-    // TODO: Extract tenantId from App Context.
-    const tenantId = '00000000-0000-0000-0000-000000000000'; // Temporary placeholder
+    // Fetch tenantId from the Warehouse as a reliable source of truth
+    const warehouse = await this.prisma.warehouse.findUnique({
+      where: { id: inventory.getWarehouseId().getValue() },
+      select: { tenantId: true }
+    });
+    
+    if (!warehouse) {
+      throw new Error(`Warehouse ${inventory.getWarehouseId().getValue()} not found when saving inventory.`);
+    }
+    const tenantId = warehouse.tenantId;
 
     await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Upsert the Inventory Root

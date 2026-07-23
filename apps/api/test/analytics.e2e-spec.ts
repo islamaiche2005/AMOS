@@ -1,21 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { OrderStatus, DeliveryType } from '@prisma/client';
-import { AuthService } from '../src/modules/auth/auth.service';
-import { hash } from 'bcrypt';
 import { Decimal } from '@prisma/client/runtime/library';
+import { setupTestApp } from './helpers/app.helper';
+import { clearDatabase } from './helpers/database.helper';
+import { createTestAuthContext, getAuthHeaders, TestAuthContext } from './helpers/auth.helper';
 
 describe('Analytics API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let _authService: AuthService;
+  let authContext: TestAuthContext;
 
-  let ownerToken: string;
-  let _tenantId: string;
-  let _storeId: string;
   let otherStoreId: string;
   let providerId: string;
   let wilayaId: string;
@@ -25,89 +23,48 @@ describe('Analytics API (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
-    app.setGlobalPrefix('api');
-
-    import * as cookieParser from 'cookie-parser';
-    app.use(cookieParser());
-
-    const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');
-    const { HttpExceptionFilter } = require('../src/common/filters/http-exception.filter');
-    app.useGlobalInterceptors(new TransformInterceptor());
-    app.useGlobalFilters(new HttpExceptionFilter());
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    await app.init();
-
+    app = await setupTestApp(moduleFixture);
     prisma = app.get(PrismaService);
-    _authService = app.get(AuthService);
 
-    await prisma.shipmentStatusHistory.deleteMany();
-    await prisma.shipment.deleteMany();
-    await prisma.orderStatusHistory.deleteMany();
-    await prisma.orderItem.deleteMany();
-    await prisma.order.deleteMany();
-    await prisma.shippingRate.deleteMany();
-    await prisma.storeShippingProvider.deleteMany();
-    await prisma.store.deleteMany();
-    await prisma.tenantMembership.deleteMany();
-    await prisma.user.deleteMany();
-    await prisma.tenant.deleteMany();
-    await prisma.plan.deleteMany();
-    await prisma.wilaya.deleteMany();
+    await clearDatabase(prisma);
+
+    authContext = await createTestAuthContext(app, prisma, {
+      tenantName: 'Analytics Tenant',
+      storeName: 'Analytics Store',
+      userEmail: 'analytics@example.com',
+    });
 
     const wilaya = await prisma.wilaya.create({
       data: { id: '16', code: 16, nameAr: 'Alger', nameFr: 'Alger', nameEn: 'Algiers' },
     });
     wilayaId = wilaya.id;
 
-    const plan = await prisma.plan.create({
-      data: { name: 'Pro Plan', slug: 'pro', price: 0 }
-    });
-
-    const tenant = await prisma.tenant.create({
-      data: { name: 'Analytics Tenant', slug: 'analytics-tenant', planId: plan.id },
-    });
-    tenantId = tenant.id;
-
-    const hashedPw = await hash('TestPassword123!', 10);
-
-    await prisma.user.create({
-      data: {
-        email: 'analytics@example.com',
-        passwordHash: hashedPw,
-        firstName: 'Test',
-        lastName: 'User',
-        memberships: {
-          create: { tenantId: tenant.id, role: 'OWNER' }
-        }
-      },
-    });
-
-    const loginRes = await request(app.getHttpServer()).post('/api/v1/auth/login')
-      .send({ email: 'analytics@example.com', password: 'TestPassword123!', tenantId: tenant.id });
-    
-
-    ownerToken = loginRes.headers['set-cookie']?.find((c: string) => c.startsWith('amos-access-token'))?.split(';')[0];
-
-    const store = await prisma.store.create({
-      data: { tenantId, name: 'Analytics Store', slug: 'analytics-store' },
-    });
-    storeId = store.id;
-
     const otherStore = await prisma.store.create({
-      data: { tenantId, name: 'Other Store', slug: 'other-store' },
+      data: {
+        tenantId: authContext.tenantId,
+        name: 'Empty Store',
+        slug: 'empty-store',
+      }
     });
     otherStoreId = otherStore.id;
 
-    const shippingProvider = await prisma.shippingProvider.findUnique({
+    await prisma.userStoreAccess.create({
+      data: { membershipId: authContext.membershipId, storeId: otherStoreId },
+    });
+
+    let shippingProvider = await prisma.shippingProvider.findUnique({
       where: { code: 'MANUAL' }
     });
+    if (!shippingProvider) {
+      shippingProvider = await prisma.shippingProvider.create({
+        data: { code: 'MANUAL', name: 'Manual Delivery' }
+      });
+    }
 
     const storeProvider = await prisma.storeShippingProvider.create({
       data: {
-        tenantId,
-        storeId,
+        tenantId: authContext.tenantId,
+        storeId: authContext.storeId,
         shippingProviderId: shippingProvider!.id,
       }
     });
@@ -115,8 +72,8 @@ describe('Analytics API (e2e)', () => {
 
     await prisma.shippingRate.create({
       data: {
-        tenantId,
-        storeId,
+        tenantId: authContext.tenantId,
+        storeId: authContext.storeId,
         storeShippingProviderId: storeProvider.id,
         wilayaId: wilaya.id,
         homeDeliveryPrice: 500,
@@ -126,15 +83,17 @@ describe('Analytics API (e2e)', () => {
   });
 
   afterAll(async () => {
+    await clearDatabase(prisma);
     await app.close();
   });
 
   async function seedOrders() {
-    const today = new Date();
-    today.setUTCHours(12, 0, 0, 0);
+    const now = new Date();
+    // Use an hour safely in the past but still "today" UTC (if possible), or just use `now` minus some hours
+    // To ensure it doesn't cross midnight UTC unpredictably, we can just use `now` for today, and `now - 24h` for yesterday.
+    const today = new Date(now.getTime() - 1000 * 60 * 5); // 5 minutes ago
 
-    const yesterday = new Date(today);
-    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const yesterday = new Date(today.getTime() - 1000 * 60 * 60 * 24); // 24 hours ago
 
     const outOfRange = new Date(today);
     outOfRange.setUTCDate(outOfRange.getUTCDate() - 40);
@@ -188,15 +147,10 @@ describe('Analytics API (e2e)', () => {
     for (const data of orders) {
       await prisma.order.create({
         data: {
-          tenantId,
-          storeId,
+          tenantId: authContext.tenantId,
+          storeId: authContext.storeId,
           orderNumber: data.orderNumber,
           status: data.status,
-          customerName: 'Customer',
-          customerPhone: '0555555555',
-          customerPhoneRaw: '0555555555',
-          address: 'Addr',
-          wilayaId: wilayaId,
           storeShippingProviderId: providerId,
           deliveryType: DeliveryType.HOME,
           shippingCost: 500,
@@ -214,21 +168,21 @@ describe('Analytics API (e2e)', () => {
   describe('GET /stores/:storeId/analytics/overview', () => {
     it('should reject unauthenticated requests (401)', () => {
       return request(app.getHttpServer())
-        .get(`/api/v1/stores/${storeId}/analytics/overview`)
+        .get(`/api/v1/stores/${authContext.storeId}/analytics/overview`)
         .expect(401);
     });
 
     it('should return 404 for non-existent store (cross-tenant access simulation)', () => {
       return request(app.getHttpServer())
         .get(`/api/v1/stores/00000000-0000-0000-0000-000000000000/analytics/overview`)
-        .set('Cookie', [ownerToken])
+        .set(getAuthHeaders(authContext))
         .expect(404);
     });
 
     it('should return zeroed metrics for an empty store (200)', async () => {
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .get(`/api/v1/stores/${otherStoreId}/analytics/overview`)
-        .set('Cookie', [ownerToken])
+        .set(getAuthHeaders(authContext))
         .expect(200);
 
       expect(res.body.data.realized.totalRevenue).toBe(0);
@@ -238,9 +192,9 @@ describe('Analytics API (e2e)', () => {
     it('should accurately aggregate revenue, cost, and profit for a store with multiple orders (200)', async () => {
       await seedOrders();
 
-      await request(app.getHttpServer())
-        .get(`/api/v1/stores/${storeId}/analytics/overview`)
-        .set('Cookie', [ownerToken])
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/stores/${authContext.storeId}/analytics/overview`)
+        .set(getAuthHeaders(authContext))
         .expect(200);
 
       const data = res.body.data;
@@ -258,18 +212,15 @@ describe('Analytics API (e2e)', () => {
     });
 
     it('should correctly filter metrics within a specific startDate and endDate range (200)', async () => {
-      const today = new Date();
-      today.setUTCHours(12, 0, 0, 0);
+      // The order was seeded exactly 24 hours ago relative to seedOrders execution.
+      // We bracket it with 25 hours ago and 23 hours ago to avoid ms-level precision mismatches.
+      const startDate = new Date(Date.now() - 1000 * 60 * 60 * 25).toISOString(); // 25h ago
+      const endDate = new Date(Date.now() - 1000 * 60 * 60 * 23).toISOString(); // 23h ago
 
-      const yesterday = new Date(today);
-      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-      
-      const startDate = yesterday.toISOString();
-      const endDate = yesterday.toISOString();
 
-      await request(app.getHttpServer())
-        .get(`/api/v1/stores/${storeId}/analytics/overview?startDate=${startDate}&endDate=${endDate}`)
-        .set('Cookie', [ownerToken])
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/stores/${authContext.storeId}/analytics/overview?startDate=${startDate}&endDate=${endDate}`)
+        .set(getAuthHeaders(authContext))
         .expect(200);
 
       const data = res.body.data;
@@ -282,24 +233,24 @@ describe('Analytics API (e2e)', () => {
       const yesterday = new Date(Date.now() - 86400000).toISOString();
 
       await request(app.getHttpServer())
-        .get(`/api/v1/stores/${storeId}/analytics/overview?startDate=${today}&endDate=${yesterday}`)
-        .set('Cookie', [ownerToken])
+        .get(`/api/v1/stores/${authContext.storeId}/analytics/overview?startDate=${today}&endDate=${yesterday}`)
+        .set(getAuthHeaders(authContext))
         .expect(400);
     });
   });
 
   describe('GET /stores/:storeId/analytics/trends', () => {
     it('should return accurate time-series arrays grouped by date (200)', async () => {
-      await request(app.getHttpServer())
-        .get(`/api/v1/stores/${storeId}/analytics/trends?interval=day`)
-        .set('Cookie', [ownerToken])
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/stores/${authContext.storeId}/analytics/trends?interval=day`)
+        .set(getAuthHeaders(authContext))
         .expect(200);
 
       const data = res.body.data;
       expect(Array.isArray(data)).toBe(true);
       
-      const yesterdayData = data.find((d: unknown) => d.newOrders === 1);
-      const todayData = data.find((d: unknown) => d.deliveredOrders === 2);
+      const yesterdayData = data.find((d: any) => d.newOrders === 1);
+      const todayData = data.find((d: any) => d.deliveredOrders === 2);
 
       expect(yesterdayData).toBeDefined();
       expect(todayData).toBeDefined();
@@ -309,16 +260,16 @@ describe('Analytics API (e2e)', () => {
 
   describe('GET /stores/:storeId/analytics/order-status-distribution', () => {
     it('should correctly aggregate the distribution of order statuses (200)', async () => {
-      await request(app.getHttpServer())
-        .get(`/api/v1/stores/${storeId}/analytics/order-status-distribution`)
-        .set('Cookie', [ownerToken])
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/stores/${authContext.storeId}/analytics/order-status-distribution`)
+        .set(getAuthHeaders(authContext))
         .expect(200);
 
       const data = res.body.data;
       
-      const delivered = data.find((d: unknown) => d.status === 'DELIVERED');
-      const returned = data.find((d: unknown) => d.status === 'RETURNED');
-      const cancelled = data.find((d: unknown) => d.status === 'CANCELLED');
+      const delivered = data.find((d: any) => d.status === 'DELIVERED');
+      const returned = data.find((d: any) => d.status === 'RETURNED');
+      const cancelled = data.find((d: any) => d.status === 'CANCELLED');
 
       expect(delivered.count).toBe(2);
       expect(delivered.percentage).toBe(50.0);
