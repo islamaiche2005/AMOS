@@ -1,13 +1,13 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
-import { PermissionsService } from '../../modules/iam/permissions/permissions.service';
+import { AuthorizationService } from '../../modules/iam/authorization.service';
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    private permissionsService: PermissionsService,
+    private authorizationService: AuthorizationService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -21,17 +21,16 @@ export class PermissionGuard implements CanActivate {
     }
 
     const { user, tenantMembership } = context.switchToHttp().getRequest();
-    
-    // System Admins bypass permissions, or if no membership exists, deny
-    if (!tenantMembership) {
-      // Allow superadmins? For now restrict to valid memberships
-      return user?.isSuperAdmin || false;
+    const isSuperAdmin = user?.isSuperAdmin || false;
+
+    if (!tenantMembership && !isSuperAdmin) {
+      return false;
     }
 
-    const membershipPermissions = await this.permissionsService.getPermissionsForMembership(
-      tenantMembership.id,
+    return this.authorizationService.checkPermissions(
+      tenantMembership?.id,
+      isSuperAdmin,
+      requiredPermissions,
     );
-
-    return requiredPermissions.every((permission) => membershipPermissions.includes(permission));
   }
 }

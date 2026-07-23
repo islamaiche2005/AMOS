@@ -1,20 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { PermissionRegistry, PermissionMetadata } from '@amos/shared';
 
 @Injectable()
 export class PermissionsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Resolves all permissions for a given membership ID.
-   * Supports caching (to be expanded with Redis).
+   * Returns all available granular permissions in the system.
    */
-  async getTenantPermissions() {
-    return this.prisma.permission.findMany();
+  async getTenantPermissions(): Promise<PermissionMetadata[]> {
+    return PermissionRegistry.getAllPermissions()
+      .map(p => PermissionRegistry.getMetadata(p))
+      .filter((m): m is PermissionMetadata => m !== undefined);
   }
 
   async getPermissionsForMembership(membershipId: string): Promise<string[]> {
-    // Basic implementation: fetch directly
     const membershipRoles = await this.prisma.membershipRole.findMany({
       where: { membershipId },
       include: {
@@ -29,7 +30,9 @@ export class PermissionsService {
     const permissions = new Set<string>();
     for (const mr of membershipRoles) {
       for (const rp of mr.role.permissions) {
-        permissions.add(rp.permissionId);
+        if (PermissionRegistry.isValid(rp.permissionId)) {
+          permissions.add(rp.permissionId);
+        }
       }
     }
 

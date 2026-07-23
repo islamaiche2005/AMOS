@@ -187,18 +187,6 @@ model Wilaya {
 // PHASE 2: IAM & SECURITY
 // ============================================
 
-model Permission {
-  id          String   @id // e.g. 'products.view' (Immutable)
-  name        String
-  description String?
-  module      String
-  createdAt   DateTime @default(now())
-
-  roles       RolePermission[]
-
-  @@map("permissions")
-}
-
 model Role {
   id          String   @id @default(uuid())
   tenantId    String?  // null if system role (Global)
@@ -221,7 +209,6 @@ model RolePermission {
   roleId       String
   role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permissionId String
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
   createdAt    DateTime   @default(now())
 
   @@id([roleId, permissionId])

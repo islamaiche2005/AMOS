@@ -1,0 +1,63 @@
+import { Permissions, PermissionType } from './constants';
+
+export interface PermissionMetadata {
+  id: PermissionType;
+  name: string;
+  module: string;
+  description: string;
+}
+
+export const PermissionsMetadata: Record<PermissionType, PermissionMetadata> = {
+  // Products
+  [Permissions.PRODUCTS_READ]: { id: Permissions.PRODUCTS_READ, name: 'Read Products', module: 'Products', description: 'View products' },
+  [Permissions.PRODUCTS_CREATE]: { id: Permissions.PRODUCTS_CREATE, name: 'Create Products', module: 'Products', description: 'Create new products' },
+  [Permissions.PRODUCTS_UPDATE]: { id: Permissions.PRODUCTS_UPDATE, name: 'Update Products', module: 'Products', description: 'Edit existing products' },
+  [Permissions.PRODUCTS_DELETE]: { id: Permissions.PRODUCTS_DELETE, name: 'Delete Products', module: 'Products', description: 'Delete products' },
+
+  // Orders
+  [Permissions.ORDERS_READ]: { id: Permissions.ORDERS_READ, name: 'Read Orders', module: 'Orders', description: 'View orders' },
+  [Permissions.ORDERS_CREATE]: { id: Permissions.ORDERS_CREATE, name: 'Create Orders', module: 'Orders', description: 'Create new orders' },
+  [Permissions.ORDERS_UPDATE]: { id: Permissions.ORDERS_UPDATE, name: 'Update Orders', module: 'Orders', description: 'Edit existing orders' },
+  [Permissions.ORDERS_DELETE]: { id: Permissions.ORDERS_DELETE, name: 'Delete Orders', module: 'Orders', description: 'Delete orders' },
+  [Permissions.ORDERS_EXPORT]: { id: Permissions.ORDERS_EXPORT, name: 'Export Orders', module: 'Orders', description: 'Export orders data' },
+
+  // Inventory & Warehouses
+  [Permissions.INVENTORY_READ]: { id: Permissions.INVENTORY_READ, name: 'Read Inventory', module: 'Inventory', description: 'View inventory and warehouses' },
+  [Permissions.INVENTORY_MANAGE]: { id: Permissions.INVENTORY_MANAGE, name: 'Manage Inventory', module: 'Inventory', description: 'Manage inventory and warehouses' },
+
+  // Customers
+  [Permissions.CUSTOMERS_READ]: { id: Permissions.CUSTOMERS_READ, name: 'Read Customers', module: 'Customers', description: 'View customers' },
+  [Permissions.CUSTOMERS_CREATE]: { id: Permissions.CUSTOMERS_CREATE, name: 'Create Customers', module: 'Customers', description: 'Create new customers' },
+  [Permissions.CUSTOMERS_UPDATE]: { id: Permissions.CUSTOMERS_UPDATE, name: 'Update Customers', module: 'Customers', description: 'Edit existing customers' },
+  [Permissions.CUSTOMERS_DELETE]: { id: Permissions.CUSTOMERS_DELETE, name: 'Delete Customers', module: 'Customers', description: 'Delete customers' },
+
+  // Shipping & Delivery
+  [Permissions.SHIPPING_READ]: { id: Permissions.SHIPPING_READ, name: 'Read Shipping', module: 'Shipping', description: 'View shipping providers and settings' },
+  [Permissions.SHIPPING_MANAGE]: { id: Permissions.SHIPPING_MANAGE, name: 'Manage Shipping', module: 'Shipping', description: 'Manage shipping providers and settings' },
+  [Permissions.SHIPMENTS_READ]: { id: Permissions.SHIPMENTS_READ, name: 'Read Shipments', module: 'Shipping', description: 'View shipments' },
+  [Permissions.SHIPMENTS_CREATE]: { id: Permissions.SHIPMENTS_CREATE, name: 'Create Shipments', module: 'Shipping', description: 'Create shipments' },
+  [Permissions.SHIPMENTS_UPDATE]: { id: Permissions.SHIPMENTS_UPDATE, name: 'Update Shipments', module: 'Shipping', description: 'Update shipments' },
+
+  // Analytics
+  [Permissions.ANALYTICS_READ]: { id: Permissions.ANALYTICS_READ, name: 'Read Analytics', module: 'Analytics', description: 'View analytics and reports' },
+
+  // Payments
+  [Permissions.PAYMENTS_READ]: { id: Permissions.PAYMENTS_READ, name: 'Read Payments', module: 'Payments', description: 'View payments' },
+  [Permissions.PAYMENTS_CAPTURE]: { id: Permissions.PAYMENTS_CAPTURE, name: 'Capture Payments', module: 'Payments', description: 'Capture payments' },
+  [Permissions.PAYMENTS_REFUND]: { id: Permissions.PAYMENTS_REFUND, name: 'Refund Payments', module: 'Payments', description: 'Refund payments' },
+
+  // Stores
+  [Permissions.STORES_READ]: { id: Permissions.STORES_READ, name: 'Read Stores', module: 'Stores', description: 'View store information' },
+  [Permissions.STORES_MANAGE]: { id: Permissions.STORES_MANAGE, name: 'Manage Stores', module: 'Stores', description: 'Manage store information' },
+
+  // Settings
+  [Permissions.SETTINGS_READ]: { id: Permissions.SETTINGS_READ, name: 'Read Settings', module: 'Settings', description: 'View settings' },
+  [Permissions.SETTINGS_MANAGE]: { id: Permissions.SETTINGS_MANAGE, name: 'Manage Settings', module: 'Settings', description: 'Manage settings' },
+
+  // Team & Users
+  [Permissions.TEAM_READ]: { id: Permissions.TEAM_READ, name: 'Read Team', module: 'Team', description: 'View team members' },
+  [Permissions.TEAM_MANAGE]: { id: Permissions.TEAM_MANAGE, name: 'Manage Team', module: 'Team', description: 'Manage team members' },
+
+  // Audit
+  [Permissions.AUDIT_READ]: { id: Permissions.AUDIT_READ, name: 'Read Audit Logs', module: 'Audit', description: 'View audit logs' },
+};

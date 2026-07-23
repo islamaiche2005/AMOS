@@ -7,3 +7,4 @@ export * from './storage';
 export * from './plugins';
 export * from './events';
 export * from './feature-flags';
+export * from './permissions';

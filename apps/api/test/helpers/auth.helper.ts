@@ -67,12 +67,8 @@ export async function createTestAuthContext(
   ];
 
   for (const p of perms) {
-    let perm = await prisma.permission.findUnique({ where: { id: p } });
-    if (!perm) {
-      perm = await prisma.permission.create({ data: { id: p, name: p, module: 'TEST' } });
-    }
     await prisma.rolePermission.create({
-      data: { roleId: role.id, permissionId: perm.id },
+      data: { roleId: role.id, permissionId: p },
     });
   }
 

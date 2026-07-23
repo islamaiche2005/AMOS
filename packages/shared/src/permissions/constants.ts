@@ -1,0 +1,56 @@
+export const Permissions = {
+  // Products
+  PRODUCTS_READ: 'products.read',
+  PRODUCTS_CREATE: 'products.create',
+  PRODUCTS_UPDATE: 'products.update',
+  PRODUCTS_DELETE: 'products.delete',
+
+  // Orders
+  ORDERS_READ: 'orders.read',
+  ORDERS_CREATE: 'orders.create',
+  ORDERS_UPDATE: 'orders.update',
+  ORDERS_DELETE: 'orders.delete',
+  ORDERS_EXPORT: 'orders.export',
+
+  // Inventory & Warehouses
+  INVENTORY_READ: 'inventory.read',
+  INVENTORY_MANAGE: 'inventory.manage',
+
+  // Customers
+  CUSTOMERS_READ: 'customers.read',
+  CUSTOMERS_CREATE: 'customers.create',
+  CUSTOMERS_UPDATE: 'customers.update',
+  CUSTOMERS_DELETE: 'customers.delete',
+
+  // Shipping & Delivery
+  SHIPPING_READ: 'shipping.read',
+  SHIPPING_MANAGE: 'shipping.manage',
+  SHIPMENTS_READ: 'shipments.read',
+  SHIPMENTS_CREATE: 'shipments.create',
+  SHIPMENTS_UPDATE: 'shipments.update',
+
+  // Analytics
+  ANALYTICS_READ: 'analytics.read',
+
+  // Payments
+  PAYMENTS_READ: 'payments.read',
+  PAYMENTS_CAPTURE: 'payments.capture',
+  PAYMENTS_REFUND: 'payments.refund',
+
+  // Stores
+  STORES_READ: 'stores.read',
+  STORES_MANAGE: 'stores.manage',
+
+  // Settings
+  SETTINGS_READ: 'settings.read',
+  SETTINGS_MANAGE: 'settings.manage',
+
+  // Team & Users
+  TEAM_READ: 'team.read',
+  TEAM_MANAGE: 'team.manage',
+  
+  // Audit
+  AUDIT_READ: 'audit.read',
+} as const;
+
+export type PermissionType = typeof Permissions[keyof typeof Permissions];

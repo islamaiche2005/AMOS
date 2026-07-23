@@ -56,3 +56,7 @@ scratch/
 
 # TypeScript
 *.tsbuildinfo
+
+# Uploads
+uploads/
+apps/api/uploads/
