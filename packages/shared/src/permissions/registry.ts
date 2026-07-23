@@ -47,4 +47,23 @@ export class PermissionRegistry {
     // Unknown permission
     return [];
   }
+
+  /**
+   * Returns all permission metadata grouped by module.
+   */
+  static getGroupedMetadata(): Record<string, PermissionMetadata[]> {
+    const grouped: Record<string, PermissionMetadata[]> = {};
+    
+    for (const permissionId of this.registry) {
+      const metadata = this.getMetadata(permissionId);
+      if (metadata) {
+        if (!grouped[metadata.module]) {
+          grouped[metadata.module] = [];
+        }
+        grouped[metadata.module].push(metadata);
+      }
+    }
+    
+    return grouped;
+  }
 }

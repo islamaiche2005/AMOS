@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Inject, Query, ParseIntPipe, DefaultValuePipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Inject, Query, ParseIntPipe, DefaultValuePipe, UseGuards } from '@nestjs/common';
 import { InventoryApplicationService } from './application/interfaces/inventory-application-service.interface';
 import { CreateInventoryDto } from './dto/create-inventory.dto';
 import { AdjustStockDto } from './dto/adjust-stock.dto';
@@ -8,8 +8,16 @@ import { CommitReservationDto } from './dto/commit-reservation.dto';
 import { InventoryResult, StockAvailabilityResult } from './application/results/inventory-application.results';
 import { randomUUID } from 'crypto';
 
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { Permissions } from '@amos/shared';
+import { AuthGuard } from '../../common/guards/auth.guard';
+import { TenantGuard } from '../../common/guards/tenant.guard';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+
+@ApiTags('Inventory')
+@ApiBearerAuth()
+@UseGuards(AuthGuard, TenantGuard)
 @Controller()
-// TODO: Future AuthGuard integration
 // TODO: Future Multi-Tenancy extraction (TenantId from token)
 // TODO: OpenAPI Swagger decorators
 export class InventoryController {
@@ -19,7 +27,7 @@ export class InventoryController {
   ) {}
 
   @Post('products/:variantId/inventory')
-  // TODO: Permission check (e.g. CanManageInventory)
+  @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async createInventory(
     @Param('variantId') variantId: string,
     @Body() dto: CreateInventoryDto
@@ -30,7 +38,7 @@ export class InventoryController {
   }
 
   @Post('inventory/:id/adjust')
-  // TODO: Permission check (e.g. CanAdjustStock)
+  @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async adjustStock(
     @Param('id') id: string,
     @Body() dto: AdjustStockDto
@@ -39,7 +47,7 @@ export class InventoryController {
   }
 
   @Post('inventory/:id/reserve')
-  // TODO: System/Internal Permission check (usually called by Orders module)
+  @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async reserveStock(
     @Param('id') id: string,
     @Body() dto: ReserveStockDto
@@ -49,7 +57,7 @@ export class InventoryController {
   }
 
   @Post('inventory/:id/release')
-  // TODO: System/Internal Permission check
+  @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async releaseReservation(
     @Param('id') id: string,
     @Body() dto: ReleaseReservationDto
@@ -58,7 +66,7 @@ export class InventoryController {
   }
 
   @Post('inventory/:id/commit')
-  // TODO: System/Internal Permission check
+  @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async commitReservation(
     @Param('id') id: string,
     @Body() dto: CommitReservationDto
@@ -67,19 +75,19 @@ export class InventoryController {
   }
 
   @Get('inventory/:id')
-  // TODO: Permission check
+  @RequirePermissions(Permissions.INVENTORY_READ)
   async getInventory(@Param('id') id: string): Promise<InventoryResult> {
     return this.applicationService.getInventory(id);
   }
 
   @Get('inventory/variant/:variantId')
-  // TODO: Permission check
+  @RequirePermissions(Permissions.INVENTORY_READ)
   async getInventoryByVariant(@Param('variantId') variantId: string): Promise<InventoryResult[]> {
     return this.applicationService.getInventoryByVariant(variantId);
   }
 
   @Get('inventory/availability/:variantId')
-  // TODO: Permission check
+  @RequirePermissions(Permissions.INVENTORY_READ)
   async getStockAvailability(
     @Param('variantId') variantId: string,
     @Query('warehouseId') warehouseId: string,

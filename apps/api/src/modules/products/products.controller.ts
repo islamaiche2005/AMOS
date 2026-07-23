@@ -21,6 +21,9 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { Permissions } from '@amos/shared';
+
 @ApiTags('Products')
 @ApiBearerAuth()
 @Controller('products')
@@ -29,6 +32,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Post()
+  @RequirePermissions(Permissions.PRODUCTS_CREATE)
   create(
     @CurrentTenant() tenantId: string,
     @Body() createProductDto: CreateProductDto,
@@ -37,6 +41,7 @@ export class ProductsController {
   }
 
   @Get()
+  @RequirePermissions(Permissions.PRODUCTS_READ)
   findAll(
     @CurrentTenant() tenantId: string,
     @Query() query: QueryProductDto,
@@ -45,6 +50,7 @@ export class ProductsController {
   }
 
   @Get(':id')
+  @RequirePermissions(Permissions.PRODUCTS_READ)
   findOne(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
@@ -53,6 +59,7 @@ export class ProductsController {
   }
 
   @Patch(':id')
+  @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   update(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
@@ -62,6 +69,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
+  @RequirePermissions(Permissions.PRODUCTS_DELETE)
   remove(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
@@ -76,6 +84,7 @@ export class ProductsController {
   @ApiResponse({ status: 201, description: 'Media attached successfully' })
   @ApiResponse({ status: 400, description: 'Media not found or invalid' })
   @ApiResponse({ status: 404, description: 'Product not found' })
+  @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   attachMedia(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
@@ -91,6 +100,7 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Featured media set successfully' })
   @ApiResponse({ status: 400, description: 'Media must be attached to the product first' })
   @ApiResponse({ status: 404, description: 'Product not found' })
+  @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   setFeaturedMedia(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
@@ -105,6 +115,7 @@ export class ProductsController {
   @ApiBody({ type: ReorderProductMediaDto })
   @ApiResponse({ status: 200, description: 'Media reordered successfully' })
   @ApiResponse({ status: 404, description: 'Product not found' })
+  @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   reorderMedia(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
@@ -119,6 +130,7 @@ export class ProductsController {
   @ApiParam({ name: 'mediaId', description: 'Media ID' })
   @ApiResponse({ status: 200, description: 'Media detached successfully' })
   @ApiResponse({ status: 404, description: 'Product or media attachment not found' })
+  @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   detachMedia(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,

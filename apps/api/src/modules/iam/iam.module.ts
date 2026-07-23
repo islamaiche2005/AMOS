@@ -5,8 +5,12 @@ import { TeamsService } from './teams/teams.service';
 import { InvitationsService } from './invitations/invitations.service';
 import { AuthorizationService } from './authorization.service';
 
+import { RolesController } from './roles/roles.controller';
+import { PermissionsController } from './permissions/permissions.controller';
+
 @Global()
 @Module({
+  controllers: [RolesController, PermissionsController],
   providers: [RolesService, PermissionsService, TeamsService, InvitationsService, AuthorizationService],
   exports: [RolesService, PermissionsService, TeamsService, InvitationsService, AuthorizationService],
 })

@@ -8,6 +8,9 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { Permissions } from '@amos/shared';
+
 @ApiTags('Orders')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, TenantGuard)
@@ -19,6 +22,7 @@ export class OrdersController {
   @ApiOperation({ summary: 'Create a new order' })
   @ApiResponse({ status: 201, description: 'The order has been successfully created.' })
   @ApiResponse({ status: 400, description: 'Invalid input or insufficient inventory.' })
+  @RequirePermissions(Permissions.ORDERS_CREATE)
   create(@CurrentTenant() tenantId: string, @Body() createOrderDto: CreateOrderDto) {
     return this.ordersService.create(tenantId, createOrderDto);
   }
@@ -26,6 +30,7 @@ export class OrdersController {
   @Get()
   @ApiOperation({ summary: 'Get all orders for the current tenant' })
   @ApiResponse({ status: 200, description: 'List of orders.' })
+  @RequirePermissions(Permissions.ORDERS_READ)
   findAll(@CurrentTenant() tenantId: string, @Query() query: QueryOrderDto) {
     return this.ordersService.findAll(tenantId, query);
   }
@@ -34,6 +39,7 @@ export class OrdersController {
   @ApiOperation({ summary: 'Get a specific order by ID' })
   @ApiResponse({ status: 200, description: 'The order details.' })
   @ApiResponse({ status: 404, description: 'Order not found.' })
+  @RequirePermissions(Permissions.ORDERS_READ)
   findOne(@CurrentTenant() tenantId: string, @Param('id') id: string) {
     return this.ordersService.findOne(tenantId, id);
   }
@@ -42,6 +48,7 @@ export class OrdersController {
   @ApiOperation({ summary: 'Update the status of an order' })
   @ApiResponse({ status: 200, description: 'The order status has been updated.' })
   @ApiResponse({ status: 404, description: 'Order not found.' })
+  @RequirePermissions(Permissions.ORDERS_UPDATE)
   updateStatus(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,

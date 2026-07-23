@@ -4,17 +4,18 @@ import { GetAnalyticsDto } from './dto/get-analytics.dto';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { Permission } from '@amos/shared';
+import { Permissions } from '@amos/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PermissionGuard } from '../../common/guards/permission.guard';
 
 @Controller('stores/:storeId/analytics')
-@UseGuards(TenantGuard, StoreAccessGuard)
+@UseGuards(TenantGuard, StoreAccessGuard, PermissionGuard)
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 
   @Version('1')
   @Get('overview')
-  @RequirePermissions(Permission.ANALYTICS_VIEW)
+  @RequirePermissions(Permissions.ANALYTICS_READ)
   getOverview(
     @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
@@ -25,7 +26,7 @@ export class AnalyticsController {
 
   @Version('1')
   @Get('trends')
-  @RequirePermissions(Permission.ANALYTICS_VIEW)
+  @RequirePermissions(Permissions.ANALYTICS_READ)
   getTrends(
     @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
@@ -36,7 +37,7 @@ export class AnalyticsController {
 
   @Version('1')
   @Get('order-status-distribution')
-  @RequirePermissions(Permission.ANALYTICS_VIEW)
+  @RequirePermissions(Permissions.ANALYTICS_READ)
   getStatusDistribution(
     @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,

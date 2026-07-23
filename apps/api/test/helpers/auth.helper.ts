@@ -2,6 +2,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { hash } from 'bcrypt';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { Permissions } from '@amos/shared';
 
 export interface TestAuthContext {
   tenantId: string;
@@ -58,13 +59,7 @@ export async function createTestAuthContext(
     data: { tenantId: tenant.id, name: 'Admin', isSystem: true },
   });
 
-  const perms = [
-    'ANALYTICS_VIEW', 'STORES_MANAGE', 'SETTINGS_VIEW', 'SETTINGS_MANAGE',
-    'INVENTORY_MANAGE', 'INVENTORY_VIEW', 'customer:create', 'customer:read',
-    'customer:update', 'customer:delete', 'payment:read', 'payment:capture',
-    'payment:refund', 'PRODUCTS_CREATE', 'PRODUCTS_VIEW', 'PRODUCTS_EDIT', 'PRODUCTS_DELETE',
-    'ORDERS_VIEW', 'ORDERS_MANAGE'
-  ];
+  const perms = Object.values(Permissions);
 
   for (const p of perms) {
     await prisma.rolePermission.create({

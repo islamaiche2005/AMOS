@@ -51,6 +51,12 @@ export const Permissions = {
   
   // Audit
   AUDIT_READ: 'audit.read',
+
+  // Roles
+  ROLES_READ: 'roles.read',
+  ROLES_CREATE: 'roles.create',
+  ROLES_UPDATE: 'roles.update',
+  ROLES_DELETE: 'roles.delete',
 } as const;
 
 export type PermissionType = typeof Permissions[keyof typeof Permissions];

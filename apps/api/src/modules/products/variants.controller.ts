@@ -7,6 +7,9 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { Permissions } from '@amos/shared';
+
 @ApiTags('Product Variants')
 @ApiBearerAuth()
 @Controller('products/:id/variants')
@@ -21,6 +24,7 @@ export class VariantsController {
   @ApiResponse({ status: 201, description: 'The variant has been successfully created.' })
   @ApiResponse({ status: 400, description: 'Invalid inventory values or bad request.' })
   @ApiResponse({ status: 409, description: 'SKU or Barcode conflict.' })
+  @RequirePermissions(Permissions.PRODUCTS_CREATE)
   create(
     @CurrentTenant() tenantId: string,
     @Param('id') productId: string,
@@ -33,6 +37,7 @@ export class VariantsController {
   @ApiOperation({ summary: 'List product variants' })
   @ApiParam({ name: 'id', description: 'Product ID' })
   @ApiResponse({ status: 200, description: 'List of variants.' })
+  @RequirePermissions(Permissions.PRODUCTS_READ)
   findAll(
     @CurrentTenant() tenantId: string,
     @Param('id') productId: string,
@@ -46,6 +51,7 @@ export class VariantsController {
   @ApiParam({ name: 'variantId', description: 'Variant ID' })
   @ApiBody({ type: UpdateProductVariantDto })
   @ApiResponse({ status: 200, description: 'The variant has been successfully updated.' })
+  @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   update(
     @CurrentTenant() tenantId: string,
     @Param('id') productId: string,
@@ -60,6 +66,7 @@ export class VariantsController {
   @ApiParam({ name: 'id', description: 'Product ID' })
   @ApiParam({ name: 'variantId', description: 'Variant ID' })
   @ApiResponse({ status: 200, description: 'The variant has been successfully deleted.' })
+  @RequirePermissions(Permissions.PRODUCTS_DELETE)
   remove(
     @CurrentTenant() tenantId: string,
     @Param('id') productId: string,

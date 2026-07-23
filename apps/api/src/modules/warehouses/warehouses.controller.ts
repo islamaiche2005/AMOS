@@ -7,7 +7,7 @@ import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { PermissionGuard } from '../../common/guards/permission.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Permission } from '@amos/shared';
+import { Permissions } from '@amos/shared';
 
 @Controller('stores/:storeId/warehouses')
 @UseGuards(TenantGuard, StoreAccessGuard, PermissionGuard)
@@ -15,7 +15,7 @@ export class WarehousesController {
   constructor(private readonly warehousesService: WarehousesService) {}
 
   @Post()
-  @RequirePermissions(Permission.INVENTORY_MANAGE)
+  @RequirePermissions(Permissions.INVENTORY_MANAGE)
   create(
     @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,
@@ -25,19 +25,19 @@ export class WarehousesController {
   }
 
   @Get()
-  @RequirePermissions(Permission.INVENTORY_VIEW)
+  @RequirePermissions(Permissions.INVENTORY_READ)
   findAll(@CurrentUser() user: Record<string, unknown>, @Param('storeId') storeId: string) {
     return this.warehousesService.findAll(user.tenantId as string, storeId as string);
   }
 
   @Get(':id')
-  @RequirePermissions(Permission.INVENTORY_VIEW)
+  @RequirePermissions(Permissions.INVENTORY_READ)
   findOne(@CurrentUser() user: Record<string, unknown>, @Param('storeId') storeId: string, @Param('id') id: string) {
     return this.warehousesService.findOne(user.tenantId as string, storeId as string, id);
   }
 
   @Patch(':id')
-  @RequirePermissions(Permission.INVENTORY_MANAGE)
+  @RequirePermissions(Permissions.INVENTORY_MANAGE)
   update(
     @CurrentUser() user: Record<string, unknown>,
     @Param('storeId') storeId: string,

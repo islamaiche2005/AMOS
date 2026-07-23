@@ -4,6 +4,9 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { ShipmentsService } from './shipments.service';
 
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { Permissions } from '@amos/shared';
+
 @ApiTags('Shipments')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, TenantGuard)
@@ -12,6 +15,7 @@ export class ShipmentsController {
   constructor(private readonly shipmentsService: ShipmentsService) {}
 
   @Post('order/:orderId')
+  @RequirePermissions(Permissions.SHIPMENTS_CREATE)
   async createShipment(
     @Headers('x-tenant-id') tenantId: string,
     @Param('orderId') orderId: string,
@@ -22,6 +26,7 @@ export class ShipmentsController {
   }
 
   @Post(':id/sync')
+  @RequirePermissions(Permissions.SHIPMENTS_UPDATE)
   async syncShipment(
     @Headers('x-tenant-id') tenantId: string,
     @Param('id') shipmentId: string,

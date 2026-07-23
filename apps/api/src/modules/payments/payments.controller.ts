@@ -7,20 +7,26 @@ import { TenantGuard } from '../../common/guards/tenant.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Permissions } from '@amos/shared';
+import { AuthGuard } from '../../common/guards/auth.guard';
+import { PermissionGuard } from '../../common/guards/permission.guard';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Payments')
+@ApiBearerAuth()
 @Controller('orders/:orderId/payments')
-@UseGuards(TenantGuard)
+@UseGuards(AuthGuard, TenantGuard, PermissionGuard)
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Get()
-  @RequirePermissions('payment:read')
+  @RequirePermissions(Permissions.PAYMENTS_READ)
   getPayment(@CurrentTenant() tenantId: string, @Param('orderId') orderId: string) {
     return this.paymentsService.getPaymentByOrder(tenantId, orderId);
   }
 
   @Post('capture')
-  @RequirePermissions('payment:capture')
+  @RequirePermissions(Permissions.PAYMENTS_CAPTURE)
   capture(
     @CurrentTenant() tenantId: string,
     @Param('orderId') orderId: string,
@@ -31,7 +37,7 @@ export class PaymentsController {
   }
 
   @Post('refund')
-  @RequirePermissions('payment:refund')
+  @RequirePermissions(Permissions.PAYMENTS_REFUND)
   refund(
     @CurrentTenant() tenantId: string,
     @Param('orderId') orderId: string,
@@ -42,7 +48,7 @@ export class PaymentsController {
   }
 
   @Post('adjust')
-  @RequirePermissions('payment:refund') // usually admins can adjust
+  @RequirePermissions(Permissions.PAYMENTS_REFUND) // usually admins can adjust
   adjust(
     @CurrentTenant() tenantId: string,
     @Param('orderId') orderId: string,

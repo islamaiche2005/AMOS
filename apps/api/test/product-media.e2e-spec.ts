@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { hash } from 'bcrypt';
+import { clearDatabase } from './helpers/database.helper';
 
 describe('Product Media API (e2e)', () => {
   let app: INestApplication;
@@ -42,17 +43,7 @@ describe('Product Media API (e2e)', () => {
 
     prisma = app.get<PrismaService>(PrismaService);
     
-    // Cleanup
-    await prisma.productMedia.deleteMany();
-    await prisma.productVariant.deleteMany();
-    await prisma.product.deleteMany();
-    await prisma.mediaVariant.deleteMany();
-    await prisma.media.deleteMany();
-    await prisma.store.deleteMany();
-    await prisma.tenantMembership.deleteMany();
-    await prisma.user.deleteMany();
-    await prisma.tenant.deleteMany();
-    await prisma.plan.deleteMany();
+    await clearDatabase(prisma);
 
     const plan = await prisma.plan.create({
       data: { name: 'Pro Plan', slug: 'pro', price: 0 },
@@ -68,8 +59,26 @@ describe('Product Media API (e2e)', () => {
       data: { email: 'user-a@amos.test', passwordHash: pwd, firstName: 'User', lastName: 'A' },
     });
 
-    await prisma.tenantMembership.create({
+    const membership = await prisma.tenantMembership.create({
       data: { userId: userA.id, tenantId: tenantAId },
+    });
+
+    const role = await prisma.role.create({
+      data: { tenantId: tenantAId, name: 'Admin', isSystem: true },
+    });
+
+    const perms = [
+      'PRODUCTS_CREATE', 'PRODUCTS_VIEW', 'PRODUCTS_EDIT', 'PRODUCTS_DELETE',
+    ];
+
+    for (const p of perms) {
+      await prisma.rolePermission.create({
+        data: { roleId: role.id, permissionId: p },
+      });
+    }
+
+    await prisma.membershipRole.create({
+      data: { membershipId: membership.id, roleId: role.id },
     });
 
     await prisma.store.create({
