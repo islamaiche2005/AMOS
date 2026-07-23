@@ -5,19 +5,21 @@ import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { QueryOrderDto } from './dto/query-order.dto';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { PricingService } from '../pricing/pricing.service';
+import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricingService: PricingService,
+    private readonly auditService: AuditService,
   ) {}
 
   private generateOrderNumber(): string {
     return `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   }
 
-  async create(tenantId: string, dto: CreateOrderDto) {
+  async create(tenantId: string, userId: string, dto: CreateOrderDto) {
     // 1. Calculate totals using Pricing Engine pipeline OUTSIDE the transaction
     let couponId: string | undefined = undefined;
     if (dto.couponCode) {
@@ -44,7 +46,7 @@ export class OrdersService {
       wilayaId: dto.wilayaId,
     });
 
-    return this.prisma.$transaction(async (tx) => {
+    const createdOrder = await this.prisma.$transaction(async (tx) => {
       // 2. Prepare items and reserve inventory
       // 1. Calculate totals and prepare items
       const itemsData: any[] = [];
@@ -156,6 +158,19 @@ export class OrdersService {
 
       return order;
     });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: dto.storeId,
+      module: 'Orders',
+      action: 'orders.create',
+      entityType: 'Order',
+      entityId: createdOrder.id,
+      after: createdOrder,
+    });
+
+    return createdOrder;
   }
 
   async findAll(tenantId: string, query: QueryOrderDto) {
@@ -206,8 +221,14 @@ export class OrdersService {
     return order;
   }
 
-  async updateStatus(tenantId: string, id: string, dto: UpdateOrderStatusDto) {
-    return this.prisma.$transaction(async (tx) => {
+  async updateStatus(tenantId: string, userId: string, id: string, dto: UpdateOrderStatusDto) {
+    let action = 'orders.update_status';
+    if (dto.status === OrderStatus.CONFIRMED) action = 'orders.confirm';
+    if (dto.status === OrderStatus.CANCELLED) action = 'orders.cancel';
+    if (dto.status === OrderStatus.SHIPPED) action = 'orders.ship';
+    if (dto.status === OrderStatus.DELIVERED) action = 'orders.deliver';
+
+    const { updatedOrder, before } = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { id, tenantId, deletedAt: null },
         include: { items: true },
@@ -257,11 +278,26 @@ export class OrdersService {
         }
       }
 
-      return tx.order.update({
+      const updatedOrder = await tx.order.update({
         where: { id },
         data: updateData,
         include: { items: true },
       });
+      return { updatedOrder, before: order };
     });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: updatedOrder.storeId,
+      module: 'Orders',
+      action,
+      entityType: 'Order',
+      entityId: id,
+      before,
+      after: updatedOrder,
+    });
+
+    return updatedOrder;
   }
 }

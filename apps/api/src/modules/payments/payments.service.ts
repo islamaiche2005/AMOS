@@ -4,17 +4,19 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CapturePaymentDto } from './dto/capture-payment.dto';
 import { RefundPaymentDto } from './dto/refund-payment.dto';
 import { AdjustPaymentDto } from './dto/adjust-payment.dto';
-import { Prisma, PaymentStatus, AuditAction, TransactionType, TransactionDirection, TransactionStatus } from '@prisma/client';
+import { Prisma, PaymentStatus, TransactionType, TransactionDirection, TransactionStatus } from '@prisma/client';
 import { PaymentStatusChangedEvent } from './events/payment.events';
 import { ManualPaymentProvider } from './providers/manual-payment.provider';
 import { randomUUID } from 'crypto';
+import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class PaymentsService {
   constructor(
     private prisma: PrismaService,
     private eventEmitter: EventEmitter2,
-    private manualProvider: ManualPaymentProvider
+    private manualProvider: ManualPaymentProvider,
+    private auditService: AuditService
   ) {}
 
   async getPaymentByOrder(tenantId: string, orderId: string) {
@@ -78,15 +80,15 @@ export class PaymentsService {
       tenantId, userId, method: dto.method, reference: dto.reference, metadata: dto.metadata
     });
 
-    await this.prisma.auditLog.create({
-      data: {
-        tenantId,
-        action: AuditAction.CREATE,
-        entityType: 'PaymentTransaction',
-        entityId: tx.id,
-        membershipId: userId,
-        description: `Captured ${dto.amount} via ${dto.method}`
-      }
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Payments',
+      action: 'payments.create',
+      entityType: 'Payment',
+      entityId: payment.id,
+      metadata: { transactionId: tx.id, amount: dto.amount, method: dto.method },
+      after: tx,
     });
 
     await this.recalculateAggregates(tenantId, payment.id);
@@ -119,15 +121,15 @@ export class PaymentsService {
       }
     });
 
-    await this.prisma.auditLog.create({
-      data: {
-        tenantId,
-        action: AuditAction.CREATE,
-        entityType: 'PaymentTransaction',
-        entityId: tx.id,
-        membershipId: userId,
-        description: `Refunded ${dto.amount} (${dto.reason})`
-      }
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Payments',
+      action: 'payments.refund',
+      entityType: 'Payment',
+      entityId: payment.id,
+      metadata: { transactionId: tx.id, amount: dto.amount, reason: dto.reason },
+      after: tx,
     });
 
     await this.recalculateAggregates(tenantId, payment.id);
@@ -154,15 +156,15 @@ export class PaymentsService {
       }
     });
 
-    await this.prisma.auditLog.create({
-      data: {
-        tenantId,
-        action: AuditAction.CREATE,
-        entityType: 'PaymentTransaction',
-        entityId: tx.id,
-        membershipId: userId,
-        description: `Manual adjustment ${dto.amount} ${dto.direction} (${dto.reason})`
-      }
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Payments',
+      action: 'payments.adjust',
+      entityType: 'Payment',
+      entityId: payment.id,
+      metadata: { transactionId: tx.id, type: dto.type, direction: dto.direction, amount: dto.amount },
+      after: tx,
     });
 
     await this.recalculateAggregates(tenantId, payment.id);

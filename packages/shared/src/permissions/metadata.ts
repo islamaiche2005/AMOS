@@ -60,6 +60,7 @@ export const PermissionsMetadata: Record<PermissionType, PermissionMetadata> = {
 
   // Audit
   [Permissions.AUDIT_READ]: { id: Permissions.AUDIT_READ, name: 'Read Audit Logs', module: 'Audit', description: 'View audit logs' },
+  [Permissions.AUDIT_EXPORT]: { id: Permissions.AUDIT_EXPORT, name: 'Export Audit Logs', module: 'Audit', description: 'Export audit logs' },
 
   // Roles
   [Permissions.ROLES_READ]: { id: Permissions.ROLES_READ, name: 'Read Roles', module: 'Roles', description: 'View roles and permissions' },

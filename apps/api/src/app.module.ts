@@ -48,6 +48,7 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MediaModule } from './modules/media/media.module';
 import { PricingModule } from './modules/pricing/pricing.module';
+import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
   imports: [
@@ -97,6 +98,7 @@ import { PricingModule } from './modules/pricing/pricing.module';
     PaymentsModule,
     MediaModule,
     PricingModule,
+    AuditModule,
   ],
   controllers: [AppController],
   providers: [

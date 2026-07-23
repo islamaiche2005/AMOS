@@ -33,7 +33,7 @@ export class PaymentsController {
     @CurrentUser() user: Record<string, any>,
     @Body() dto: CapturePaymentDto
   ) {
-    return this.paymentsService.capture(tenantId, orderId, user.membershipId, dto);
+    return this.paymentsService.capture(tenantId, orderId, user.userId, dto);
   }
 
   @Post('refund')
@@ -44,7 +44,7 @@ export class PaymentsController {
     @CurrentUser() user: Record<string, any>,
     @Body() dto: RefundPaymentDto
   ) {
-    return this.paymentsService.refund(tenantId, orderId, user.membershipId, dto);
+    return this.paymentsService.refund(tenantId, orderId, user.userId, dto);
   }
 
   @Post('adjust')
@@ -55,6 +55,6 @@ export class PaymentsController {
     @CurrentUser() user: Record<string, any>,
     @Body() dto: AdjustPaymentDto
   ) {
-    return this.paymentsService.adjust(tenantId, orderId, user.membershipId, dto);
+    return this.paymentsService.adjust(tenantId, orderId, user.userId, dto);
   }
 }

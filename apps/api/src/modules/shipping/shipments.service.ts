@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, BadRequestException } from '@nes
 import { PrismaService } from '../../prisma/prisma.service';
 import { ShippingManager } from './shipping.manager';
 import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
+import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class ShipmentsService {
@@ -10,9 +11,10 @@ export class ShipmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly manager: ShippingManager,
+    private readonly auditService: AuditService,
   ) {}
 
-  async createShipmentForOrder(tenantId: string, orderId: string, requestedProviderId?: string) {
+  async createShipmentForOrder(tenantId: string, userId: string, orderId: string, requestedProviderId?: string) {
     // 1. Fetch Order details
     const order = await this.prisma.order.findUnique({
       where: { id: orderId, tenantId },
@@ -103,10 +105,20 @@ export class ShipmentsService {
       include: { packages: true, history: true }
     });
     
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Shipping',
+      action: 'shipping.dispatch',
+      entityType: 'Shipment',
+      entityId: shipment.id,
+      after: shipment,
+    });
+
     return shipment;
   }
 
-  async syncShipmentStatus(tenantId: string, shipmentId: string) {
+  async syncShipmentStatus(tenantId: string, userId: string, shipmentId: string) {
     const shipment = await this.prisma.shipment.findUnique({
       where: { id: shipmentId, tenantId },
       include: { provider: true, packages: true }
@@ -140,6 +152,16 @@ export class ShipmentsService {
             }
           }
         }
+      });
+
+      this.auditService.logAction({
+        tenantId,
+        userId,
+        module: 'Shipping',
+        action: 'shipping.sync',
+        entityType: 'Shipment',
+        entityId: shipment.id,
+        metadata: { fromStatus: shipment.status, toStatus: internalStatus },
       });
     }
 

@@ -2,10 +2,14 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException }
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateProductVariantDto } from './dto/create-product-variant.dto';
 import { UpdateProductVariantDto } from './dto/update-product-variant.dto';
+import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class VariantsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService
+  ) {}
 
   private async getDefaultWarehouse(tenantId: string) {
     let warehouse = await this.prisma.warehouse.findFirst({
@@ -27,7 +31,7 @@ export class VariantsService {
     return warehouse.id;
   }
 
-  async create(tenantId: string, productId: string, dto: CreateProductVariantDto) {
+  async create(tenantId: string, userId: string, productId: string, dto: CreateProductVariantDto) {
     const product = await this.prisma.product.findFirst({
       where: { id: productId, tenantId, deletedAt: null }
     });
@@ -87,7 +91,20 @@ export class VariantsService {
         }
       });
 
-      return this.findOne(tenantId, productId, variant.id, tx);
+      const mappedVariant = await this.findOne(tenantId, productId, variant.id, tx);
+
+      this.auditService.logAction({
+        tenantId,
+        userId,
+        storeId: product.storeId,
+        module: 'Variants',
+        action: 'variants.create',
+        entityType: 'ProductVariant',
+        entityId: variant.id,
+        after: mappedVariant,
+      });
+
+      return mappedVariant;
     });
   }
 
@@ -120,7 +137,7 @@ export class VariantsService {
     return this.mapVariant(variant);
   }
 
-  async update(tenantId: string, productId: string, variantId: string, dto: UpdateProductVariantDto) {
+  async update(tenantId: string, userId: string, productId: string, variantId: string, dto: UpdateProductVariantDto) {
     const variant = await this.prisma.productVariant.findFirst({
       where: { id: variantId, productId, tenantId },
       include: { inventory: true }
@@ -208,11 +225,24 @@ export class VariantsService {
         }
       }
 
-      return this.findOne(tenantId, productId, variantId, tx);
+      const mappedVariant = await this.findOne(tenantId, productId, variantId, tx);
+
+      this.auditService.logAction({
+        tenantId,
+        userId,
+        module: 'Variants',
+        action: 'variants.update',
+        entityType: 'ProductVariant',
+        entityId: variantId,
+        before: this.mapVariant(variant),
+        after: mappedVariant,
+      });
+
+      return mappedVariant;
     });
   }
 
-  async remove(tenantId: string, productId: string, variantId: string) {
+  async remove(tenantId: string, userId: string, productId: string, variantId: string) {
     const variant = await this.prisma.productVariant.findFirst({
       where: { id: variantId, productId, tenantId }
     });
@@ -220,6 +250,16 @@ export class VariantsService {
 
     await this.prisma.productVariant.delete({
       where: { id: variantId }
+    });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Variants',
+      action: 'variants.delete',
+      entityType: 'ProductVariant',
+      entityId: variantId,
+      before: variant,
     });
 
     return { success: true };

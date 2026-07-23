@@ -8,6 +8,7 @@ import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
 
 @ApiTags('Product Variants')
@@ -27,10 +28,11 @@ export class VariantsController {
   @RequirePermissions(Permissions.PRODUCTS_CREATE)
   create(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') productId: string,
     @Body() createProductVariantDto: CreateProductVariantDto,
   ) {
-    return this.variantsService.create(tenantId, productId, createProductVariantDto);
+    return this.variantsService.create(tenantId, userId, productId, createProductVariantDto);
   }
 
   @Get()
@@ -54,11 +56,12 @@ export class VariantsController {
   @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   update(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') productId: string,
     @Param('variantId') variantId: string,
     @Body() updateProductVariantDto: UpdateProductVariantDto,
   ) {
-    return this.variantsService.update(tenantId, productId, variantId, updateProductVariantDto);
+    return this.variantsService.update(tenantId, userId, productId, variantId, updateProductVariantDto);
   }
 
   @Delete(':variantId')
@@ -69,9 +72,10 @@ export class VariantsController {
   @RequirePermissions(Permissions.PRODUCTS_DELETE)
   remove(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') productId: string,
     @Param('variantId') variantId: string,
   ) {
-    return this.variantsService.remove(tenantId, productId, variantId);
+    return this.variantsService.remove(tenantId, userId, productId, variantId);
   }
 }

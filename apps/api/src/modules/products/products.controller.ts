@@ -22,6 +22,7 @@ import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
 
 @ApiTags('Products')
@@ -35,9 +36,10 @@ export class ProductsController {
   @RequirePermissions(Permissions.PRODUCTS_CREATE)
   create(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Body() createProductDto: CreateProductDto,
   ) {
-    return this.productsService.create(tenantId, createProductDto);
+    return this.productsService.create(tenantId, userId, createProductDto);
   }
 
   @Get()
@@ -62,19 +64,21 @@ export class ProductsController {
   @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   update(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() updateProductDto: UpdateProductDto,
   ) {
-    return this.productsService.update(tenantId, id, updateProductDto);
+    return this.productsService.update(tenantId, userId, id, updateProductDto);
   }
 
   @Delete(':id')
   @RequirePermissions(Permissions.PRODUCTS_DELETE)
   remove(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
   ) {
-    return this.productsService.remove(tenantId, id);
+    return this.productsService.remove(tenantId, userId, id);
   }
 
   @Post(':id/media')
@@ -87,10 +91,11 @@ export class ProductsController {
   @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   attachMedia(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() dto: AttachProductMediaDto,
   ) {
-    return this.productsService.attachMedia(tenantId, id, dto);
+    return this.productsService.attachMedia(tenantId, userId, id, dto);
   }
 
   @Patch(':id/media/featured')
@@ -103,10 +108,11 @@ export class ProductsController {
   @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   setFeaturedMedia(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() dto: SetFeaturedMediaDto,
   ) {
-    return this.productsService.setFeaturedMedia(tenantId, id, dto);
+    return this.productsService.setFeaturedMedia(tenantId, userId, id, dto);
   }
 
   @Patch(':id/media/order')
@@ -118,10 +124,11 @@ export class ProductsController {
   @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   reorderMedia(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() dto: ReorderProductMediaDto,
   ) {
-    return this.productsService.reorderMedia(tenantId, id, dto);
+    return this.productsService.reorderMedia(tenantId, userId, id, dto);
   }
 
   @Delete(':id/media/:mediaId')
@@ -133,9 +140,10 @@ export class ProductsController {
   @RequirePermissions(Permissions.PRODUCTS_UPDATE)
   detachMedia(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Param('mediaId') mediaId: string,
   ) {
-    return this.productsService.detachMedia(tenantId, id, mediaId);
+    return this.productsService.detachMedia(tenantId, userId, id, mediaId);
   }
 }

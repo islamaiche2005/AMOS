@@ -7,6 +7,7 @@ import { AuthGuard } from '../../../common/guards/auth.guard';
 import { TenantGuard } from '../../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../../common/decorators/tenant.decorator';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
 
 @ApiTags('IAM - Roles')
@@ -20,8 +21,8 @@ export class RolesController {
   @ApiOperation({ summary: 'Create a new role' })
   @ApiResponse({ status: 201, description: 'Role created successfully' })
   @RequirePermissions(Permissions.ROLES_CREATE)
-  create(@CurrentTenant() tenantId: string, @Body() createRoleDto: CreateRoleDto) {
-    return this.rolesService.createRole(tenantId, createRoleDto.name, createRoleDto.description || '', createRoleDto.permissions);
+  create(@CurrentTenant() tenantId: string, @CurrentUser('userId') userId: string, @Body() createRoleDto: CreateRoleDto) {
+    return this.rolesService.createRole(tenantId, userId, createRoleDto.name, createRoleDto.description || '', createRoleDto.permissions);
   }
 
   @Get()
@@ -49,10 +50,11 @@ export class RolesController {
   @RequirePermissions(Permissions.ROLES_UPDATE)
   update(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() updateRoleDto: UpdateRoleDto
   ) {
-    return this.rolesService.updateRole(tenantId, id, updateRoleDto.name, updateRoleDto.permissions, updateRoleDto.description);
+    return this.rolesService.updateRole(tenantId, userId, id, updateRoleDto.name, updateRoleDto.permissions, updateRoleDto.description);
   }
 
   @Delete(':id')
@@ -61,8 +63,9 @@ export class RolesController {
   @RequirePermissions(Permissions.ROLES_DELETE)
   remove(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string
   ) {
-    return this.rolesService.deleteRole(tenantId, id);
+    return this.rolesService.deleteRole(tenantId, userId, id);
   }
 }

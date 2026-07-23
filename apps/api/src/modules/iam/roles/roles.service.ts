@@ -1,10 +1,14 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PermissionRegistry } from '@amos/shared';
+import { AuditService } from '../../audit/audit.service';
 
 @Injectable()
 export class RolesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService
+  ) {}
 
   async getTenantRoles(tenantId: string) {
     return this.prisma.role.findMany({ 
@@ -13,7 +17,7 @@ export class RolesService {
     });
   }
 
-  async createRole(tenantId: string, name: string, description: string, permissions: string[]) {
+  async createRole(tenantId: string, userId: string, name: string, description: string, permissions: string[]) {
     // Validate that all permissions exist in the registry
     for (const perm of permissions) {
       if (!PermissionRegistry.isValid(perm)) {
@@ -21,7 +25,7 @@ export class RolesService {
       }
     }
 
-    return this.prisma.role.create({
+    const role = await this.prisma.role.create({
       data: {
         tenantId,
         name,
@@ -37,6 +41,18 @@ export class RolesService {
         permissions: true
       }
     });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Roles',
+      action: 'roles.create',
+      entityType: 'Role',
+      entityId: role.id,
+      after: role,
+    });
+
+    return role;
   }
 
   async getRoleById(tenantId: string, roleId: string) {
@@ -46,7 +62,7 @@ export class RolesService {
     });
   }
 
-  async updateRole(tenantId: string, roleId: string, name?: string, permissions?: string[], description?: string) {
+  async updateRole(tenantId: string, userId: string, roleId: string, name?: string, permissions?: string[], description?: string) {
     if (permissions) {
       for (const perm of permissions) {
         if (!PermissionRegistry.isValid(perm)) {
@@ -54,6 +70,8 @@ export class RolesService {
         }
       }
     }
+
+    const before = await this.getRoleById(tenantId, roleId);
 
     const data: any = {};
     if (name) data.name = name;
@@ -69,21 +87,48 @@ export class RolesService {
       };
     }
 
-    return this.prisma.role.update({
+    const role = await this.prisma.role.update({
       where: { id: roleId, tenantId },
       data,
       include: { permissions: true }
     });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Roles',
+      action: 'roles.update',
+      entityType: 'Role',
+      entityId: role.id,
+      before,
+      after: role,
+    });
+
+    return role;
   }
 
-  async deleteRole(tenantId: string, roleId: string) {
+  async deleteRole(tenantId: string, userId: string, roleId: string) {
+    const before = await this.getRoleById(tenantId, roleId);
+
     // Delete associated permissions first
     await this.prisma.rolePermission.deleteMany({
       where: { roleId }
     });
     
-    return this.prisma.role.delete({
+    const role = await this.prisma.role.delete({
       where: { id: roleId, tenantId }
     });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Roles',
+      action: 'roles.delete',
+      entityType: 'Role',
+      entityId: role.id,
+      before,
+    });
+
+    return role;
   }
 }

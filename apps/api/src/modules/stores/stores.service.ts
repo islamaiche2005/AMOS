@@ -5,12 +5,16 @@ import { UpdateStoreDto } from './dto/update-store.dto';
 import { UpdateStoreSettingsDto } from './dto/update-store-settings.dto';
 import { TenantRole } from '@amos/shared';
 import { Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class StoresService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private auditService: AuditService
+  ) {}
 
-  async create(tenantId: string, membershipId: string, role: TenantRole, dto: CreateStoreDto) {
+  async create(tenantId: string, userId: string, membershipId: string, role: TenantRole, dto: CreateStoreDto) {
     // Validate slug uniqueness for this tenant
     const existing = await this.prisma.store.findUnique({
       where: {
@@ -44,6 +48,17 @@ export class StoresService {
           },
         });
       }
+
+      this.auditService.logAction({
+        tenantId,
+        userId,
+        storeId: store.id,
+        module: 'Stores',
+        action: 'stores.create',
+        entityType: 'Store',
+        entityId: store.id,
+        after: store,
+      });
 
       return store;
     });
@@ -93,14 +108,28 @@ export class StoresService {
     return store;
   }
 
-  async update(tenantId: string, storeId: string, dto: UpdateStoreDto) {
+  async update(tenantId: string, userId: string, storeId: string, dto: UpdateStoreDto) {
     // Explicit tenant boundary
-    const store = await this.findOne(tenantId, storeId);
+    const before = await this.findOne(tenantId, storeId);
 
-    return this.prisma.store.update({
-      where: { id: store.id },
+    const store = await this.prisma.store.update({
+      where: { id: before.id },
       data: dto as any,
     });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: store.id,
+      module: 'Stores',
+      action: 'stores.update',
+      entityType: 'Store',
+      entityId: store.id,
+      before,
+      after: store,
+    });
+
+    return store;
   }
 
   async getSettings(tenantId: string, storeId: string) {
@@ -108,7 +137,7 @@ export class StoresService {
     return store.settings || {};
   }
 
-  async updateSettings(tenantId: string, storeId: string, dto: UpdateStoreSettingsDto) {
+  async updateSettings(tenantId: string, userId: string, storeId: string, dto: UpdateStoreSettingsDto) {
     const store = await this.findOne(tenantId, storeId);
 
     // Merge existing settings with new settings
@@ -125,6 +154,18 @@ export class StoresService {
     await this.prisma.store.update({
       where: { id: store.id },
       data: { settings: newSettings as Prisma.InputJsonValue },
+    });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: store.id,
+      module: 'Stores',
+      action: 'stores.update_settings',
+      entityType: 'Store',
+      entityId: store.id,
+      before: existingSettings,
+      after: newSettings,
     });
 
     return newSettings;

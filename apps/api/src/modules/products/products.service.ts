@@ -7,10 +7,14 @@ import { AttachProductMediaDto } from './dto/attach-product-media.dto';
 import { SetFeaturedMediaDto } from './dto/set-featured-media.dto';
 import { ReorderProductMediaDto } from './dto/reorder-product-media.dto';
 import { Prisma, ProductVisibility } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService
+  ) {}
 
   private mapStatusToVisibility(status?: string): ProductVisibility {
     if (status === 'ACTIVE') return ProductVisibility.PUBLIC;
@@ -85,7 +89,7 @@ export class ProductsService {
     return warehouse.id;
   }
 
-  async create(tenantId: string, createProductDto: CreateProductDto) {
+  async create(tenantId: string, userId: string, createProductDto: CreateProductDto) {
     const storeId = await this.getDefaultStoreId(tenantId);
     const baseSlug = createProductDto.slug || this.generateSlug(createProductDto.name);
     const uniqueSlug = await this.ensureUniqueSlug(storeId, baseSlug);
@@ -147,6 +151,17 @@ export class ProductsService {
       include: {
         variants: true
       }
+    });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId,
+      module: 'Products',
+      action: 'products.create',
+      entityType: 'Product',
+      entityId: product.id,
+      after: product,
     });
 
     return this.mapToFlatProduct(product);
@@ -212,7 +227,7 @@ export class ProductsService {
     return this.mapToFlatProduct(product);
   }
 
-  async update(tenantId: string, id: string, updateProductDto: UpdateProductDto) {
+  async update(tenantId: string, userId: string, id: string, updateProductDto: UpdateProductDto) {
     const product = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
       include: { variants: true }
@@ -278,10 +293,22 @@ export class ProductsService {
       include: { variants: true }
     });
 
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: product.storeId,
+      module: 'Products',
+      action: 'products.update',
+      entityType: 'Product',
+      entityId: product.id,
+      before: product,
+      after: updatedProduct,
+    });
+
     return this.mapToFlatProduct(updatedProduct);
   }
 
-  async remove(tenantId: string, id: string) {
+  async remove(tenantId: string, userId: string, id: string) {
     const product = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -295,10 +322,21 @@ export class ProductsService {
       data: { deletedAt: new Date() },
     });
 
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: product.storeId,
+      module: 'Products',
+      action: 'products.delete',
+      entityType: 'Product',
+      entityId: product.id,
+      before: product,
+    });
+
     return { success: true };
   }
 
-  async attachMedia(tenantId: string, id: string, dto: AttachProductMediaDto) {
+  async attachMedia(tenantId: string, userId: string, id: string, dto: AttachProductMediaDto) {
     const product = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -341,12 +379,23 @@ export class ProductsService {
         data: newAttachments,
         skipDuplicates: true,
       });
+
+      this.auditService.logAction({
+        tenantId,
+        userId,
+        storeId: product.storeId,
+        module: 'Products',
+        action: 'products.attach_media',
+        entityType: 'Product',
+        entityId: product.id,
+        metadata: { attachedCount: newAttachments.length, mediaIds: dto.mediaIds },
+      });
     }
 
     return { success: true, attachedCount: newAttachments.length };
   }
 
-  async setFeaturedMedia(tenantId: string, id: string, dto: SetFeaturedMediaDto) {
+  async setFeaturedMedia(tenantId: string, userId: string, id: string, dto: SetFeaturedMediaDto) {
     const product = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -365,10 +414,21 @@ export class ProductsService {
       data: { featuredMediaId: dto.mediaId }
     });
 
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: product.storeId,
+      module: 'Products',
+      action: 'products.set_featured_media',
+      entityType: 'Product',
+      entityId: product.id,
+      metadata: { featuredMediaId: dto.mediaId },
+    });
+
     return { success: true };
   }
 
-  async reorderMedia(tenantId: string, id: string, dto: ReorderProductMediaDto) {
+  async reorderMedia(tenantId: string, userId: string, id: string, dto: ReorderProductMediaDto) {
     const product = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -404,10 +464,20 @@ export class ProductsService {
       }
     });
 
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: product.storeId,
+      module: 'Products',
+      action: 'products.reorder_media',
+      entityType: 'Product',
+      entityId: product.id,
+    });
+
     return { success: true };
   }
 
-  async detachMedia(tenantId: string, id: string, mediaId: string) {
+  async detachMedia(tenantId: string, userId: string, id: string, mediaId: string) {
     const product = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -432,6 +502,17 @@ export class ProductsService {
           data: { featuredMediaId: null }
         });
       }
+    });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      storeId: product.storeId,
+      module: 'Products',
+      action: 'products.detach_media',
+      entityType: 'Product',
+      entityId: product.id,
+      metadata: { mediaId },
     });
 
     return { success: true };

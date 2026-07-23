@@ -37,7 +37,7 @@ export class AuthController {
       ipAddress,
     );
 
-    if (result.requireTenantSelection) {
+    if ('requireTenantSelection' in result) {
       return result;
     }
 

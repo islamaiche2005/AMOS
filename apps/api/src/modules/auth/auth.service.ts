@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
+import { AuditService } from '../audit/audit.service';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 
@@ -14,6 +15,7 @@ export class AuthService {
     private jwtService: JwtService,
     private configService: ConfigService,
     private prisma: PrismaService,
+    private auditService: AuditService,
   ) {}
 
   async getProfile(user: Record<string, unknown>) {
@@ -85,7 +87,7 @@ export class AuthService {
       membershipId: membership.id,
     };
 
-    return {
+    const result = {
       accessToken: this.jwtService.sign(payload),
       user: {
         id: userWithMemberships.id,
@@ -95,6 +97,18 @@ export class AuthService {
       },
       tenant: membership.tenant,
     };
+
+    this.auditService.logAction({
+      tenantId: membership.tenantId,
+      userId: userWithMemberships.id,
+      membershipId: membership.id,
+      module: 'Auth',
+      action: 'auth.login',
+      entityType: 'User',
+      entityId: userWithMemberships.id,
+    });
+
+    return result;
   }
 
   async login(user: import('@prisma/client').User, tenantId?: string, deviceInfo?: string, ipAddress?: string) {
@@ -133,7 +147,7 @@ export class AuthService {
     const family = crypto.randomUUID();
     const { accessToken, refreshToken } = await this.generateTokens(user, targetMembership, family, deviceInfo, ipAddress);
 
-    return {
+    const result = {
       user: {
         id: user.id,
         email: (user as any).email,
@@ -149,6 +163,20 @@ export class AuthService {
       accessToken,
       refreshToken,
     };
+
+    this.auditService.logAction({
+      tenantId: targetMembership.tenantId,
+      userId: user.id,
+      membershipId: targetMembership.id,
+      module: 'Auth',
+      action: 'auth.login',
+      entityType: 'User',
+      entityId: user.id,
+      ipAddress,
+      metadata: { deviceInfo },
+    });
+
+    return result;
   }
 
   async refresh(rawRefreshToken: string, deviceInfo?: string, ipAddress?: string) {
@@ -202,6 +230,18 @@ export class AuthService {
     // Generate new tokens in SAME family
     const { accessToken, refreshToken } = await this.generateTokens(user, targetMembership, session.family, deviceInfo, ipAddress);
 
+    this.auditService.logAction({
+      tenantId: targetMembership.tenantId,
+      userId: user.id,
+      membershipId: targetMembership.id,
+      module: 'Auth',
+      action: 'auth.refresh',
+      entityType: 'User',
+      entityId: user.id,
+      ipAddress,
+      metadata: { deviceInfo },
+    });
+
     return { accessToken, refreshToken };
   }
 
@@ -234,15 +274,41 @@ export class AuthService {
     // Generate new tokens
     const { accessToken, refreshToken } = await this.generateTokens(user, targetMembership, family, deviceInfo, ipAddress);
 
+    this.auditService.logAction({
+      tenantId: targetTenantId,
+      userId: user.id,
+      membershipId: targetMembership.id,
+      module: 'Auth',
+      action: 'auth.switch_tenant',
+      entityType: 'Tenant',
+      entityId: targetTenantId,
+      ipAddress,
+      metadata: { deviceInfo },
+    });
+
     return { accessToken, refreshToken };
   }
 
   async logout(rawRefreshToken: string) {
     if (!rawRefreshToken) return;
     const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+    const session = await this.prisma.refreshSession.findUnique({ where: { tokenHash }, include: { user: { include: { memberships: true } } } });
+    if (!session) return;
+
     await this.prisma.refreshSession.updateMany({
       where: { tokenHash, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+
+    const tenantId = session.user?.memberships?.[0]?.tenantId || 'system';
+
+    this.auditService.logAction({
+      tenantId,
+      userId: session.userId,
+      module: 'Auth',
+      action: 'auth.logout',
+      entityType: 'User',
+      entityId: session.userId,
     });
   }
 

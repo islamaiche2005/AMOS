@@ -116,24 +116,6 @@ enum SubscriptionStatus {
   EXPIRED
 }
 
-enum AuditAction {
-  CREATE
-  UPDATE
-  DELETE
-  LOGIN
-  LOGOUT
-  EXPORT
-  IMPORT
-  STATUS_CHANGE
-  ROLE_CHANGED
-  PERMISSION_CHANGED
-  INVITATION_SENT
-  INVITATION_ACCEPTED
-  PASSWORD_CHANGED
-  INVENTORY_RECEIVED
-  INVENTORY_ADJUSTED
-  ORDER_NOTE_ADDED
-}
 
 enum InvitationStatus {
   PENDING
@@ -1168,23 +1150,30 @@ model OrderStatusHistory {
 }
 
 model AuditLog {
-  id     String      @id @default(uuid())
-  action AuditAction
-  entityType String
-  entityId   String
-  userId   String?
-  user     User?   @relation(fields: [userId], references: [id])
-  membershipId  String?
-  membership    TenantMembership? @relation(fields: [membershipId], references: [id])
-  tenantId  String
-  tenant    Tenant @relation(fields: [tenantId], references: [id])
-  description String?
-  oldValues   Json?
-  newValues   Json?
-  ipAddress   String?
-  userAgent   String?
-  createdAt DateTime @default(now())
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id])
+  storeId      String?
+  membershipId String?
+  membership   TenantMembership? @relation(fields: [membershipId], references: [id])
+  module       String
+  action       String
+  entityType   String
+  entityId     String
+  before       Json?
+  after        Json?
+  metadata     Json?
+  requestId    String?
+  success      Boolean  @default(true)
+  errorMessage String?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
   @@index([tenantId])
+  @@index([tenantId, module])
   @@index([tenantId, entityType])
   @@index([tenantId, userId])
   @@index([createdAt])

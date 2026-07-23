@@ -74,6 +74,7 @@ export async function clearDatabase(prisma: PrismaService) {
   await prisma.refreshSession.deleteMany();
   
   // 10. Base Tenants, Users & System
+  await prisma.auditLog.deleteMany();
   await prisma.user.deleteMany();
   await prisma.tenant.deleteMany();
   await prisma.plan.deleteMany();

@@ -5,6 +5,7 @@ import { CheckoutRequestDto } from './dto/checkout-request.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 @ApiTags('Checkout')
 @ApiBearerAuth()
@@ -25,9 +26,10 @@ export class CheckoutController {
   @ApiResponse({ status: 409, description: 'Idempotency key reused with different payload.' })
   processCheckout(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: any,
     @Headers('idempotency-key') idempotencyKey: string,
     @Body() dto: CheckoutRequestDto,
   ) {
-    return this.checkoutService.processCheckout(tenantId, idempotencyKey, dto);
+    return this.checkoutService.processCheckout(tenantId, user.id, idempotencyKey, dto);
   }
 }

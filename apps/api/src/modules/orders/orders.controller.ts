@@ -9,6 +9,7 @@ import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
 
 @ApiTags('Orders')
@@ -23,8 +24,12 @@ export class OrdersController {
   @ApiResponse({ status: 201, description: 'The order has been successfully created.' })
   @ApiResponse({ status: 400, description: 'Invalid input or insufficient inventory.' })
   @RequirePermissions(Permissions.ORDERS_CREATE)
-  create(@CurrentTenant() tenantId: string, @Body() createOrderDto: CreateOrderDto) {
-    return this.ordersService.create(tenantId, createOrderDto);
+  create(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
+    @Body() createOrderDto: CreateOrderDto
+  ) {
+    return this.ordersService.create(tenantId, userId, createOrderDto);
   }
 
   @Get()
@@ -51,9 +56,10 @@ export class OrdersController {
   @RequirePermissions(Permissions.ORDERS_UPDATE)
   updateStatus(
     @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() updateOrderStatusDto: UpdateOrderStatusDto,
   ) {
-    return this.ordersService.updateStatus(tenantId, id, updateOrderStatusDto);
+    return this.ordersService.updateStatus(tenantId, userId, id, updateOrderStatusDto);
   }
 }

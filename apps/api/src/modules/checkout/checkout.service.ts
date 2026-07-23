@@ -17,7 +17,7 @@ export class CheckoutService {
     return crypto.createHash('sha256').update(payload).digest('hex');
   }
 
-  async processCheckout(tenantId: string, idempotencyKey: string, dto: CheckoutRequestDto) {
+  async processCheckout(tenantId: string, userId: string, idempotencyKey: string, dto: CheckoutRequestDto) {
     if (!idempotencyKey) {
       throw new BadRequestException('Idempotency-Key header is required');
     }
@@ -41,7 +41,7 @@ export class CheckoutService {
 
     // 2. Delegate to OrdersService.create (which handles pricing, inventory, and transaction)
     try {
-      const order = await this.ordersService.create(tenantId, dto);
+      const order = await this.ordersService.create(tenantId, userId, dto);
       
       // 3. Cache the successful result for 24 hours
       const cachePayload = {

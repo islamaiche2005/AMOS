@@ -51,6 +51,7 @@ export const Permissions = {
   
   // Audit
   AUDIT_READ: 'audit.read',
+  AUDIT_EXPORT: 'audit.export',
 
   // Roles
   ROLES_READ: 'roles.read',

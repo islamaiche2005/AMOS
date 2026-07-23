@@ -24,7 +24,7 @@ export class StoresController {
     @CurrentUser() user: Record<string, unknown>,
     @Body() createStoreDto: CreateStoreDto,
   ) {
-    return this.storesService.create(user.tenantId as string, user.membershipId as string, user.role as TenantRole, createStoreDto);
+    return this.storesService.create(user.tenantId as string, user.userId as string, user.membershipId as string, user.role as TenantRole, createStoreDto);
   }
 
   @Get()
@@ -56,7 +56,7 @@ export class StoresController {
     @Param('storeId') storeId: string,
     @Body() updateStoreDto: UpdateStoreDto,
   ) {
-    return this.storesService.update(user.tenantId as string, storeId as string, updateStoreDto);
+    return this.storesService.update(user.tenantId as string, user.userId as string, storeId as string, updateStoreDto);
   }
 
   @Get(':storeId/settings')
@@ -75,6 +75,6 @@ export class StoresController {
     @Param('storeId') storeId: string,
     @Body() updateStoreSettingsDto: UpdateStoreSettingsDto,
   ) {
-    return this.storesService.updateSettings(user.tenantId as string, storeId as string, updateStoreSettingsDto);
+    return this.storesService.updateSettings(user.tenantId as string, user.userId as string, storeId as string, updateStoreSettingsDto);
   }
 }

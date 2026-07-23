@@ -14,6 +14,10 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { AuditService } from '../audit/audit.service';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { CurrentTenant } from '../../common/decorators/tenant.decorator';
+
 @ApiTags('Inventory')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, TenantGuard)
@@ -24,54 +28,129 @@ export class InventoryController {
   constructor(
     @Inject('InventoryApplicationService')
     private readonly applicationService: InventoryApplicationService,
+    private readonly auditService: AuditService,
   ) {}
 
   @Post('products/:variantId/inventory')
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async createInventory(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('variantId') variantId: string,
     @Body() dto: CreateInventoryDto
   ): Promise<InventoryResult> {
     // Controller generates the ID for the new resource, bridging HTTP and App layers
     const id = randomUUID();
-    return this.applicationService.createInventory(id, { ...dto, variantId });
+    const result = await this.applicationService.createInventory(id, { ...dto, variantId });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Inventory',
+      action: 'inventory.create',
+      entityType: 'Inventory',
+      entityId: id,
+      after: result,
+    });
+
+    return result;
   }
 
   @Post('inventory/:id/adjust')
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async adjustStock(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() dto: AdjustStockDto
   ): Promise<InventoryResult> {
-    return this.applicationService.adjustStock(id, dto);
+    const result = await this.applicationService.adjustStock(id, dto);
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Inventory',
+      action: 'inventory.adjust',
+      entityType: 'Inventory',
+      entityId: id,
+      metadata: { change: dto.quantityChange, reason: dto.reason, note: dto.note },
+      after: result,
+    });
+
+    return result;
   }
 
   @Post('inventory/:id/reserve')
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async reserveStock(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() dto: ReserveStockDto
   ): Promise<InventoryResult> {
     const reservationId = randomUUID();
-    return this.applicationService.reserveStock(id, reservationId, dto);
+    const result = await this.applicationService.reserveStock(id, reservationId, dto);
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Inventory',
+      action: 'inventory.reserve',
+      entityType: 'Inventory',
+      entityId: id,
+      metadata: { reservationId, quantity: dto.quantity, reference: dto.referenceId },
+      after: result,
+    });
+
+    return result;
   }
 
   @Post('inventory/:id/release')
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async releaseReservation(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() dto: ReleaseReservationDto
   ): Promise<InventoryResult> {
-    return this.applicationService.releaseReservation(id, dto.reservationId);
+    const result = await this.applicationService.releaseReservation(id, dto.reservationId);
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Inventory',
+      action: 'inventory.release',
+      entityType: 'Inventory',
+      entityId: id,
+      metadata: { reservationId: dto.reservationId },
+      after: result,
+    });
+
+    return result;
   }
 
   @Post('inventory/:id/commit')
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
   async commitReservation(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') id: string,
     @Body() dto: CommitReservationDto
   ): Promise<InventoryResult> {
-    return this.applicationService.commitReservation(id, dto.reservationId);
+    const result = await this.applicationService.commitReservation(id, dto.reservationId);
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Inventory',
+      action: 'inventory.commit',
+      entityType: 'Inventory',
+      entityId: id,
+      metadata: { reservationId: dto.reservationId },
+      after: result,
+    });
+
+    return result;
   }
 
   @Get('inventory/:id')

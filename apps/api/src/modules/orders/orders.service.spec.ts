@@ -4,11 +4,12 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 
 describe('OrdersService', () => {
   let service: OrdersService;
 
-  const mockPrisma = {
+  const mockPrisma: any = {
     $transaction: jest.fn(async (cb) => cb(mockPrisma)),
     coupon: {
       findFirst: jest.fn(),
@@ -49,6 +50,7 @@ describe('OrdersService', () => {
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: PricingService, useValue: mockPricingService },
+        { provide: AuditService, useValue: { logAction: jest.fn() } },
       ],
     }).compile();
 
@@ -63,7 +65,7 @@ describe('OrdersService', () => {
   describe('create', () => {
     it('should throw BadRequestException if quantity <= 0', async () => {
       await expect(
-        service.create('tenant-1', {
+        service.create('tenant-1', 'user-1', {
           storeId: 'store-1',
           items: [{ productId: 'p1', productVariantId: 'v1', quantity: 0 }],
         })
@@ -73,7 +75,7 @@ describe('OrdersService', () => {
     it('should throw NotFoundException if product not found', async () => {
       mockPrisma.product.findFirst.mockResolvedValue(null);
       await expect(
-        service.create('tenant-1', {
+        service.create('tenant-1', 'user-1', {
           storeId: 'store-1',
           items: [{ productId: 'p1', productVariantId: 'v1', quantity: 1 }],
         })
@@ -84,7 +86,7 @@ describe('OrdersService', () => {
       mockPrisma.product.findFirst.mockResolvedValue({ id: 'p1', name: 'Product' });
       mockPrisma.productVariant.findFirst.mockResolvedValue(null);
       await expect(
-        service.create('tenant-1', {
+        service.create('tenant-1', 'user-1', {
           storeId: 'store-1',
           items: [{ productId: 'p1', productVariantId: 'v1', quantity: 1 }],
         })
@@ -97,7 +99,7 @@ describe('OrdersService', () => {
       mockPrisma.inventory.findFirst.mockResolvedValue({ id: 'i1', availableStock: 0 });
       
       await expect(
-        service.create('tenant-1', {
+        service.create('tenant-1', 'user-1', {
           storeId: 'store-1',
           items: [{ productId: 'p1', productVariantId: 'v1', quantity: 1 }],
         })
@@ -111,7 +113,7 @@ describe('OrdersService', () => {
       mockPrisma.order.create.mockResolvedValue({ id: 'order-1', status: OrderStatus.PENDING });
       mockPrisma.inventory.update.mockResolvedValue({});
 
-      const result = await service.create('tenant-1', {
+      const result = await service.create('tenant-1', 'user-1', {
         storeId: 'store-1',
         items: [{ productId: 'p1', productVariantId: 'v1', quantity: 2 }],
       });
@@ -132,7 +134,7 @@ describe('OrdersService', () => {
     it('should throw NotFoundException if order not found', async () => {
       mockPrisma.order.findFirst.mockResolvedValue(null);
       await expect(
-        service.updateStatus('t1', 'o1', { status: OrderStatus.CONFIRMED })
+        service.updateStatus('t1', 'u1', 'o1', { status: OrderStatus.CONFIRMED })
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -145,7 +147,7 @@ describe('OrdersService', () => {
       mockPrisma.inventory.findFirst.mockResolvedValue({ id: 'i1' });
       mockPrisma.order.update.mockResolvedValue({ id: 'o1', status: OrderStatus.CANCELLED });
 
-      await service.updateStatus('t1', 'o1', { status: OrderStatus.CANCELLED });
+      await service.updateStatus('t1', 'u1', 'o1', { status: OrderStatus.CANCELLED });
 
       expect(mockPrisma.inventory.update).toHaveBeenCalledWith({
         where: { id: 'i1' },

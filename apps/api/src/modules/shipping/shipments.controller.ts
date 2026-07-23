@@ -5,6 +5,7 @@ import { TenantGuard } from '../../common/guards/tenant.guard';
 import { ShipmentsService } from './shipments.service';
 
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
 
 @ApiTags('Shipments')
@@ -18,10 +19,11 @@ export class ShipmentsController {
   @RequirePermissions(Permissions.SHIPMENTS_CREATE)
   async createShipment(
     @Headers('x-tenant-id') tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('orderId') orderId: string,
     @Body('providerId') providerId?: string,
   ) {
-    const shipment = await this.shipmentsService.createShipmentForOrder(tenantId, orderId, providerId);
+    const shipment = await this.shipmentsService.createShipmentForOrder(tenantId, userId, orderId, providerId);
     return shipment;
   }
 
@@ -29,9 +31,10 @@ export class ShipmentsController {
   @RequirePermissions(Permissions.SHIPMENTS_UPDATE)
   async syncShipment(
     @Headers('x-tenant-id') tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('id') shipmentId: string,
   ) {
-    const result = await this.shipmentsService.syncShipmentStatus(tenantId, shipmentId);
+    const result = await this.shipmentsService.syncShipmentStatus(tenantId, userId, shipmentId);
     return result;
   }
 }
