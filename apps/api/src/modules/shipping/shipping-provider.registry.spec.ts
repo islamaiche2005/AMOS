@@ -6,6 +6,7 @@ import { YalidineProvider } from './providers/yalidine.provider';
 import { ZRExpressProvider } from './providers/zr-express.provider';
 import { NoestProvider } from './providers/noest.provider';
 import { MaystroProvider } from './providers/maystro.provider';
+import { SHIPPING_PROVIDERS } from './shipping-provider.registry';
 import { NotFoundException } from '@nestjs/common';
 
 describe('ShippingProviderRegistry', () => {
@@ -21,6 +22,18 @@ describe('ShippingProviderRegistry', () => {
         ZRExpressProvider,
         NoestProvider,
         MaystroProvider,
+        {
+          provide: SHIPPING_PROVIDERS,
+          useFactory: (...providers: any[]) => providers,
+          inject: [
+            MockShippingProvider,
+            EcotrackProvider,
+            YalidineProvider,
+            ZRExpressProvider,
+            NoestProvider,
+            MaystroProvider,
+          ],
+        },
       ],
     }).compile();
 

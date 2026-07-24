@@ -49,7 +49,6 @@ enum PaymentStatus {
   REFUNDED
 }
 
-
 enum PaymentMethod {
   COD
   CIB
@@ -107,7 +106,6 @@ enum DiscountType {
   FREE_SHIPPING
 }
 
-
 enum SubscriptionStatus {
   ACTIVE
   TRIALING
@@ -115,7 +113,6 @@ enum SubscriptionStatus {
   CANCELLED
   EXPIRED
 }
-
 
 enum InvitationStatus {
   PENDING
@@ -144,40 +141,42 @@ enum WorkflowExecutionStatus {
 // ============================================
 
 model Plan {
-  id          String   @id @default(uuid())
-  name        String   @unique
-  slug        String   @unique
-  description String?
-  price       Decimal  @default(0) @db.Decimal(10, 2)
-  currency    String   @default("DZD")
-  interval    String   @default("monthly")
-  maxStores     Int @default(1)
-  maxProducts   Int @default(100)
-  maxOrders     Int @default(500)
-  maxTeamMembers Int @default(3)
-  hasAnalytics     Boolean @default(false)
-  hasIntegrations  Boolean @default(false)
-  hasAiAssistant   Boolean @default(false)
-  hasCustomDomain  Boolean @default(false)
-  isActive  Boolean  @default(true)
-  tenants   Tenant[]
+  id              String   @id @default(uuid())
+  name            String   @unique
+  slug            String   @unique
+  description     String?
+  price           Decimal  @default(0) @db.Decimal(10, 2)
+  currency        String   @default("DZD")
+  interval        String   @default("monthly")
+  maxStores       Int      @default(1)
+  maxProducts     Int      @default(100)
+  maxOrders       Int      @default(500)
+  maxTeamMembers  Int      @default(3)
+  hasAnalytics    Boolean  @default(false)
+  hasIntegrations Boolean  @default(false)
+  hasAiAssistant  Boolean  @default(false)
+  hasCustomDomain Boolean  @default(false)
+  isActive        Boolean  @default(true)
+  tenants         Tenant[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
   @@map("plans")
 }
 
 model Wilaya {
-  id        String @id @default(uuid())
-  code      Int    @unique
-  nameAr    String
-  nameFr    String
-  nameEn    String
-  shippingRates ShippingRate[]
+  id                String            @id @default(uuid())
+  code              Int               @unique
+  nameAr            String
+  nameFr            String
+  nameEn            String
+  shippingRates     ShippingRate[]
   customerAddresses CustomerAddress[]
-  orderAddresses   OrderAddress[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  orderAddresses    OrderAddress[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
   @@map("wilayas")
 }
 
@@ -187,7 +186,7 @@ model Wilaya {
 
 model Role {
   id          String   @id @default(uuid())
-  tenantId    String?  // null if system role (Global)
+  tenantId    String? // null if system role (Global)
   tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name        String
   description String?
@@ -205,9 +204,9 @@ model Role {
 
 model RolePermission {
   roleId       String
-  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  role         Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permissionId String
-  createdAt    DateTime   @default(now())
+  createdAt    DateTime @default(now())
 
   @@id([roleId, permissionId])
   @@map("role_permissions")
@@ -236,25 +235,25 @@ model Department {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  teams       Team[]
+  teams Team[]
 
   @@index([tenantId])
   @@map("departments")
 }
 
 model Team {
-  id           String   @id @default(uuid())
+  id           String      @id @default(uuid())
   tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   name         String
   description  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
-  members      TeamMembership[]
-  invitations  TenantInvitation[]
+  members     TeamMembership[]
+  invitations TenantInvitation[]
 
   @@index([tenantId])
   @@index([departmentId])
@@ -274,29 +273,29 @@ model TeamMembership {
 }
 
 model TenantInvitation {
-  id           String   @id @default(uuid())
-  tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  email        String
-  roleId       String?
-  role         Role?    @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  teamId       String?
-  team         Team?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
-  token        String   @unique
-  status       InvitationStatus @default(PENDING)
-  expiresAt    DateTime
-  
+  id        String           @id @default(uuid())
+  tenantId  String
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email     String
+  roleId    String?
+  role      Role?            @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  teamId    String?
+  team      Team?            @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  token     String           @unique
+  status    InvitationStatus @default(PENDING)
+  expiresAt DateTime
+
   invitedById  String?
-  invitedBy    User?    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedBy    User?     @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: SetNull)
   acceptedById String?
-  acceptedBy   User?    @relation("InvitationAccepter", fields: [acceptedById], references: [id], onDelete: SetNull)
+  acceptedBy   User?     @relation("InvitationAccepter", fields: [acceptedById], references: [id], onDelete: SetNull)
   acceptedAt   DateTime?
   revokedById  String?
-  revokedBy    User?    @relation("InvitationRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedBy    User?     @relation("InvitationRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
   revokedAt    DateTime?
-  
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([email])
@@ -324,40 +323,40 @@ model AuthIdentity {
 // ============================================
 
 model ShippingProvider {
-  id        String   @id @default(uuid())
-  code      String   @unique
-  name      String
-  logoUrl   String?
-  isActive  Boolean  @default(true)
-  
+  id       String  @id @default(uuid())
+  code     String  @unique
+  name     String
+  logoUrl  String?
+  isActive Boolean @default(true)
+
   storeProviders StoreShippingProvider[]
-  
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@map("shipping_providers")
 }
 
 model StoreShippingProvider {
-  id                 String   @id @default(uuid())
+  id                 String           @id @default(uuid())
   tenantId           String
-  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant             Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   storeId            String
-  store              Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store              Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
   shippingProviderId String
   shippingProvider   ShippingProvider @relation(fields: [shippingProviderId], references: [id])
-  
-  displayName        String?
-  isActive           Boolean  @default(true)
-  isDefault          Boolean  @default(false)
-  settings           Json?    // For non-secret configuration only. Secrets require future credentialReference.
-  
-  rates              ShippingRate[]
-  orders             Order[]
-  
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  
+
+  displayName String?
+  isActive    Boolean @default(true)
+  isDefault   Boolean @default(false)
+  settings    Json? // For non-secret configuration only. Secrets require future credentialReference.
+
+  rates  ShippingRate[]
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([storeId, shippingProviderId])
   @@index([tenantId])
   @@index([storeId])
@@ -365,104 +364,103 @@ model StoreShippingProvider {
 }
 
 model ShippingRate {
-  id                      String   @id @default(uuid())
+  id                      String                @id @default(uuid())
   storeShippingProviderId String
   storeShippingProvider   StoreShippingProvider @relation(fields: [storeShippingProviderId], references: [id], onDelete: Cascade)
   wilayaId                String
-  wilaya                  Wilaya   @relation(fields: [wilayaId], references: [id], onDelete: Restrict)
+  wilaya                  Wilaya                @relation(fields: [wilayaId], references: [id], onDelete: Restrict)
   tenantId                String
-  tenant                  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant                  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   storeId                 String
-  store                   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  
-  homeDeliveryPrice       Decimal  @db.Decimal(10, 2)
-  officeDeliveryPrice     Decimal  @db.Decimal(10, 2)
-  homeDeliveryEnabled     Boolean  @default(true)
-  officeDeliveryEnabled   Boolean  @default(true)
-  
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @updatedAt
-  
+  store                   Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  homeDeliveryPrice     Decimal @db.Decimal(10, 2)
+  officeDeliveryPrice   Decimal @db.Decimal(10, 2)
+  homeDeliveryEnabled   Boolean @default(true)
+  officeDeliveryEnabled Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([storeShippingProviderId, wilayaId])
   @@index([tenantId])
   @@index([storeId])
   @@map("shipping_rates")
 }
 
-
 // ============================================
 // TENANT-SCOPED MODELS
 // ============================================
 
 model Tenant {
-  id          String   @id @default(uuid())
-  name        String
-  slug        String   @unique
-  logoUrl     String?
-  domain      String?  @unique
-  settings    Json?
-  inventoryEnabled Boolean @default(true)
-  planId     String
-  plan       Plan     @relation(fields: [planId], references: [id])
+  id                 String             @id @default(uuid())
+  name               String
+  slug               String             @unique
+  logoUrl            String?
+  domain             String?            @unique
+  settings           Json?
+  inventoryEnabled   Boolean            @default(true)
+  planId             String
+  plan               Plan               @relation(fields: [planId], references: [id])
   subscriptionStatus SubscriptionStatus @default(TRIALING)
-  isActive   Boolean  @default(true)
-  deletedAt  DateTime?
-  
-  memberships        TenantMembership[]
-  stores             Store[]
-  products           Product[]
-  categories         Category[]
-  brands             Brand[]
-  collections        Collection[]
-  tags               Tag[]
-  attributes         Attribute[]
-  attributeValues    AttributeValue[]
-  productVariants    ProductVariant[]
-  productImages      ProductImage[]
-  customers          Customer[]
-  payments           Payment[]
-  paymentTransactions PaymentTransaction[]
-  shipments          Shipment[]
-  orders             Order[]
-  orderAddresses     OrderAddress[]
-  orderNotes         OrderNote[]
+  isActive           Boolean            @default(true)
+  deletedAt          DateTime?
+
+  memberships            TenantMembership[]
+  stores                 Store[]
+  products               Product[]
+  categories             Category[]
+  brands                 Brand[]
+  collections            Collection[]
+  tags                   Tag[]
+  attributes             Attribute[]
+  attributeValues        AttributeValue[]
+  productVariants        ProductVariant[]
+  productImages          ProductImage[]
+  customers              Customer[]
+  payments               Payment[]
+  paymentTransactions    PaymentTransaction[]
+  shipments              Shipment[]
+  orders                 Order[]
+  orderAddresses         OrderAddress[]
+  orderNotes             OrderNote[]
   storeShippingProviders StoreShippingProvider[]
-  shippingRates      ShippingRate[]
-  auditLogs          AuditLog[]
-  warehouses         Warehouse[]
-  inventory          Inventory[]
-  carrierSelectionRules CarrierSelectionRule[]
-  shippingPricingRules  ShippingPricingRule[]
-  courierAccounts    CourierAccount[]
-  inventoryReservations InventoryReservation[]
-  inventoryAdjustments  InventoryAdjustment[]
-  stockMovements        StockMovement[]
-  roles              Role[]
-  departments        Department[]
-  mediaFolders       MediaFolder[]
-  media              Media[]
-  teams              Team[]
-  invitations        TenantInvitation[]
-  coupons            Coupon[]
-  promotions         Promotion[]
-  
-  notificationTemplates NotificationTemplate[]
+  shippingRates          ShippingRate[]
+  auditLogs              AuditLog[]
+  warehouses             Warehouse[]
+  inventory              Inventory[]
+  carrierSelectionRules  CarrierSelectionRule[]
+  shippingPricingRules   ShippingPricingRule[]
+  courierAccounts        CourierAccount[]
+  inventoryReservations  InventoryReservation[]
+  inventoryAdjustments   InventoryAdjustment[]
+  stockMovements         StockMovement[]
+  roles                  Role[]
+  departments            Department[]
+  mediaFolders           MediaFolder[]
+  media                  Media[]
+  teams                  Team[]
+  invitations            TenantInvitation[]
+  coupons                Coupon[]
+  promotions             Promotion[]
+
+  notificationTemplates   NotificationTemplate[]
   notificationPreferences NotificationPreference[]
-  notifications         Notification[]
-  webhookEndpoints      WebhookEndpoint[]
-  eventLogs             EventLog[]
-  
-  workflows             Workflow[]
-  workflowExecutions    WorkflowExecution[]
+  notifications           Notification[]
+  webhookEndpoints        WebhookEndpoint[]
+  eventLogs               EventLog[]
+
+  workflows          Workflow[]
+  workflowExecutions WorkflowExecution[]
 
   // Accounting and Integration Settings
-  accountingPeriodDays Int      @default(-1)
-  baseCurrency         String   @default("DZD")
+  accountingPeriodDays Int    @default(-1)
+  baseCurrency         String @default("DZD")
   // taxConfigurations replaced by model relation
-  
-  integrationConnectors IntegrationConnector[]
+
+  integrationConnectors  IntegrationConnector[]
   integrationCredentials IntegrationCredential[]
-  marketingPixels      MarketingPixel[]
+  marketingPixels        MarketingPixel[]
 
   fiscalYears        FiscalYear[]
   accountingPeriods  AccountingPeriod[]
@@ -477,61 +475,63 @@ model Tenant {
   postingRules       PostingRule[]
   settlements        Settlement[]
 
-
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
   @@index([slug])
   @@index([isActive])
   @@map("tenants")
 }
 
 model User {
-  id              String   @id @default(uuid())
-  email           String   @unique
+  id              String    @id @default(uuid())
+  email           String    @unique
   passwordHash    String
   firstName       String
   lastName        String
   phone           String?
   avatarUrl       String?
   preferences     Json?
-  isSuperAdmin    Boolean  @default(false)
+  isSuperAdmin    Boolean   @default(false)
   emailVerifiedAt DateTime?
   lastLoginAt     DateTime?
   isActive        Boolean   @default(true)
   deletedAt       DateTime?
-  
+
   memberships     TenantMembership[]
   refreshSessions RefreshSession[]
   auditLogs       AuditLog[]
   authIdentities  AuthIdentity[]
 
-  roleAssignments MembershipRole[]   @relation("RoleAssigner")
-  invitationsSent TenantInvitation[] @relation("InvitationSender")
+  roleAssignments     MembershipRole[]   @relation("RoleAssigner")
+  invitationsSent     TenantInvitation[] @relation("InvitationSender")
   invitationsAccepted TenantInvitation[] @relation("InvitationAccepter")
-  invitationsRevoked TenantInvitation[] @relation("InvitationRevoker")
-  shipmentNotes      ShipmentNote[]
-  
+  invitationsRevoked  TenantInvitation[] @relation("InvitationRevoker")
+  shipmentNotes       ShipmentNote[]
+
   notificationPreferences NotificationPreference[]
-  notifications         Notification[]
+  notifications           Notification[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
   @@index([email])
   @@map("users")
 }
 
 model RefreshSession {
-  id         String    @id @default(uuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash  String    @unique
-  family     String
-  deviceInfo String?
-  ipAddress  String?
-  expiresAt  DateTime
-  revokedAt  DateTime?
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash      String    @unique
+  family         String
+  deviceInfo     String?
+  ipAddress      String?
+  expiresAt      DateTime
+  revokedAt      DateTime?
   lastActivityAt DateTime?
-  createdAt  DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+
   @@index([userId])
   @@index([family])
   @@index([expiresAt])
@@ -539,28 +539,29 @@ model RefreshSession {
 }
 
 model TenantMembership {
-  id        String     @id @default(uuid())
+  id        String   @id @default(uuid())
   userId    String
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tenantId  String
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  isActive  Boolean    @default(true)
-  joinedAt  DateTime   @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  isActive  Boolean  @default(true)
+  joinedAt  DateTime @default(now())
   invitedBy String?
 
-  roles             MembershipRole[]
-  teams             TeamMembership[]
-  storeAccess       UserStoreAccess[]
-  assignedOrders    Order[] @relation("OrderAssignee")
-  confirmedOrders   Order[] @relation("OrderConfirmer")
-  auditLogs         AuditLog[]
-  stockMovements        StockMovement[] @relation("MovementCreator")
+  roles                 MembershipRole[]
+  teams                 TeamMembership[]
+  storeAccess           UserStoreAccess[]
+  assignedOrders        Order[]                @relation("OrderAssignee")
+  confirmedOrders       Order[]                @relation("OrderConfirmer")
+  auditLogs             AuditLog[]
+  stockMovements        StockMovement[]        @relation("MovementCreator")
   inventoryReservations InventoryReservation[] @relation("ReservationCreator")
-  inventoryAdjustments  InventoryAdjustment[] @relation("AdjustmentCreator")
-  orderNotes        OrderNote[]
+  inventoryAdjustments  InventoryAdjustment[]  @relation("AdjustmentCreator")
+  orderNotes            OrderNote[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
   @@unique([userId, tenantId])
   @@index([userId])
   @@index([tenantId])
@@ -574,6 +575,7 @@ model UserStoreAccess {
   storeId      String
   store        Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
   createdAt    DateTime         @default(now())
+
   @@unique([membershipId, storeId])
   @@index([membershipId])
   @@index([storeId])
@@ -581,22 +583,22 @@ model UserStoreAccess {
 }
 
 model Store {
-  id          String  @id @default(uuid())
-  name        String
-  slug        String
-  description String?
-  logoUrl     String?
-  url         String?
-  settings    Json?
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
-  isActive  Boolean   @default(true)
-  deletedAt DateTime?
-  products Product[]
-  userAccess UserStoreAccess[]
-  orders   Order[]
-  nextOrderSeq Int @default(1000)
-  warehouses Warehouse[]
+  id                     String                  @id @default(uuid())
+  name                   String
+  slug                   String
+  description            String?
+  logoUrl                String?
+  url                    String?
+  settings               Json?
+  tenantId               String
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id])
+  isActive               Boolean                 @default(true)
+  deletedAt              DateTime?
+  products               Product[]
+  userAccess             UserStoreAccess[]
+  orders                 Order[]
+  nextOrderSeq           Int                     @default(1000)
+  warehouses             Warehouse[]
   storeShippingProviders StoreShippingProvider[]
   shippingRates          ShippingRate[]
   coupons                Coupon[]
@@ -605,45 +607,45 @@ model Store {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
   @@unique([tenantId, slug])
   @@index([tenantId])
   @@index([tenantId, isActive])
   @@map("stores")
 }
 
-
 // ============================================
 // PHASE 3: CATALOG & TAXONOMIES
 // ============================================
 
 model Category {
-  id          String   @id @default(uuid())
+  id          String     @id @default(uuid())
   name        String
   slug        String
   description String?
   parentId    String?
   parent      Category?  @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: SetNull)
   children    Category[] @relation("CategoryToCategory")
-  
-  metaTitle       String?
-  metaDescription String?
-  canonicalUrl    String?
-  ogTitle         String?
-  ogDescription   String?
-  ogImage         String?
-  twitterTitle    String?
-  twitterDescription String?
-  twitterImage    String?
 
-  tenantId    String
-  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  products    Product[]
+  metaTitle          String?
+  metaDescription    String?
+  canonicalUrl       String?
+  ogTitle            String?
+  ogDescription      String?
+  ogImage            String?
+  twitterTitle       String?
+  twitterDescription String?
+  twitterImage       String?
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  products              Product[]
   carrierSelectionRules CarrierSelectionRule[]
   shippingPricingRules  ShippingPricingRule[]
-  
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([tenantId, slug])
   @@index([tenantId])
@@ -652,19 +654,19 @@ model Category {
 }
 
 model Brand {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   name        String
   slug        String
   logoUrl     String?
   description String?
-  
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  products    Product[]
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([tenantId, slug])
   @@index([tenantId])
@@ -672,30 +674,30 @@ model Brand {
 }
 
 model Collection {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   name        String
   slug        String
   description String?
-  isSmart     Boolean  @default(false)
+  isSmart     Boolean @default(false)
   ruleSet     Json?
-  
-  metaTitle       String?
-  metaDescription String?
-  canonicalUrl    String?
-  ogTitle         String?
-  ogDescription   String?
-  ogImage         String?
-  twitterTitle    String?
+
+  metaTitle          String?
+  metaDescription    String?
+  canonicalUrl       String?
+  ogTitle            String?
+  ogDescription      String?
+  ogImage            String?
+  twitterTitle       String?
   twitterDescription String?
-  twitterImage    String?
+  twitterImage       String?
 
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  products    ProductCollection[]
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  products ProductCollection[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([tenantId, slug])
   @@index([tenantId])
@@ -703,17 +705,17 @@ model Collection {
 }
 
 model Tag {
-  id          String   @id @default(uuid())
-  name        String
-  slug        String
-  
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  products    ProductTag[]
+  id   String @id @default(uuid())
+  name String
+  slug String
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  products ProductTag[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([tenantId, slug])
   @@index([tenantId])
@@ -742,17 +744,17 @@ model ProductTag {
 }
 
 model Attribute {
-  id          String   @id @default(uuid())
-  name        String
-  type        String   @default("text") // text, color, boolean, number
-  
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  values      AttributeValue[]
+  id   String @id @default(uuid())
+  name String
+  type String @default("text") // text, color, boolean, number
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  values AttributeValue[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -764,15 +766,15 @@ model AttributeValue {
   attributeId String
   attribute   Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
   value       String
-  meta        String?   // For hex codes if type is color, etc.
-  
-  tenantId    String
-  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
+  meta        String? // For hex codes if type is color, etc.
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   variantLinks VariantAttributeValue[]
 
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([attributeId, value])
   @@index([tenantId])
@@ -790,49 +792,49 @@ model VariantAttributeValue {
 }
 
 model Product {
-  id          String  @id @default(uuid())
+  id          String            @id @default(uuid())
   name        String
   slug        String
   description String?
   visibility  ProductVisibility @default(DRAFT)
   publishedAt DateTime?
 
-  metaTitle       String?
-  metaDescription String?
-  canonicalUrl    String?
-  ogTitle         String?
-  ogDescription   String?
-  ogImage         String?
-  twitterTitle    String?
+  metaTitle          String?
+  metaDescription    String?
+  canonicalUrl       String?
+  ogTitle            String?
+  ogDescription      String?
+  ogImage            String?
+  twitterTitle       String?
   twitterDescription String?
-  twitterImage    String?
+  twitterImage       String?
 
-  metadata    Json?
-  
-  categoryId  String?
-  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  brandId     String?
-  brand       Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  metadata Json?
+
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  brandId    String?
+  brand      Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   storeId  String
   store    Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  
+
   collections ProductCollection[]
   tags        ProductTag[]
   variants    ProductVariant[]
-  
+
   featuredMediaId String?
-  featuredMedia   Media? @relation("ProductFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
+  featuredMedia   Media?         @relation("ProductFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
   productMedia    ProductMedia[]
-  images      ProductImage[]
-  orderItems  OrderItem[]
-  
+  images          ProductImage[]
+  orderItems      OrderItem[]
+
   deletedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
   @@unique([storeId, slug])
   @@index([tenantId])
   @@index([tenantId, storeId])
@@ -843,44 +845,44 @@ model Product {
 }
 
 model ProductVariant {
-  id          String  @id @default(uuid())
-  name        String?
-  sku         String?
-  barcode     String?
-  color       String?
-  size        String?
-  
-  price       Decimal @db.Decimal(10, 2)
+  id      String  @id @default(uuid())
+  name    String?
+  sku     String?
+  barcode String?
+  color   String?
+  size    String?
+
+  price          Decimal  @db.Decimal(10, 2)
   compareAtPrice Decimal? @db.Decimal(10, 2)
-  costPrice   Decimal? @db.Decimal(10, 2)
-  
-  weight      Decimal? @db.Decimal(8, 3)
-  width       Decimal? @db.Decimal(8, 2)
-  height      Decimal? @db.Decimal(8, 2)
-  length      Decimal? @db.Decimal(8, 2)
-  
-  isDigital        Boolean @default(false)
-  requiresShipping Boolean @default(true)
-  isSubscription   Boolean @default(false)
-  defaultLowStockThreshold Int @default(0)
-  
-  position    Int      @default(0)
-  isActive    Boolean  @default(true)
-  
-  productId   String
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  
+  costPrice      Decimal? @db.Decimal(10, 2)
+
+  weight Decimal? @db.Decimal(8, 3)
+  width  Decimal? @db.Decimal(8, 2)
+  height Decimal? @db.Decimal(8, 2)
+  length Decimal? @db.Decimal(8, 2)
+
+  isDigital                Boolean @default(false)
+  requiresShipping         Boolean @default(true)
+  isSubscription           Boolean @default(false)
+  defaultLowStockThreshold Int     @default(0)
+
+  position Int     @default(0)
+  isActive Boolean @default(true)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
   attributeValues VariantAttributeValue[]
-  images      ProductImage[]
-  inventory   Inventory[]
+  images          ProductImage[]
+  inventory       Inventory[]
   orderItems      OrderItem[]
   shipmentItems   ShipmentItem[]
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
   @@index([productId])
@@ -889,61 +891,60 @@ model ProductVariant {
 }
 
 model ProductImage {
-  id          String  @id @default(uuid())
-  url         String
-  altText     String?
-  position    Int      @default(0)
-  
-  productId   String
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  variantId   String?
-  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  id       String  @id @default(uuid())
+  url      String
+  altText  String?
+  position Int     @default(0)
+
+  productId String
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  tenantId  String
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([productId])
   @@index([variantId])
   @@index([tenantId])
   @@map("product_images")
 }
 
-
 model Customer {
-  id              String         @id @default(uuid())
-  tenantId        String
-  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  status          CustomerStatus @default(ACTIVE)
-  
-  firstName       String
-  lastName        String?
-  email           String?
-  phonePrimary    String
-  phoneSecondary  String?
-  
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  status CustomerStatus @default(ACTIVE)
+
+  firstName      String
+  lastName       String?
+  email          String?
+  phonePrimary   String
+  phoneSecondary String?
+
   // Statistics
-  totalSpent      Decimal        @default(0) @db.Decimal(10, 2)
-  orderCount      Int            @default(0)
-  successfulOrders Int           @default(0)
-  returnedOrders  Int            @default(0)
-  cancelledOrders Int            @default(0)
-  deliveryRate    Decimal        @default(0) @db.Decimal(5, 2)
-  lastOrderAt     DateTime?
-  
-  tags            Json?
-  notes           String?
-  
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  deletedAt       DateTime?
-  
-  orders          Order[]
-  addresses       CustomerAddress[]
-  couponUsages    CouponUsage[]
-  
+  totalSpent       Decimal   @default(0) @db.Decimal(10, 2)
+  orderCount       Int       @default(0)
+  successfulOrders Int       @default(0)
+  returnedOrders   Int       @default(0)
+  cancelledOrders  Int       @default(0)
+  deliveryRate     Decimal   @default(0) @db.Decimal(5, 2)
+  lastOrderAt      DateTime?
+
+  tags  Json?
+  notes String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  orders       Order[]
+  addresses    CustomerAddress[]
+  couponUsages CouponUsage[]
+
   @@unique([tenantId, phonePrimary])
   @@index([tenantId])
   @@index([tenantId, email])
@@ -951,85 +952,85 @@ model Customer {
 }
 
 model CustomerAddress {
-  id                   String   @id @default(uuid())
-  customerId           String
-  customer             Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  
-  label                String?  // e.g., "Home", "Office"
-  recipientName        String
-  phone                String?
-  address              String
-  
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  label         String? // e.g., "Home", "Office"
+  recipientName String
+  phone         String?
+  address       String
+
   wilayaId             String
-  wilaya               Wilaya   @relation(fields: [wilayaId], references: [id])
+  wilaya               Wilaya  @relation(fields: [wilayaId], references: [id])
   communeId            String?
   postalCode           String?
   deliveryInstructions String?
-  
-  isDefault            Boolean  @default(false)
-  
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-  
+
+  isDefault Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([customerId])
   @@map("customer_addresses")
 }
 
 model Order {
-  id          String      @id @default(uuid())
-  orderNumber String      @unique
-  status      OrderStatus @default(DRAFT)
+  id            String        @id @default(uuid())
+  orderNumber   String        @unique
+  status        OrderStatus   @default(DRAFT)
   paymentStatus PaymentStatus @default(UNPAID)
-  
+
   storeShippingProviderId String?
   storeShippingProvider   StoreShippingProvider? @relation(fields: [storeShippingProviderId], references: [id], onDelete: Restrict)
   deliveryType            DeliveryType?
-  
+
   // Financial Snapshot
-  subtotal    Decimal @db.Decimal(10, 2)
-  discount    Decimal @default(0) @db.Decimal(10, 2)
-  shippingCost Decimal @default(0) @db.Decimal(10, 2)
-  tax         Decimal @default(0) @db.Decimal(10, 2)
-  total       Decimal @db.Decimal(10, 2)
-  totalCost   Decimal? @db.Decimal(10, 2)
-  profit      Decimal? @db.Decimal(10, 2)
-  currency    String  @default("DZD")
-  
+  subtotal     Decimal  @db.Decimal(10, 2)
+  discount     Decimal  @default(0) @db.Decimal(10, 2)
+  shippingCost Decimal  @default(0) @db.Decimal(10, 2)
+  tax          Decimal  @default(0) @db.Decimal(10, 2)
+  total        Decimal  @db.Decimal(10, 2)
+  totalCost    Decimal? @db.Decimal(10, 2)
+  profit       Decimal? @db.Decimal(10, 2)
+  currency     String   @default("DZD")
+
   // Timestamps
-  confirmedAt   DateTime?
-  shippedAt     DateTime?
-  deliveredAt   DateTime?
-  returnedAt    DateTime?
-  cancelledAt   DateTime?
+  confirmedAt        DateTime?
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  returnedAt         DateTime?
+  cancelledAt        DateTime?
   cancellationReason String?
-  
+
   // Assignees
   assigneeId  String?
   assignee    TenantMembership? @relation("OrderAssignee", fields: [assigneeId], references: [id])
   confirmerId String?
   confirmer   TenantMembership? @relation("OrderConfirmer", fields: [confirmerId], references: [id])
-  
-  customerId String?
-  customer   Customer? @relation(fields: [customerId], references: [id])
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
-  storeId  String
-  store    Store  @relation(fields: [storeId], references: [id])
+
+  customerId  String?
+  customer    Customer?  @relation(fields: [customerId], references: [id])
+  tenantId    String
+  tenant      Tenant     @relation(fields: [tenantId], references: [id])
+  storeId     String
+  store       Store      @relation(fields: [storeId], references: [id])
   warehouseId String?
   warehouse   Warehouse? @relation(fields: [warehouseId], references: [id])
-  
-  source    String?
-  metadata  Json?
+
+  source            String?
+  metadata          Json?
   externalReference String?
-  
-  couponId String?
-  coupon   Coupon? @relation(fields: [couponId], references: [id])
+
+  couponId      String?
+  coupon        Coupon? @relation(fields: [couponId], references: [id])
   discountTotal Decimal @default(0) @db.Decimal(10, 2)
-  
+
   deletedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
   // Relations
 
   attribution OrderAttribution?
@@ -1042,7 +1043,7 @@ model Order {
   notes         OrderNote[]
   shipments     Shipment[]
   couponUsages  CouponUsage[]
-  
+
   @@index([tenantId])
   @@index([tenantId, status])
   @@index([tenantId, storeId])
@@ -1052,30 +1053,30 @@ model Order {
 }
 
 model Coupon {
-  id              String   @id @default(uuid())
-  code            String
-  description     String?
-  type            DiscountType
-  value           Decimal  @db.Decimal(10, 2)
-  minOrderAmount  Decimal? @db.Decimal(10, 2)
-  maxDiscount     Decimal? @db.Decimal(10, 2)
-  startDate       DateTime?
-  endDate         DateTime?
-  usageLimit      Int?
+  id               String       @id @default(uuid())
+  code             String
+  description      String?
+  type             DiscountType
+  value            Decimal      @db.Decimal(10, 2)
+  minOrderAmount   Decimal?     @db.Decimal(10, 2)
+  maxDiscount      Decimal?     @db.Decimal(10, 2)
+  startDate        DateTime?
+  endDate          DateTime?
+  usageLimit       Int?
   perCustomerLimit Int?
-  isActive        Boolean  @default(true)
-  
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  storeId         String?
-  store           Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  
-  usages          CouponUsage[]
-  orders          Order[]
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
+  isActive         Boolean      @default(true)
+
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId  String?
+  store    Store?  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  usages CouponUsage[]
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([tenantId, code])
   @@index([tenantId])
   @@index([storeId])
@@ -1083,15 +1084,15 @@ model Coupon {
 }
 
 model CouponUsage {
-  id        String   @id @default(uuid())
-  couponId  String
-  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
-  orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id         String    @id @default(uuid())
+  couponId   String
+  coupon     Coupon    @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  orderId    String
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   customerId String?
-  customer  Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  usedAt    DateTime @default(now())
-  
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  usedAt     DateTime  @default(now())
+
   @@index([couponId])
   @@index([orderId])
   @@index([customerId])
@@ -1099,120 +1100,120 @@ model CouponUsage {
 }
 
 model Promotion {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   name          String
   description   String?
-  type          String   // e.g. "CATEGORY_DISCOUNT", "BOGO", "CART_DISCOUNT"
-  configuration Json     // Flexible configuration
+  type          String // e.g. "CATEGORY_DISCOUNT", "BOGO", "CART_DISCOUNT"
+  configuration Json // Flexible configuration
   startDate     DateTime?
   endDate       DateTime?
-  isActive      Boolean  @default(true)
-  
-  tenantId      String
-  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  
+  isActive      Boolean   @default(true)
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([tenantId])
   @@map("promotions")
 }
 
 model OrderItem {
-  id        String @id @default(uuid())
-  orderId   String
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  id      String @id @default(uuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId        String?
+  product          Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
   productVariantId String?
   productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
-  
+
   // Snapshot
-  productName  String
-  variantName  String?
-  sku          String?
-  barcode      String?
-  quantity     Int
-  unitPrice    Decimal  @db.Decimal(10, 2)
-  costPrice    Decimal? @db.Decimal(10, 2)
-  totalPrice   Decimal  @db.Decimal(10, 2)
-  currency     String   @default("DZD")
-  
+  productName String
+  variantName String?
+  sku         String?
+  barcode     String?
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  costPrice   Decimal? @db.Decimal(10, 2)
+  totalPrice  Decimal  @db.Decimal(10, 2)
+  currency    String   @default("DZD")
+
   shipmentItems ShipmentItem[]
-  
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@index([orderId])
   @@map("order_items")
 }
 
-
 model OrderAddress {
-  id          String   @id @default(uuid())
-  orderId     String   @unique
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  customerName   String
-  customerPhone  String
-  customerPhoneRaw String
-  customerPhone2 String?
-  address        String
+  id       String @id @default(uuid())
+  orderId  String @unique
+  order    Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  customerName         String
+  customerPhone        String
+  customerPhoneRaw     String
+  customerPhone2       String?
+  address              String
   deliveryInstructions String?
-  
-  wilayaId    String
-  wilaya      Wilaya @relation(fields: [wilayaId], references: [id])
-  communeId   String?
-  postalCode  String?
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+
+  wilayaId   String
+  wilaya     Wilaya  @relation(fields: [wilayaId], references: [id])
+  communeId  String?
+  postalCode String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([tenantId])
   @@map("order_addresses")
 }
 
 model OrderNote {
-  id           String   @id @default(uuid())
+  id           String            @id @default(uuid())
   orderId      String
-  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
   tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   membershipId String?
   membership   TenantMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
-  
-  content      String
-  
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  
+
+  content String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([orderId])
   @@index([tenantId])
   @@map("order_notes")
 }
 
 model OrderStatusHistory {
-  id       String      @id @default(uuid())
-  orderId  String
-  order    Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id         String       @id @default(uuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
   fromStatus OrderStatus?
   toStatus   OrderStatus
   note       String?
   changedBy  String?
-  createdAt DateTime @default(now())
+  createdAt  DateTime     @default(now())
+
   @@index([orderId])
   @@map("order_status_history")
 }
 
 model AuditLog {
-  id           String   @id @default(uuid())
+  id           String            @id @default(uuid())
   tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  tenant       Tenant            @relation(fields: [tenantId], references: [id])
   userId       String?
-  user         User?    @relation(fields: [userId], references: [id])
+  user         User?             @relation(fields: [userId], references: [id])
   storeId      String?
   membershipId String?
   membership   TenantMembership? @relation(fields: [membershipId], references: [id])
@@ -1224,11 +1225,11 @@ model AuditLog {
   after        Json?
   metadata     Json?
   requestId    String?
-  success      Boolean  @default(true)
+  success      Boolean           @default(true)
   errorMessage String?
   ipAddress    String?
   userAgent    String?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime          @default(now())
 
   @@index([tenantId])
   @@index([tenantId, module])
@@ -1241,7 +1242,6 @@ model AuditLog {
 // ============================================
 // PHASE 5: INVENTORY & STOCK MOVEMENT
 // ============================================
-
 
 enum MovementType {
   RECEIVE
@@ -1280,28 +1280,28 @@ enum WarehouseType {
 }
 
 model Warehouse {
-  id          String   @id @default(uuid())
+  id          String        @id @default(uuid())
   tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
   name        String
   code        String
   type        WarehouseType @default(MAIN)
   description String?
   address     Json?
-  isActive    Boolean  @default(true)
-  isDefault   Boolean  @default(false)
+  isActive    Boolean       @default(true)
+  isDefault   Boolean       @default(false)
   storeId     String?
-  store       Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  
-  inventory   Inventory[]
-  orders      Order[]
-  shipments   Shipment[]
+  store       Store?        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  inventory             Inventory[]
+  orders                Order[]
+  shipments             Shipment[]
   carrierSelectionRules CarrierSelectionRule[]
   shippingPricingRules  ShippingPricingRule[]
-  courierAccounts CourierAccount[]
+  courierAccounts       CourierAccount[]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -1310,25 +1310,25 @@ model Warehouse {
 }
 
 model Inventory {
-  id               String   @id @default(uuid())
+  id               String         @id @default(uuid())
   tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  tenant           Tenant         @relation(fields: [tenantId], references: [id])
   warehouseId      String
-  warehouse        Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  warehouse        Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
   productVariantId String
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
-  
-  physicalStock    Int      @default(0)
-  reservedStock    Int      @default(0)
-  availableStock   Int      @default(0)
-  status           String   @default("OUT_OF_STOCK")
-  
-  stockMovements   StockMovement[]
-  reservations     InventoryReservation[]
-  adjustments      InventoryAdjustment[]
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  physicalStock  Int    @default(0)
+  reservedStock  Int    @default(0)
+  availableStock Int    @default(0)
+  status         String @default("OUT_OF_STOCK")
+
+  stockMovements StockMovement[]
+  reservations   InventoryReservation[]
+  adjustments    InventoryAdjustment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([warehouseId, productVariantId])
   @@index([tenantId])
@@ -1338,19 +1338,19 @@ model Inventory {
 }
 
 model StockMovement {
-  id               String   @id @default(uuid())
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id])
-  inventoryId      String
-  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  type             MovementType
-  quantity         Int
-  referenceId      String?
-  
+  id          String       @id @default(uuid())
+  tenantId    String
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  inventoryId String
+  inventory   Inventory    @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  type        MovementType
+  quantity    Int
+  referenceId String?
+
   createdByMembershipId String?
   createdByMembership   TenantMembership? @relation("MovementCreator", fields: [createdByMembershipId], references: [id])
 
-  createdAt        DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([tenantId])
   @@index([inventoryId])
@@ -1359,21 +1359,21 @@ model StockMovement {
 }
 
 model InventoryReservation {
-  id               String   @id @default(uuid())
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id])
-  inventoryId      String
-  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  quantity         Int
-  referenceId      String
-  isCommitted      Boolean  @default(false)
-  expiresAt        DateTime?
-  
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  quantity    Int
+  referenceId String
+  isCommitted Boolean   @default(false)
+  expiresAt   DateTime?
+
   createdByMembershipId String?
   createdByMembership   TenantMembership? @relation("ReservationCreator", fields: [createdByMembershipId], references: [id])
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([inventoryId])
@@ -1382,61 +1382,59 @@ model InventoryReservation {
 }
 
 model InventoryAdjustment {
-  id               String   @id @default(uuid())
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id])
-  inventoryId      String
-  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  reason           AdjustmentReason
-  quantityChange   Int
-  note             String?
-  
+  id             String           @id @default(uuid())
+  tenantId       String
+  tenant         Tenant           @relation(fields: [tenantId], references: [id])
+  inventoryId    String
+  inventory      Inventory        @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  reason         AdjustmentReason
+  quantityChange Int
+  note           String?
+
   createdByMembershipId String?
   createdByMembership   TenantMembership? @relation("AdjustmentCreator", fields: [createdByMembershipId], references: [id])
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([inventoryId])
   @@map("inventory_adjustments")
 }
 
-
-
 model Payment {
-  id                String   @id @default(uuid())
+  id                String               @id @default(uuid())
   tenantId          String
-  tenant            Tenant   @relation(fields: [tenantId], references: [id])
-  orderId           String   @unique
-  order             Order    @relation(fields: [orderId], references: [id])
-  currency          String   @default("DZD")
-  totalAmount       Decimal  @db.Decimal(10, 2)
-  capturedAmount    Decimal  @default(0) @db.Decimal(10, 2)
-  refundedAmount    Decimal  @default(0) @db.Decimal(10, 2)
-  netCapturedAmount Decimal  @default(0) @db.Decimal(10, 2)
-  outstandingAmount Decimal  @db.Decimal(10, 2)
-  status            PaymentStatus @default(UNPAID)
+  tenant            Tenant               @relation(fields: [tenantId], references: [id])
+  orderId           String               @unique
+  order             Order                @relation(fields: [orderId], references: [id])
+  currency          String               @default("DZD")
+  totalAmount       Decimal              @db.Decimal(10, 2)
+  capturedAmount    Decimal              @default(0) @db.Decimal(10, 2)
+  refundedAmount    Decimal              @default(0) @db.Decimal(10, 2)
+  netCapturedAmount Decimal              @default(0) @db.Decimal(10, 2)
+  outstandingAmount Decimal              @db.Decimal(10, 2)
+  status            PaymentStatus        @default(UNPAID)
   transactions      PaymentTransaction[]
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
 
   @@index([tenantId])
   @@map("payments")
 }
 
 model PaymentTransaction {
-  id              String   @id @default(uuid())
+  id              String               @id @default(uuid())
   tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  tenant          Tenant               @relation(fields: [tenantId], references: [id])
   paymentId       String
-  payment         Payment  @relation(fields: [paymentId], references: [id])
+  payment         Payment              @relation(fields: [paymentId], references: [id])
   type            TransactionType
   direction       TransactionDirection
   method          PaymentMethod
-  amount          Decimal  @db.Decimal(10, 2)
-  currency        String   @default("DZD")
-  exchangeRate    Decimal? @db.Decimal(10, 4)
+  amount          Decimal              @db.Decimal(10, 2)
+  currency        String               @default("DZD")
+  exchangeRate    Decimal?             @db.Decimal(10, 4)
   status          TransactionStatus
   idempotencyKey  String
   reference       String?
@@ -1445,9 +1443,9 @@ model PaymentTransaction {
   reason          String?
   notes           String?
   createdBy       String?
-  occurredAt      DateTime @default(now())
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  occurredAt      DateTime             @default(now())
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId])
@@ -1493,48 +1491,49 @@ enum InsuranceStatus {
 }
 
 model Shipment {
-  id                String   @id @default(uuid())
-  tenantId          String
-  tenant            Tenant   @relation(fields: [tenantId], references: [id])
-  orderId           String
-  order             Order    @relation(fields: [orderId], references: [id])
-  warehouseId       String
-  warehouse         Warehouse @relation(fields: [warehouseId], references: [id])
-  
-  providerId        String?
-  provider          ShipmentProvider? @relation(fields: [providerId], references: [id])
-  courierAccountId  String?
-  courierAccount    CourierAccount? @relation(fields: [courierAccountId], references: [id])
-  
-  status            ShipmentStatus @default(DRAFT)
-  
-  isCod             Boolean  @default(false)
-  codAmount         Decimal  @default(0) @db.Decimal(10, 2)
-  
-  insuredValue      Decimal? @db.Decimal(10, 2)
-  insuranceFee      Decimal? @db.Decimal(10, 2)
-  insuranceStatus   InsuranceStatus @default(UNINSURED)
-  
-  isArchived        Boolean  @default(false)
-  archivedAt        DateTime?
-  
-  manualOverrideBy      String?
-  manualOverrideReason  String?
-  overriddenAt          DateTime?
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id])
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
 
-  history           ShipmentStatusHistory[]
-  
-  packages          ShipmentPackage[]
-  items             ShipmentItem[]
-  addressSnapshot   ShipmentAddressSnapshot?
-  quoteSnapshot     ShippingQuoteSnapshot?
-  timelineEvents    ShipmentTimelineEvent[]
-  notes             ShipmentNote[]
-  sla               ShipmentSLA?
-  syncJobs          ShipmentSyncJob[]
+  providerId       String?
+  provider         ShipmentProvider? @relation(fields: [providerId], references: [id])
+  courierAccountId String?
+  courierAccount   CourierAccount?   @relation(fields: [courierAccountId], references: [id])
 
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  status ShipmentStatus @default(DRAFT)
+
+  isCod     Boolean @default(false)
+  codAmount Decimal @default(0) @db.Decimal(10, 2)
+
+  insuredValue    Decimal?        @db.Decimal(10, 2)
+  insuranceFee    Decimal?        @db.Decimal(10, 2)
+  insuranceStatus InsuranceStatus @default(UNINSURED)
+
+  isArchived Boolean   @default(false)
+  archivedAt DateTime?
+
+  manualOverrideBy     String?
+  manualOverrideReason String?
+  overriddenAt         DateTime?
+
+  history ShipmentStatusHistory[]
+
+  packages        ShipmentPackage[]
+  items           ShipmentItem[]
+  addressSnapshot ShipmentAddressSnapshot?
+  quoteSnapshot   ShippingQuoteSnapshot?
+  timelineEvents  ShipmentTimelineEvent[]
+  notes           ShipmentNote[]
+  sla             ShipmentSLA?
+  syncJobs        ShipmentSyncJob[]
+  label           ShippingLabel?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([orderId])
@@ -1544,18 +1543,18 @@ model Shipment {
 }
 
 model ShipmentStatusHistory {
-  id          String   @id @default(uuid())
-  shipmentId  String
-  shipment    Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  
-  status      ShipmentStatus
-  reason      String?
-  source      ShipmentSource
-  
-  reportedBy  String?
-  
-  occurredAt  DateTime @default(now())
-  createdAt   DateTime @default(now())
+  id         String   @id @default(uuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  status ShipmentStatus
+  reason String?
+  source ShipmentSource
+
+  reportedBy String?
+
+  occurredAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   @@index([shipmentId])
   @@map("shipment_status_history")
@@ -1575,11 +1574,11 @@ model ShipmentPackage {
   qrCode           String?
   labelUrl         String?
   trackingNumber   String?
-  
-  items            ShipmentItem[]
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+
+  items ShipmentItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([shipmentId, packageNumber])
   @@index([shipmentId])
@@ -1587,21 +1586,21 @@ model ShipmentPackage {
 }
 
 model ShipmentItem {
-  id                  String   @id @default(uuid())
-  shipmentId          String
-  shipment            Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  shipmentPackageId   String
-  shipmentPackage     ShipmentPackage @relation(fields: [shipmentPackageId], references: [id], onDelete: Cascade)
-  
-  orderItemId         String
-  orderItem           OrderItem @relation(fields: [orderItemId], references: [id])
-  productVariantId    String?
-  productVariant      ProductVariant? @relation(fields: [productVariantId], references: [id])
-  
+  id                String          @id @default(uuid())
+  shipmentId        String
+  shipment          Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  shipmentPackageId String
+  shipmentPackage   ShipmentPackage @relation(fields: [shipmentPackageId], references: [id], onDelete: Cascade)
+
+  orderItemId      String
+  orderItem        OrderItem       @relation(fields: [orderItemId], references: [id])
+  productVariantId String?
+  productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id])
+
   skuSnapshot         String
   productNameSnapshot String
   quantity            Int
-  
+
   @@index([shipmentId])
   @@index([shipmentPackageId])
   @@index([orderItemId])
@@ -1609,10 +1608,10 @@ model ShipmentItem {
 }
 
 model ShipmentAddressSnapshot {
-  id                   String   @id @default(uuid())
-  shipmentId           String   @unique
-  shipment             Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  
+  id         String   @id @default(uuid())
+  shipmentId String   @unique
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
   recipientName        String
   phone                String
   alternatePhone       String?
@@ -1623,8 +1622,8 @@ model ShipmentAddressSnapshot {
   gpsLatitude          Decimal? @db.Decimal(10, 7)
   gpsLongitude         Decimal? @db.Decimal(10, 7)
   deliveryInstructions String?
-  
-  createdAt            DateTime @default(now())
+
+  createdAt DateTime @default(now())
 
   @@index([shipmentId])
   @@map("shipment_address_snapshots")
@@ -1638,37 +1637,37 @@ enum PricingCalculationStrategy {
 }
 
 model CarrierSelectionRule {
-  id                 String   @id @default(uuid())
-  tenantId           String
-  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  name               String
-  priority           Int      @default(0)
-  enabled            Boolean  @default(true)
-  
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name     String
+  priority Int     @default(0)
+  enabled  Boolean @default(true)
+
   // Matching Criteria
   warehouseId        String?
   warehouse          Warehouse? @relation(fields: [warehouseId], references: [id])
   wilaya             String?
   commune            String?
   productCategoryId  String?
-  category           Category? @relation(fields: [productCategoryId], references: [id])
-  minWeight          Decimal? @db.Decimal(10, 3)
-  maxWeight          Decimal? @db.Decimal(10, 3)
-  volumetricWeight   Decimal? @db.Decimal(10, 3)
+  category           Category?  @relation(fields: [productCategoryId], references: [id])
+  minWeight          Decimal?   @db.Decimal(10, 3)
+  maxWeight          Decimal?   @db.Decimal(10, 3)
+  volumetricWeight   Decimal?   @db.Decimal(10, 3)
   isCod              Boolean?
   isExpress          Boolean?
   customerPreference String?
   providerId         String?
-  
+
   // Decision Criteria
-  providerPriority   Int?
+  providerPriority      Int?
   historicalSuccessRate Decimal? @db.Decimal(5, 2)
   historicalReturnRate  Decimal? @db.Decimal(5, 2)
-  slaWeight          Int?
-  manualPriority     Int?
-  
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  slaWeight             Int?
+  manualPriority        Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([tenantId, enabled])
@@ -1676,37 +1675,37 @@ model CarrierSelectionRule {
 }
 
 model ShippingPricingRule {
-  id                 String   @id @default(uuid())
-  tenantId           String
-  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  name               String
-  enabled            Boolean  @default(true)
-  priority           Int      @default(0)
-  
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name     String
+  enabled  Boolean @default(true)
+  priority Int     @default(0)
+
   // Conditions
-  providerId         String?
-  warehouseId        String?
-  warehouse          Warehouse? @relation(fields: [warehouseId], references: [id])
-  wilaya             String?
-  commune            String?
-  productCategoryId  String?
-  category           Category? @relation(fields: [productCategoryId], references: [id])
-  minWeight          Decimal? @db.Decimal(10, 3)
-  maxWeight          Decimal? @db.Decimal(10, 3)
-  volumetricWeight   Decimal? @db.Decimal(10, 3)
-  
+  providerId        String?
+  warehouseId       String?
+  warehouse         Warehouse? @relation(fields: [warehouseId], references: [id])
+  wilaya            String?
+  commune           String?
+  productCategoryId String?
+  category          Category?  @relation(fields: [productCategoryId], references: [id])
+  minWeight         Decimal?   @db.Decimal(10, 3)
+  maxWeight         Decimal?   @db.Decimal(10, 3)
+  volumetricWeight  Decimal?   @db.Decimal(10, 3)
+
   // Pricing
-  basePrice          Decimal  @default(0) @db.Decimal(10, 2)
-  codFee             Decimal  @default(0) @db.Decimal(10, 2)
-  insuranceFee       Decimal  @default(0) @db.Decimal(10, 2)
-  surcharge          Decimal  @default(0) @db.Decimal(10, 2)
-  fuelSurcharge      Decimal  @default(0) @db.Decimal(10, 2)
-  remoteAreaFee      Decimal  @default(0) @db.Decimal(10, 2)
-  
+  basePrice     Decimal @default(0) @db.Decimal(10, 2)
+  codFee        Decimal @default(0) @db.Decimal(10, 2)
+  insuranceFee  Decimal @default(0) @db.Decimal(10, 2)
+  surcharge     Decimal @default(0) @db.Decimal(10, 2)
+  fuelSurcharge Decimal @default(0) @db.Decimal(10, 2)
+  remoteAreaFee Decimal @default(0) @db.Decimal(10, 2)
+
   calculationStrategy PricingCalculationStrategy @default(FLAT)
-  
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([tenantId, enabled])
@@ -1714,28 +1713,28 @@ model ShippingPricingRule {
 }
 
 model ShippingQuoteSnapshot {
-  id                 String   @id @default(uuid())
-  shipmentId         String   @unique
-  shipment           Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  
-  providerId         String?
-  warehouseId        String?
-  pricingRuleId      String?
-  
-  currency           String   @default("DZD")
-  
-  weight             Decimal? @db.Decimal(10, 3)
-  volumetricWeight   Decimal? @db.Decimal(10, 3)
-  
-  basePrice          Decimal  @default(0) @db.Decimal(10, 2)
-  codFee             Decimal  @default(0) @db.Decimal(10, 2)
-  insuranceFee       Decimal  @default(0) @db.Decimal(10, 2)
-  fuelSurcharge      Decimal  @default(0) @db.Decimal(10, 2)
-  remoteAreaFee      Decimal  @default(0) @db.Decimal(10, 2)
-  discount           Decimal  @default(0) @db.Decimal(10, 2)
-  tax                Decimal  @default(0) @db.Decimal(10, 2)
-  finalPrice         Decimal  @db.Decimal(10, 2)
-  
+  id         String   @id @default(uuid())
+  shipmentId String   @unique
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  providerId    String?
+  warehouseId   String?
+  pricingRuleId String?
+
+  currency String @default("DZD")
+
+  weight           Decimal? @db.Decimal(10, 3)
+  volumetricWeight Decimal? @db.Decimal(10, 3)
+
+  basePrice     Decimal @default(0) @db.Decimal(10, 2)
+  codFee        Decimal @default(0) @db.Decimal(10, 2)
+  insuranceFee  Decimal @default(0) @db.Decimal(10, 2)
+  fuelSurcharge Decimal @default(0) @db.Decimal(10, 2)
+  remoteAreaFee Decimal @default(0) @db.Decimal(10, 2)
+  discount      Decimal @default(0) @db.Decimal(10, 2)
+  tax           Decimal @default(0) @db.Decimal(10, 2)
+  finalPrice    Decimal @db.Decimal(10, 2)
+
   calculatedAt       DateTime @default(now())
   pricingRuleVersion Int      @default(1)
 
@@ -1744,48 +1743,49 @@ model ShippingQuoteSnapshot {
 }
 
 model ShipmentProvider {
-  id               String   @id @default(uuid())
-  code             String   @unique
+  id               String  @id @default(uuid())
+  code             String  @unique
   name             String
   country          String
   website          String?
   apiBaseUrl       String?
   documentationUrl String?
-  enabled          Boolean  @default(true)
-  
-  capabilities     ProviderCapability?
-  accounts         CourierAccount[]
-  shipments        Shipment[]
-  syncJobs         ShipmentSyncJob[]
-  webhookLogs      WebhookDeliveryLog[]
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  enabled          Boolean @default(true)
+
+  capabilities ProviderCapability?
+  accounts     CourierAccount[]
+  shipments    Shipment[]
+  syncJobs     ShipmentSyncJob[]
+  webhookLogs  WebhookDeliveryLog[]
+  pickupPoints PickupPoint[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("shipment_providers")
 }
 
 model CourierAccount {
-  id               String   @id @default(uuid())
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  providerId       String
-  provider         ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  warehouseId      String?
-  warehouse        Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
-  
-  name             String
-  accountNumber    String?
+  id          String           @id @default(uuid())
+  tenantId    String
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  providerId  String
+  provider    ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  warehouseId String?
+  warehouse   Warehouse?       @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+
+  name           String
+  accountNumber  String?
   // Reserved for encrypted credentials. Encryption will be implemented in a future provider integration phase.
-  apiCredentials   String
-  enabled          Boolean  @default(true)
-  
-  shipments        Shipment[]
-  syncJobs         ShipmentSyncJob[]
-  webhookLogs      WebhookDeliveryLog[]
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  apiCredentials String
+  enabled        Boolean @default(true)
+
+  shipments   Shipment[]
+  syncJobs    ShipmentSyncJob[]
+  webhookLogs WebhookDeliveryLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([providerId])
@@ -1794,24 +1794,24 @@ model CourierAccount {
 }
 
 model ProviderCapability {
-  id                        String   @id @default(uuid())
-  providerId                String   @unique
-  provider                  ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  
-  supportsCOD               Boolean  @default(false)
-  supportsInsurance         Boolean  @default(false)
-  supportsInternational     Boolean  @default(false)
-  supportsBulkPickup        Boolean  @default(false)
-  supportsReverseLogistics  Boolean  @default(false)
-  supportsQRCode            Boolean  @default(false)
-  supportsExpress           Boolean  @default(false)
-  supportsScheduledDelivery Boolean  @default(false)
-  supportsMultiPackage      Boolean  @default(false)
-  supportsTrackingWebhook   Boolean  @default(false)
-  supportsLabelGeneration   Boolean  @default(false)
-  
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
+  id         String           @id @default(uuid())
+  providerId String           @unique
+  provider   ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  supportsCOD               Boolean @default(false)
+  supportsInsurance         Boolean @default(false)
+  supportsInternational     Boolean @default(false)
+  supportsBulkPickup        Boolean @default(false)
+  supportsReverseLogistics  Boolean @default(false)
+  supportsQRCode            Boolean @default(false)
+  supportsExpress           Boolean @default(false)
+  supportsScheduledDelivery Boolean @default(false)
+  supportsMultiPackage      Boolean @default(false)
+  supportsTrackingWebhook   Boolean @default(false)
+  supportsLabelGeneration   Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("provider_capabilities")
 }
@@ -1830,18 +1830,18 @@ enum ShipmentNoteType {
 }
 
 model ShipmentTimelineEvent {
-  id               String   @id @default(uuid())
-  shipmentId       String
-  shipment         Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  
-  status           ShipmentStatus
-  title            String
-  description      String?
-  providerEventId  String?
-  eventSource      TimelineEventSource
-  
-  occurredAt       DateTime
-  createdAt        DateTime @default(now())
+  id         String   @id @default(uuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  status          ShipmentStatus
+  title           String
+  description     String?
+  providerEventId String?
+  eventSource     TimelineEventSource
+
+  occurredAt DateTime
+  createdAt  DateTime @default(now())
 
   @@index([shipmentId])
   @@index([occurredAt])
@@ -1849,39 +1849,39 @@ model ShipmentTimelineEvent {
 }
 
 model ShipmentNote {
-  id               String   @id @default(uuid())
-  shipmentId       String
-  shipment         Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  
-  userId           String?
-  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  
-  type             ShipmentNoteType
-  note             String
-  isInternal       Boolean  @default(true)
-  
-  createdAt        DateTime @default(now())
+  id         String   @id @default(uuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  type       ShipmentNoteType
+  note       String
+  isInternal Boolean          @default(true)
+
+  createdAt DateTime @default(now())
 
   @@index([shipmentId])
   @@map("shipment_notes")
 }
 
 model ShipmentSLA {
-  id                 String   @id @default(uuid())
-  shipmentId         String   @unique
-  shipment           Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  
+  id         String   @id @default(uuid())
+  shipmentId String   @unique
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
   expectedPickupAt   DateTime?
   expectedDeliveryAt DateTime?
-  
-  actualPickupAt     DateTime?
-  actualDeliveryAt   DateTime?
-  
-  pickupBreached     Boolean  @default(false)
-  deliveryBreached   Boolean  @default(false)
-  
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+
+  actualPickupAt   DateTime?
+  actualDeliveryAt DateTime?
+
+  pickupBreached   Boolean @default(false)
+  deliveryBreached Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("shipment_slas")
 }
@@ -1903,31 +1903,31 @@ enum ShipmentSyncJobStatus {
 }
 
 model ShipmentSyncJob {
-  id               String   @id @default(uuid())
-  
-  shipmentId       String
-  shipment         Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  
-  providerId       String
-  provider         ShipmentProvider @relation(fields: [providerId], references: [id])
-  
-  accountId        String
-  account          CourierAccount @relation(fields: [accountId], references: [id])
-  
-  jobType          ShipmentSyncJobType
-  status           ShipmentSyncJobStatus @default(PENDING)
-  
-  attempts         Int      @default(0)
-  maxAttempts      Int      @default(3)
-  
-  lastError        String?  @db.Text
-  
-  nextRetryAt      DateTime?
-  startedAt        DateTime?
-  finishedAt       DateTime?
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id String @id @default(uuid())
+
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  providerId String
+  provider   ShipmentProvider @relation(fields: [providerId], references: [id])
+
+  accountId String
+  account   CourierAccount @relation(fields: [accountId], references: [id])
+
+  jobType ShipmentSyncJobType
+  status  ShipmentSyncJobStatus @default(PENDING)
+
+  attempts    Int @default(0)
+  maxAttempts Int @default(3)
+
+  lastError String? @db.Text
+
+  nextRetryAt DateTime?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([shipmentId])
   @@index([status, nextRetryAt])
@@ -1935,29 +1935,95 @@ model ShipmentSyncJob {
 }
 
 model WebhookDeliveryLog {
-  id               String   @id @default(uuid())
-  
-  providerId       String
-  provider         ShipmentProvider @relation(fields: [providerId], references: [id])
-  
-  accountId        String?
-  account          CourierAccount? @relation(fields: [accountId], references: [id])
-  
-  externalEventId  String?
-  eventType        String
-  
-  payload          Json
-  signature        String?
-  
-  processed        Boolean  @default(false)
-  processedAt      DateTime?
-  
-  receivedAt       DateTime @default(now())
-  createdAt        DateTime @default(now())
+  id String @id @default(uuid())
+
+  providerId String
+  provider   ShipmentProvider @relation(fields: [providerId], references: [id])
+
+  accountId String?
+  account   CourierAccount? @relation(fields: [accountId], references: [id])
+
+  externalEventId String?
+  eventType       String
+
+  payload       Json
+  signature     String?
+  correlationId String? @unique
+
+  processed   Boolean   @default(false)
+  processedAt DateTime?
+
+  receivedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   @@index([providerId, externalEventId])
   @@index([processed])
   @@map("webhook_delivery_logs")
+}
+
+model ShippingLabel {
+  id         String   @id @default(uuid())
+  shipmentId String   @unique
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  fileId          String
+  storageProvider String
+  mimeType        String  @default("application/pdf")
+  checksum        String?
+  fileSize        Int?
+
+  generatedAt DateTime  @default(now())
+  expiresAt   DateTime?
+
+  @@map("shipping_labels")
+}
+
+model PickupPoint {
+  id         String           @id @default(uuid())
+  providerId String
+  provider   ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  code    String
+  name    String
+  wilaya  String
+  commune String
+  address String?
+  lat     Decimal? @db.Decimal(10, 7)
+  lng     Decimal? @db.Decimal(10, 7)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([providerId, code])
+  @@map("pickup_points")
+}
+
+model RetryQueue {
+  id         String @id @default(uuid())
+  entityType String
+  entityId   String
+  action     String
+
+  payload Json
+
+  retryCount  Int      @default(0)
+  nextRetryAt DateTime
+
+  lastError        String?
+  lastHttpStatus   Int?
+  providerResponse Json?
+  correlationId    String?
+
+  status String @default("PENDING") // PENDING, FAILED, COMPLETED
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextRetryAt])
+  @@index([correlationId])
+  @@map("retry_queues")
 }
 
 enum MediaType {
@@ -1976,54 +2042,54 @@ enum StorageDriver {
 }
 
 model MediaFolder {
-  id        String        @id @default(uuid())
-  tenantId  String
-  name      String
-  parentId  String?
-  parent    MediaFolder?  @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children  MediaFolder[] @relation("FolderHierarchy")
-  
-  media     Media[]
-  
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id       String        @id @default(uuid())
+  tenantId String
+  name     String
+  parentId String?
+  parent   MediaFolder?  @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children MediaFolder[] @relation("FolderHierarchy")
 
-  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  
+  media Media[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, parentId, name])
   @@index([tenantId])
   @@map("media_folders")
 }
 
 model Media {
-  id             String        @id @default(uuid())
-  tenantId       String
-  folderId       String?
-  
-  filename       String
-  originalName   String
-  mimeType       String
-  size           Int
-  sha256         String
-  
-  path           String
-  storageDriver  StorageDriver @default(LOCAL)
-  
-  type           MediaType     @default(IMAGE)
-  altText        String?
-  width          Int?
-  height         Int?
-  metadata       Json?
-  
-  deletedAt      DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id       String  @id @default(uuid())
+  tenantId String
+  folderId String?
 
-  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  folder         MediaFolder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
-  products       ProductMedia[]
-  featuredIn     Product[]     @relation("ProductFeaturedMedia")
-  variants       MediaVariant[]
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int
+  sha256       String
+
+  path          String
+  storageDriver StorageDriver @default(LOCAL)
+
+  type     MediaType @default(IMAGE)
+  altText  String?
+  width    Int?
+  height   Int?
+  metadata Json?
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  folder     MediaFolder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  products   ProductMedia[]
+  featuredIn Product[]      @relation("ProductFeaturedMedia")
+  variants   MediaVariant[]
 
   @@index([tenantId, sha256])
   @@index([folderId])
@@ -2031,33 +2097,33 @@ model Media {
 }
 
 model MediaVariant {
-  id        String   @id @default(uuid())
-  mediaId   String
-  variant   String   
-  path      String
-  mimeType  String
-  width     Int?
-  height    Int?
-  size      Int
-  
+  id       String @id @default(uuid())
+  mediaId  String
+  variant  String
+  path     String
+  mimeType String
+  width    Int?
+  height   Int?
+  size     Int
+
   createdAt DateTime @default(now())
-  
-  media     Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
-  
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
   @@unique([mediaId, variant])
   @@index([mediaId])
   @@map("media_variants")
 }
 
 model ProductMedia {
-  id         String   @id @default(uuid())
-  productId  String
-  mediaId    String
-  position   Int      @default(0)
-  createdAt  DateTime @default(now())
+  id        String   @id @default(uuid())
+  productId String
+  mediaId   String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
 
-  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  media      Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  media   Media   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
   @@unique([productId, mediaId])
   @@index([productId])
@@ -2085,32 +2151,32 @@ enum NotificationDeliveryStatus {
 }
 
 model NotificationTemplate {
-  id          String   @id @default(uuid())
+  id          String              @id @default(uuid())
   tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  code        String   // e.g. "order.created"
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  code        String // e.g. "order.created"
   name        String
   description String?
   channel     NotificationChannel
-  
+
   // Content
-  subject     String?
-  body        String?
-  html        String?
-  
-  variables   Json?    // Array of required variables
-  language    String   @default("en")
-  
-  version     Int      @default(1)
-  isActive    Boolean  @default(true)
-  
-  deletedAt   DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  subject String?
+  body    String?
+  html    String?
+
+  variables Json? // Array of required variables
+  language  String @default("en")
+
+  version  Int     @default(1)
+  isActive Boolean @default(true)
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   // For versioning, we can self-reference
   previousVersionId String?
-  previousVersion   NotificationTemplate? @relation("TemplateVersions", fields: [previousVersionId], references: [id])
+  previousVersion   NotificationTemplate?  @relation("TemplateVersions", fields: [previousVersionId], references: [id])
   nextVersions      NotificationTemplate[] @relation("TemplateVersions")
 
   @@index([tenantId, code, channel, isActive])
@@ -2118,42 +2184,42 @@ model NotificationTemplate {
 }
 
 model NotificationPreference {
-  id          String   @id @default(uuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  channel     NotificationChannel
-  enabled     Boolean  @default(true)
-  
-  deletedAt   DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  channel NotificationChannel
+  enabled Boolean             @default(true)
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@unique([tenantId, userId, channel])
   @@map("notification_preferences")
 }
 
 model Notification {
-  id          String   @id @default(uuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  userId      String?
-  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  title       String
-  message     String
-  data        Json?
-  
-  eventId     String?  // Reference to the EventLog
-  event       EventLog? @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  
-  readAt      DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId   String?
+  user     User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  deliveries  NotificationDelivery[]
+  title   String
+  message String
+  data    Json?
+
+  eventId String? // Reference to the EventLog
+  event   EventLog? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  deliveries NotificationDelivery[]
 
   @@index([tenantId, userId])
   @@index([eventId])
@@ -2161,22 +2227,22 @@ model Notification {
 }
 
 model NotificationDelivery {
-  id              String   @id @default(uuid())
-  notificationId  String
-  notification    Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  
-  channel         NotificationChannel
-  status          NotificationDeliveryStatus @default(PENDING)
-  providerId      String?  // External ID (e.g. email provider message ID)
-  error           String?
-  
-  idempotencyKey  String?   @unique // Prevent duplicate delivery
-  attempts        Int       @default(0)
-  nextRetry       DateTime?
-  
-  sentAt          DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id             String       @id @default(uuid())
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  channel    NotificationChannel
+  status     NotificationDeliveryStatus @default(PENDING)
+  providerId String? // External ID (e.g. email provider message ID)
+  error      String?
+
+  idempotencyKey String?   @unique // Prevent duplicate delivery
+  attempts       Int       @default(0)
+  nextRetry      DateTime?
+
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([notificationId, channel])
   @@index([status])
@@ -2184,47 +2250,47 @@ model NotificationDelivery {
 }
 
 model WebhookEndpoint {
-  id          String   @id @default(uuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  url         String
-  secret      String   // For HMAC signing
-  description String?
-  isActive    Boolean  @default(true)
-  
-  events      Json     // Array of event names, e.g. ["order.created", "payment.captured"]
-  
-  deletedAt   DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  deliveries  WebhookDelivery[]
+  url         String
+  secret      String // For HMAC signing
+  description String?
+  isActive    Boolean @default(true)
+
+  events Json // Array of event names, e.g. ["order.created", "payment.captured"]
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  deliveries WebhookDelivery[]
 
   @@index([tenantId, isActive])
   @@map("webhook_endpoints")
 }
 
 model WebhookDelivery {
-  id                String   @id @default(uuid())
+  id                String          @id @default(uuid())
   webhookEndpointId String
   webhookEndpoint   WebhookEndpoint @relation(fields: [webhookEndpointId], references: [id], onDelete: Cascade)
-  
-  eventId           String
-  event             EventLog @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  
-  status            NotificationDeliveryStatus @default(PENDING)
-  statusCode        Int?
-  response          String?
-  error             String?
-  
-  idempotencyKey    String?  @unique // To prevent duplicate deliveries for same event + endpoint
-  duration          Int?     // milliseconds
-  attempts          Int      @default(0)
-  nextRetry         DateTime?
-  
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+
+  eventId String
+  event   EventLog @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  status     NotificationDeliveryStatus @default(PENDING)
+  statusCode Int?
+  response   String?
+  error      String?
+
+  idempotencyKey String?   @unique // To prevent duplicate deliveries for same event + endpoint
+  duration       Int? // milliseconds
+  attempts       Int       @default(0)
+  nextRetry      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([webhookEndpointId, status])
   @@index([eventId])
@@ -2232,18 +2298,18 @@ model WebhookDelivery {
 }
 
 model EventLog {
-  id          String   @id @default(uuid()) // Unique Event ID
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  eventName   String
-  eventVersion String  @default("1.0")
-  source      String
-  
-  payload     Json
-  metadata    Json?
-  
-  createdAt   DateTime @default(now())
+  id       String @id @default(uuid()) // Unique Event ID
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  eventName    String
+  eventVersion String @default("1.0")
+  source       String
+
+  payload  Json
+  metadata Json?
+
+  createdAt DateTime @default(now())
 
   webhookDeliveries WebhookDelivery[]
   notifications     Notification[]
@@ -2258,58 +2324,58 @@ model EventLog {
 // ============================================
 
 model Workflow {
-  id          String   @id @default(uuid())
+  id          String         @id @default(uuid())
   tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name        String
   description String?
   status      WorkflowStatus @default(DRAFT)
-  
+
   activeVersionId String?
   activeVersion   WorkflowVersion? @relation("ActiveWorkflowVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
-  
-  versions    WorkflowVersion[] @relation("WorkflowVersions")
-  executions  WorkflowExecution[]
 
-  deletedAt   DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  versions   WorkflowVersion[]   @relation("WorkflowVersions")
+  executions WorkflowExecution[]
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([tenantId])
   @@map("workflows")
 }
 
 model WorkflowVersion {
-  id          String   @id @default(uuid())
-  workflowId  String
-  workflow    Workflow @relation("WorkflowVersions", fields: [workflowId], references: [id], onDelete: Cascade)
-  version     Int      @default(1)
-  
-  status      WorkflowStatus @default(DRAFT)
-  
-  triggers    WorkflowTrigger[]
-  conditions  WorkflowCondition[]
-  actions     WorkflowAction[]
-  variables   WorkflowVariable[]
-  schedules   WorkflowSchedule[]
+  id         String   @id @default(uuid())
+  workflowId String
+  workflow   Workflow @relation("WorkflowVersions", fields: [workflowId], references: [id], onDelete: Cascade)
+  version    Int      @default(1)
+
+  status WorkflowStatus @default(DRAFT)
+
+  triggers   WorkflowTrigger[]
+  conditions WorkflowCondition[]
+  actions    WorkflowAction[]
+  variables  WorkflowVariable[]
+  schedules  WorkflowSchedule[]
 
   activeForWorkflows Workflow[] @relation("ActiveWorkflowVersion")
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([workflowId, version])
   @@map("workflow_versions")
 }
 
 model WorkflowTrigger {
-  id        String   @id @default(uuid())
+  id        String          @id @default(uuid())
   versionId String
   version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  type      String   // e.g. "order.created", "schedule"
-  config    Json?    // Trigger configuration
-  nextNodes Json?    // Array of next node IDs
-  
+  type      String // e.g. "order.created", "schedule"
+  config    Json? // Trigger configuration
+  nextNodes Json? // Array of next node IDs
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2318,19 +2384,19 @@ model WorkflowTrigger {
 }
 
 model WorkflowCondition {
-  id        String   @id @default(uuid())
+  id        String              @id @default(uuid())
   versionId String
-  version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  version   WorkflowVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
   parentId  String?
-  parent    WorkflowCondition? @relation("ConditionToCondition", fields: [parentId], references: [id], onDelete: Cascade)
+  parent    WorkflowCondition?  @relation("ConditionToCondition", fields: [parentId], references: [id], onDelete: Cascade)
   children  WorkflowCondition[] @relation("ConditionToCondition")
-  
-  type      String   // e.g. "AND", "OR", "Equals", "GreaterThan"
-  field     String?  // The variable path to check
-  operator  String?
-  value     Json?    // Value to compare against
 
-  nextNodes Json?    // Array of next node IDs or branch mappings (e.g. true: [id], false: [id])
+  type     String // e.g. "AND", "OR", "Equals", "GreaterThan"
+  field    String? // The variable path to check
+  operator String?
+  value    Json? // Value to compare against
+
+  nextNodes Json? // Array of next node IDs or branch mappings (e.g. true: [id], false: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2340,21 +2406,21 @@ model WorkflowCondition {
 }
 
 model WorkflowAction {
-  id        String   @id @default(uuid())
+  id        String          @id @default(uuid())
   versionId String
   version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  
-  type      String   // e.g. "SendEmail", "UpdateOrder", "Branch", "Delay", "Parallel"
-  config    Json     // Action configuration/mapping
-  
+
+  type   String // e.g. "SendEmail", "UpdateOrder", "Branch", "Delay", "Parallel"
+  config Json // Action configuration/mapping
+
   // Error handling config
   continueOnError Boolean @default(false)
   stopWorkflow    Boolean @default(false)
   retryCount      Int     @default(0)
   timeoutMs       Int?
-  
-  nextNodes Json?    // Array of next node IDs or branch mappings
-  
+
+  nextNodes Json? // Array of next node IDs or branch mappings
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2363,12 +2429,12 @@ model WorkflowAction {
 }
 
 model WorkflowVariable {
-  id        String   @id @default(uuid())
+  id        String          @id @default(uuid())
   versionId String
   version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  
-  name      String
-  type      String   // string, number, boolean, object
+
+  name         String
+  type         String // string, number, boolean, object
   defaultValue Json?
 
   createdAt DateTime @default(now())
@@ -2379,16 +2445,16 @@ model WorkflowVariable {
 }
 
 model WorkflowSchedule {
-  id        String   @id @default(uuid())
+  id        String          @id @default(uuid())
   versionId String
   version   WorkflowVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  
+
   cronExpression String
-  timezone       String @default("UTC")
+  timezone       String    @default("UTC")
   startDate      DateTime?
   endDate        DateTime?
   maxExecutions  Int?
-  
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2397,26 +2463,26 @@ model WorkflowSchedule {
 }
 
 model WorkflowExecution {
-  id          String   @id @default(uuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  workflowId  String
-  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  versionId   String?  // The version that was executed
-  
-  status      WorkflowExecutionStatus @default(PENDING)
-  context     Json     // Initial execution context/payload
-  state       Json?    // Current state (variables, etc)
-  
+  id         String   @id @default(uuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  versionId  String? // The version that was executed
+
+  status  WorkflowExecutionStatus @default(PENDING)
+  context Json // Initial execution context/payload
+  state   Json? // Current state (variables, etc)
+
   startedAt   DateTime?
   completedAt DateTime?
   error       String?
-  retryCount  Int      @default(0)
-  
-  steps       WorkflowExecutionStep[]
+  retryCount  Int       @default(0)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  steps WorkflowExecutionStep[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([workflowId])
@@ -2425,67 +2491,66 @@ model WorkflowExecution {
 }
 
 model WorkflowExecutionStep {
-  id          String   @id @default(uuid())
+  id          String            @id @default(uuid())
   executionId String
   execution   WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
-  
-  nodeId      String   // Reference to the Action/Condition/Trigger ID
-  type        String   // "TRIGGER", "CONDITION", "ACTION", "DELAY", "PARALLEL", "BRANCH", "MERGE", "SUB_WORKFLOW"
-  status      WorkflowExecutionStatus
-  
-  input       Json?
-  output      Json?
-  error       String?
-  
+
+  nodeId String // Reference to the Action/Condition/Trigger ID
+  type   String // "TRIGGER", "CONDITION", "ACTION", "DELAY", "PARALLEL", "BRANCH", "MERGE", "SUB_WORKFLOW"
+  status WorkflowExecutionStatus
+
+  input  Json?
+  output Json?
+  error  String?
+
   startedAt   DateTime?
   completedAt DateTime?
   durationMs  Int?
 
-  createdAt   DateTime @default(now())
-  
+  createdAt DateTime @default(now())
+
   @@index([executionId])
   @@index([nodeId])
   @@map("workflow_execution_steps")
 }
 
 model WorkflowTemplate {
-  id          String   @id @default(uuid())
-  isGlobal    Boolean  @default(false)
-  tenantId    String?  // Nullable ONLY if isGlobal is true
-  
+  id       String  @id @default(uuid())
+  isGlobal Boolean @default(false)
+  tenantId String? // Nullable ONLY if isGlobal is true
+
   name        String
   description String?
   category    String?
-  definition  Json     // The complete workflow definition (DAG)
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  definition  Json // The complete workflow definition (DAG)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([isGlobal])
   @@map("workflow_templates")
 }
 
-
 // ============================================
 // PHASE 18: INTEGRATION PLATFORM
 // ============================================
 
 model IntegrationConnector {
-  id          String   @id @default(uuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  provider    String   // meta, tiktok, ga4, telegram
-  status      String   @default("DISCONNECTED") // HEALTHY, WARNING, ERROR, DISCONNECTED
-  settings    Json?
-  metadata    Json?
-  
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider String // meta, tiktok, ga4, telegram
+  status   String @default("DISCONNECTED") // HEALTHY, WARNING, ERROR, DISCONNECTED
+  settings Json?
+  metadata Json?
+
   credentials IntegrationCredential[]
   logs        IntegrationLog[]
   syncJobs    IntegrationSyncJob[]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([tenantId, provider])
   @@index([tenantId])
@@ -2493,23 +2558,23 @@ model IntegrationConnector {
 }
 
 model IntegrationCredential {
-  id            String   @id @default(uuid())
-  tenantId      String
-  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  connectorId   String
-  connector     IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
-  
-  accountId     String?  // e.g. Business Manager ID or Ad Account ID
-  accountName   String?
-  accessToken   String   // Encrypted
-  refreshToken  String?  // Encrypted
-  expiresAt     DateTime?
-  scopes        String?
-  
-  metadata      Json?
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id          String               @id @default(uuid())
+  tenantId    String
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connectorId String
+  connector   IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  accountId    String? // e.g. Business Manager ID or Ad Account ID
+  accountName  String?
+  accessToken  String // Encrypted
+  refreshToken String? // Encrypted
+  expiresAt    DateTime?
+  scopes       String?
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([connectorId])
@@ -2517,19 +2582,19 @@ model IntegrationCredential {
 }
 
 model IntegrationSyncJob {
-  id            String   @id @default(uuid())
-  connectorId   String
-  connector     IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
-  
-  type          String   // FULL, INCREMENTAL
-  status        String   // PENDING, RUNNING, COMPLETED, FAILED
-  startedAt     DateTime?
-  completedAt   DateTime?
-  error         String?
-  metadata      Json?
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id          String               @id @default(uuid())
+  connectorId String
+  connector   IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  type        String // FULL, INCREMENTAL
+  status      String // PENDING, RUNNING, COMPLETED, FAILED
+  startedAt   DateTime?
+  completedAt DateTime?
+  error       String?
+  metadata    Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([connectorId])
   @@index([status])
@@ -2537,16 +2602,16 @@ model IntegrationSyncJob {
 }
 
 model IntegrationLog {
-  id            String   @id @default(uuid())
-  connectorId   String
-  connector     IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
-  
-  level         String   // INFO, WARN, ERROR
-  action        String   // AUTH, SYNC, WEBHOOK
-  message       String
-  payload       Json?
-  
-  createdAt     DateTime @default(now())
+  id          String               @id @default(uuid())
+  connectorId String
+  connector   IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  level   String // INFO, WARN, ERROR
+  action  String // AUTH, SYNC, WEBHOOK
+  message String
+  payload Json?
+
+  createdAt DateTime @default(now())
 
   @@index([connectorId])
   @@index([createdAt])
@@ -2566,13 +2631,13 @@ model MarketingCampaign {
   objective        String?
   budget           Decimal? @db.Decimal(10, 2)
   currency         String?
-  
-  rawPayloadId     String?
-  
-  adSets           MarketingAdSet[]
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+
+  rawPayloadId String?
+
+  adSets MarketingAdSet[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([provider])
   @@index([providerEntityId])
@@ -2580,21 +2645,21 @@ model MarketingCampaign {
 }
 
 model MarketingAdSet {
-  id               String   @id @default(uuid())
+  id               String            @id @default(uuid())
   campaignId       String
   campaign         MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   provider         String
-  providerEntityId String   @unique
+  providerEntityId String            @unique
   name             String
   status           String
-  budget           Decimal? @db.Decimal(10, 2)
-  
-  rawPayloadId     String?
-  
-  ads              MarketingAd[]
+  budget           Decimal?          @db.Decimal(10, 2)
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  rawPayloadId String?
+
+  ads MarketingAd[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([campaignId])
   @@index([providerEntityId])
@@ -2602,23 +2667,23 @@ model MarketingAdSet {
 }
 
 model MarketingAd {
-  id               String   @id @default(uuid())
+  id               String         @id @default(uuid())
   adSetId          String
   adSet            MarketingAdSet @relation(fields: [adSetId], references: [id], onDelete: Cascade)
   provider         String
-  providerEntityId String   @unique
+  providerEntityId String         @unique
   name             String
   status           String
-  
-  creativeId       String?
-  creative         MarketingCreative? @relation(fields: [creativeId], references: [id])
-  
-  rawPayloadId     String?
-  
-  spends           MarketingSpend[]
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  creativeId String?
+  creative   MarketingCreative? @relation(fields: [creativeId], references: [id])
+
+  rawPayloadId String?
+
+  spends MarketingSpend[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([adSetId])
   @@index([providerEntityId])
@@ -2626,60 +2691,60 @@ model MarketingAd {
 }
 
 model MarketingCreative {
-  id               String   @id @default(uuid())
+  id               String  @id @default(uuid())
   provider         String
-  providerEntityId String   @unique
+  providerEntityId String  @unique
   name             String?
   body             String?
   imageUrl         String?
   videoUrl         String?
   callToAction     String?
-  
-  ads              MarketingAd[]
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  ads MarketingAd[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([providerEntityId])
   @@map("marketing_creatives")
 }
 
 model MarketingSpend {
-  id               String   @id @default(uuid())
-  adId             String
-  ad               MarketingAd @relation(fields: [adId], references: [id], onDelete: Cascade)
-  date             DateTime @db.Date
-  
-  spend            Decimal  @default(0) @db.Decimal(10, 2)
-  impressions      Int      @default(0)
-  clicks           Int      @default(0)
-  reach            Int      @default(0)
-  frequency        Decimal  @default(0) @db.Decimal(10, 2)
-  currency         String
-  
-  purchases        Int      @default(0)
-  addsToCart       Int      @default(0)
-  checkouts        Int      @default(0)
-  landingPageViews Int      @default(0)
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id   String      @id @default(uuid())
+  adId String
+  ad   MarketingAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+  date DateTime    @db.Date
+
+  spend       Decimal @default(0) @db.Decimal(10, 2)
+  impressions Int     @default(0)
+  clicks      Int     @default(0)
+  reach       Int     @default(0)
+  frequency   Decimal @default(0) @db.Decimal(10, 2)
+  currency    String
+
+  purchases        Int @default(0)
+  addsToCart       Int @default(0)
+  checkouts        Int @default(0)
+  landingPageViews Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([adId, date])
   @@map("marketing_spends")
 }
 
 model MarketingConversion {
-  id               String   @id @default(uuid())
-  provider         String
-  eventName        String
-  eventId          String?
-  value            Decimal? @db.Decimal(10, 2)
-  currency         String?
-  
-  orderId          String? // Soft link to Order ID
-  
-  createdAt        DateTime @default(now())
+  id        String   @id @default(uuid())
+  provider  String
+  eventName String
+  eventId   String?
+  value     Decimal? @db.Decimal(10, 2)
+  currency  String?
+
+  orderId String? // Soft link to Order ID
+
+  createdAt DateTime @default(now())
 
   @@index([provider])
   @@index([orderId])
@@ -2687,34 +2752,34 @@ model MarketingConversion {
 }
 
 model MarketingAudience {
-  id               String   @id @default(uuid())
+  id               String  @id @default(uuid())
   provider         String
-  providerEntityId String   @unique
+  providerEntityId String  @unique
   name             String
   description      String?
   size             Int?
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("marketing_audiences")
 }
 
 model MarketingPixel {
-  id               String   @id @default(uuid())
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  storeId          String?
-  store            Store?   @relation(fields: [storeId], references: [id], onDelete: SetNull)
-  
-  provider         String
-  pixelId          String   // e.g. Meta Pixel ID
-  name             String
-  isActive         Boolean  @default(true)
-  settings         Json?
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId  String?
+  store    Store?  @relation(fields: [storeId], references: [id], onDelete: SetNull)
+
+  provider String
+  pixelId  String // e.g. Meta Pixel ID
+  name     String
+  isActive Boolean @default(true)
+  settings Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([storeId])
@@ -2726,34 +2791,34 @@ model MarketingPixel {
 // ============================================
 
 model OrderAttribution {
-  id               String   @id @default(uuid())
-  orderId          String   @unique
-  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  
-  campaignId       String?
-  campaignName     String?
-  adSetId          String?
-  adSetName        String?
-  adId             String?
-  adName           String?
-  pixelId          String?
-  
-  utmSource        String?
-  utmMedium        String?
-  utmCampaign      String?
-  utmTerm          String?
-  utmContent       String?
-  clickId          String?  // fbclid, ttclid, gclid
-  
-  source           String?
-  medium           String?
-  
+  id      String @id @default(uuid())
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  campaignId   String?
+  campaignName String?
+  adSetId      String?
+  adSetName    String?
+  adId         String?
+  adName       String?
+  pixelId      String?
+
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmTerm     String?
+  utmContent  String?
+  clickId     String? // fbclid, ttclid, gclid
+
+  source String?
+  medium String?
+
   attributionWindow String?
   estimatedRoas     Decimal? @db.Decimal(10, 2)
   actualRoas        Decimal? @db.Decimal(10, 2)
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([campaignId])
   @@index([adId])
@@ -2761,58 +2826,57 @@ model OrderAttribution {
 }
 
 model OrderFinancial {
-  id               String   @id @default(uuid())
-  orderId          String   @unique
-  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  
-  productCost      Decimal  @default(0) @db.Decimal(10, 2)
-  packagingCost    Decimal  @default(0) @db.Decimal(10, 2)
-  confirmationCost Decimal  @default(0) @db.Decimal(10, 2)
-  shippingCost     Decimal  @default(0) @db.Decimal(10, 2)
-  returnCost       Decimal  @default(0) @db.Decimal(10, 2)
-  advertisingCost  Decimal  @default(0) @db.Decimal(10, 2)
-  
-  discount         Decimal  @default(0) @db.Decimal(10, 2)
-  gatewayFees      Decimal  @default(0) @db.Decimal(10, 2)
-  taxes            Decimal  @default(0) @db.Decimal(10, 2)
-  refunds          Decimal  @default(0) @db.Decimal(10, 2)
-  
-  netProfit        Decimal  @default(0) @db.Decimal(10, 2)
-  grossProfit      Decimal  @default(0) @db.Decimal(10, 2)
-  marginPercentage Decimal  @default(0) @db.Decimal(10, 2)
+  id      String @id @default(uuid())
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productCost      Decimal @default(0) @db.Decimal(10, 2)
+  packagingCost    Decimal @default(0) @db.Decimal(10, 2)
+  confirmationCost Decimal @default(0) @db.Decimal(10, 2)
+  shippingCost     Decimal @default(0) @db.Decimal(10, 2)
+  returnCost       Decimal @default(0) @db.Decimal(10, 2)
+  advertisingCost  Decimal @default(0) @db.Decimal(10, 2)
+
+  discount    Decimal @default(0) @db.Decimal(10, 2)
+  gatewayFees Decimal @default(0) @db.Decimal(10, 2)
+  taxes       Decimal @default(0) @db.Decimal(10, 2)
+  refunds     Decimal @default(0) @db.Decimal(10, 2)
+
+  netProfit          Decimal @default(0) @db.Decimal(10, 2)
+  grossProfit        Decimal @default(0) @db.Decimal(10, 2)
+  marginPercentage   Decimal @default(0) @db.Decimal(10, 2)
   contributionMargin Decimal @default(0) @db.Decimal(10, 2)
-  
+
   originalCurrency String?
   exchangeRate     Decimal? @db.Decimal(10, 4)
   baseCurrency     String?
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([netProfit])
   @@map("order_financials")
 }
 
 model RecalculationAudit {
-  id               String   @id @default(uuid())
-  tenantId         String
-  
-  targetType       String   // ORDER, CAMPAIGN, STORE
-  targetId         String
-  
-  previousValues   Json
-  newValues        Json
-  reason           String?
-  userId           String?  // Who manually triggered it, if any
-  formulaVersion   String   @default("1.0")
-  
-  createdAt        DateTime @default(now())
+  id       String @id @default(uuid())
+  tenantId String
+
+  targetType String // ORDER, CAMPAIGN, STORE
+  targetId   String
+
+  previousValues Json
+  newValues      Json
+  reason         String?
+  userId         String? // Who manually triggered it, if any
+  formulaVersion String  @default("1.0")
+
+  createdAt DateTime @default(now())
 
   @@index([tenantId])
   @@index([targetId])
   @@map("recalculation_audits")
 }
-
 
 // ============================================
 // PHASE 19: FINANCIAL & ACCOUNTING SYSTEM
@@ -2856,23 +2920,23 @@ enum DocumentReferenceType {
 }
 
 model FiscalYear {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  name            String   // e.g., "FY-2026"
-  startDate       DateTime @db.Date
-  endDate         DateTime @db.Date
-  status          PeriodStatus @default(OPEN)
-  
-  openingBalances Json?    // Snapshot of opening balances
-  
-  periods         AccountingPeriod[]
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  deletedAt       DateTime?
+  name      String // e.g., "FY-2026"
+  startDate DateTime     @db.Date
+  endDate   DateTime     @db.Date
+  status    PeriodStatus @default(OPEN)
+
+  openingBalances Json? // Snapshot of opening balances
+
+  periods AccountingPeriod[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
@@ -2880,22 +2944,22 @@ model FiscalYear {
 }
 
 model AccountingPeriod {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  fiscalYearId    String
-  fiscalYear      FiscalYear @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
-  
-  name            String   // e.g., "July 2026"
-  startDate       DateTime @db.Date
-  endDate         DateTime @db.Date
-  status          PeriodStatus @default(OPEN)
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  deletedAt       DateTime?
+  fiscalYearId String
+  fiscalYear   FiscalYear @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
+
+  name      String // e.g., "July 2026"
+  startDate DateTime     @db.Date
+  endDate   DateTime     @db.Date
+  status    PeriodStatus @default(OPEN)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
 
   @@unique([fiscalYearId, name])
   @@index([tenantId, startDate, endDate])
@@ -2903,53 +2967,53 @@ model AccountingPeriod {
 }
 
 model CostCenter {
-  id          String   @id @default(uuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   name        String
-  code        String   // e.g., "MKTG", "WHSE"
+  code        String // e.g., "MKTG", "WHSE"
   description String?
-  isActive    Boolean  @default(true)
-  
+  isActive    Boolean @default(true)
+
   journalLines JournalLine[]
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  deletedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
 
   @@unique([tenantId, code])
   @@map("cost_centers")
 }
 
 model FinancialAccount {
-  id          String   @id @default(uuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   name        String
-  code        String   // e.g., "1000", "4000"
+  code        String // e.g., "1000", "4000"
   type        AccountType
   description String?
-  currency    String   @default("DZD")
-  isSystem    Boolean  @default(false)
-  
-  parentId    String?
-  parent      FinancialAccount? @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children    FinancialAccount[] @relation("AccountHierarchy")
+  currency    String      @default("DZD")
+  isSystem    Boolean     @default(false)
+
+  parentId String?
+  parent   FinancialAccount?  @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children FinancialAccount[] @relation("AccountHierarchy")
 
   // Denormalized running balance for fast reads. Should be re-computed against journal entries occasionally.
-  balance     Decimal  @default(0) @db.Decimal(15, 2)
-  
-  journalLines      JournalLine[]
-  snapshots         FinancialSnapshot[]
-  budgets           Budget[]
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  deletedAt   DateTime?
+  balance Decimal @default(0) @db.Decimal(15, 2)
+
+  journalLines JournalLine[]
+  snapshots    FinancialSnapshot[]
+  budgets      Budget[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
 
   @@unique([tenantId, code])
   @@index([tenantId, type])
@@ -2958,32 +3022,32 @@ model FinancialAccount {
 }
 
 model JournalEntry {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  journalNumber   String   // e.g., "JV-2026-000001"
-  date            DateTime @db.Date
-  description     String?
-  status          JournalStatus @default(DRAFT)
-  
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  journalNumber String // e.g., "JV-2026-000001"
+  date          DateTime      @db.Date
+  description   String?
+  status        JournalStatus @default(DRAFT)
+
   referenceType   DocumentReferenceType @default(UNKNOWN)
-  referenceId     String?  // The ID of the related order, invoice, or spend
-  referenceNumber String?  // Human readable ref e.g., "INV-001"
-  
-  sourceCurrency  String   @default("DZD")
-  baseCurrency    String   @default("DZD")
-  exchangeRate    Decimal  @default(1) @db.Decimal(15, 6)
-  
-  lines           JournalLine[]
-  
-  createdBy       String?
-  approvedBy      String?
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  deletedAt       DateTime? // Soft delete for Draft/Voided only. Posted entries can never be deleted.
+  referenceId     String? // The ID of the related order, invoice, or spend
+  referenceNumber String? // Human readable ref e.g., "INV-001"
+
+  sourceCurrency String  @default("DZD")
+  baseCurrency   String  @default("DZD")
+  exchangeRate   Decimal @default(1) @db.Decimal(15, 6)
+
+  lines JournalLine[]
+
+  createdBy  String?
+  approvedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime? // Soft delete for Draft/Voided only. Posted entries can never be deleted.
 
   @@unique([tenantId, journalNumber])
   @@index([tenantId, date])
@@ -2993,32 +3057,32 @@ model JournalEntry {
 }
 
 model JournalLine {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  entryId         String
-  entry           JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  
-  accountId       String
-  account         FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  
-  debit           Decimal  @default(0) @db.Decimal(15, 2)
-  credit          Decimal  @default(0) @db.Decimal(15, 2)
-  description     String?
-  
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  entryId String
+  entry   JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  accountId String
+  account   FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  debit       Decimal @default(0) @db.Decimal(15, 2)
+  credit      Decimal @default(0) @db.Decimal(15, 2)
+  description String?
+
   // Financial Dimensions (Optional)
-  costCenterId    String?
-  costCenter      CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
-  storeId         String?  // Relates to Store
-  brandId         String?  // Relates to Brand
-  departmentId    String?  // Relates to Department
-  projectId       String?  // For future project tracking
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  deletedAt       DateTime?
+  costCenterId String?
+  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  storeId      String? // Relates to Store
+  brandId      String? // Relates to Brand
+  departmentId String? // Relates to Department
+  projectId    String? // For future project tracking
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
 
   @@index([tenantId, accountId])
   @@index([tenantId, entryId])
@@ -3027,43 +3091,43 @@ model JournalLine {
 }
 
 model ExchangeRate {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  fromCurrency    String
-  toCurrency      String
-  rate            Decimal  @db.Decimal(15, 6)
-  
-  validFrom       DateTime @db.Date
-  validTo         DateTime? @db.Date
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  fromCurrency String
+  toCurrency   String
+  rate         Decimal @db.Decimal(15, 6)
+
+  validFrom DateTime  @db.Date
+  validTo   DateTime? @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId, fromCurrency, toCurrency, validFrom])
   @@map("exchange_rates")
 }
 
 model FinancialSnapshot {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  accountId       String
-  account         FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  
-  periodId        String?  // If tied to an AccountingPeriod
-  snapshotDate    DateTime @db.Date
-  
-  type            String   @default("DAILY") // DAILY, WEEKLY, MONTHLY, PERIOD_END
-  
-  openingBalance  Decimal  @default(0) @db.Decimal(15, 2)
-  closingBalance  Decimal  @default(0) @db.Decimal(15, 2)
-  totalDebits     Decimal  @default(0) @db.Decimal(15, 2)
-  totalCredits    Decimal  @default(0) @db.Decimal(15, 2)
-  
-  createdAt       DateTime @default(now())
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  accountId String
+  account   FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  periodId     String? // If tied to an AccountingPeriod
+  snapshotDate DateTime @db.Date
+
+  type String @default("DAILY") // DAILY, WEEKLY, MONTHLY, PERIOD_END
+
+  openingBalance Decimal @default(0) @db.Decimal(15, 2)
+  closingBalance Decimal @default(0) @db.Decimal(15, 2)
+  totalDebits    Decimal @default(0) @db.Decimal(15, 2)
+  totalCredits   Decimal @default(0) @db.Decimal(15, 2)
+
+  createdAt DateTime @default(now())
 
   @@index([tenantId, accountId, snapshotDate])
   @@index([tenantId, type, snapshotDate])
@@ -3071,80 +3135,80 @@ model FinancialSnapshot {
 }
 
 model Budget {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  accountId       String
-  account         FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  
-  periodId        String   // Link to AccountingPeriod or FiscalYear
-  amount          Decimal  @default(0) @db.Decimal(15, 2)
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  accountId String
+  account   FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  periodId String // Link to AccountingPeriod or FiscalYear
+  amount   Decimal @default(0) @db.Decimal(15, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId, accountId, periodId])
   @@map("budgets")
 }
 
 model TaxConfiguration {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  name            String   // e.g., "TVA 19%"
-  type            String   @default("TVA") // TVA, VAT, GST, SALES_TAX
-  rate            Decimal  @db.Decimal(5, 4) // e.g., 0.1900
-  isCompound      Boolean  @default(false)
-  appliesTo       String   @default("ALL") // ALL, PRODUCTS, SHIPPING
-  isActive        Boolean  @default(true)
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  name       String // e.g., "TVA 19%"
+  type       String  @default("TVA") // TVA, VAT, GST, SALES_TAX
+  rate       Decimal @db.Decimal(5, 4) // e.g., 0.1900
+  isCompound Boolean @default(false)
+  appliesTo  String  @default("ALL") // ALL, PRODUCTS, SHIPPING
+  isActive   Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId, isActive])
   @@map("tax_configurations")
 }
 
 model PostingRule {
-  id              String   @id @default(uuid())
-  tenantId        String?  // null if it's a global system default
-  tenant          Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  name            String
-  code            String   @unique // e.g., "ORDER_DELIVERED"
-  description     String?
-  isActive        Boolean  @default(true)
-  
+  id       String  @id @default(uuid())
+  tenantId String? // null if it's a global system default
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  name        String
+  code        String  @unique // e.g., "ORDER_DELIVERED"
+  description String?
+  isActive    Boolean @default(true)
+
   // JSON array defining the mapping for JournalLines.
   // Example: [{ accountCode: "1000", action: "DEBIT", amountSource: "total" }, { accountCode: "4000", action: "CREDIT", amountSource: "total" }]
-  mapping         Json
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  mapping Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("posting_rules")
 }
 
 model Settlement {
-  id              String   @id @default(uuid())
-  tenantId        String
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  entityType      String   // SHIPPING_COMPANY, META, TIKTOK, SUPPLIER, EMPLOYEE
-  entityId        String   // ID of the entity
-  amount          Decimal  @db.Decimal(15, 2)
-  currency        String   @default("DZD")
-  status          String   @default("PENDING") // PENDING, COMPLETED, FAILED
-  reference       String?
-  
-  date            DateTime @db.Date
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  deletedAt       DateTime?
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  entityType String // SHIPPING_COMPANY, META, TIKTOK, SUPPLIER, EMPLOYEE
+  entityId   String // ID of the entity
+  amount     Decimal @db.Decimal(15, 2)
+  currency   String  @default("DZD")
+  status     String  @default("PENDING") // PENDING, COMPLETED, FAILED
+  reference  String?
+
+  date DateTime @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
 
   @@index([tenantId, entityType])
   @@index([tenantId, date])

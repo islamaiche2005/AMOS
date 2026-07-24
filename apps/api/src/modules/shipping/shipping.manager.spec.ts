@@ -8,6 +8,9 @@ import { YalidineProvider } from './providers/yalidine.provider';
 import { ZRExpressProvider } from './providers/zr-express.provider';
 import { NoestProvider } from './providers/noest.provider';
 import { MaystroProvider } from './providers/maystro.provider';
+import { DhdProvider } from './providers/dhd.provider';
+import { EmsProvider } from './providers/ems.provider';
+import { SHIPPING_PROVIDERS } from './shipping-provider.registry';
 import { ConfigService } from '@nestjs/config';
 import { BadRequestException } from '@nestjs/common';
 import { ProviderStatus } from './interfaces/shipping-provider.interface';
@@ -27,7 +30,23 @@ describe('ShippingManager', () => {
         ZRExpressProvider,
         NoestProvider,
         MaystroProvider,
+        DhdProvider,
+        EmsProvider,
         ProviderConfigurationResolver,
+        {
+          provide: SHIPPING_PROVIDERS,
+          useFactory: (...providers: any[]) => providers,
+          inject: [
+            MockShippingProvider,
+            EcotrackProvider,
+            YalidineProvider,
+            ZRExpressProvider,
+            NoestProvider,
+            MaystroProvider,
+            DhdProvider,
+            EmsProvider,
+          ],
+        },
         {
           provide: ConfigService,
           useValue: {

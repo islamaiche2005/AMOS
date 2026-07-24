@@ -1,0 +1,2 @@
+// Inject ENCRYPTION_KEY for E2E tests
+process.env.ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';

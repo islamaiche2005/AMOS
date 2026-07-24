@@ -4,7 +4,7 @@ import { FlatRateCalculator } from './calculators/flat-rate.calculator';
 import { WilayaCalculator } from './calculators/wilaya.calculator';
 
 @Injectable()
-export class ShippingEngine {
+export class ShippingRateEngine {
   private calculators: Map<string, ShippingCalculator> = new Map();
 
   constructor(

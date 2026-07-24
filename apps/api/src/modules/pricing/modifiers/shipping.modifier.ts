@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PricingModifier } from '../pipeline/pricing-modifier.interface';
 import { PricingContext } from '../pipeline/pricing-context';
-import { ShippingEngine } from '../../shipping/shipping.engine';
+import { ShippingRateEngine } from '../../shipping/shipping-rate.engine';
 
 @Injectable()
 export class ShippingModifier implements PricingModifier {
   name = 'ShippingModifier';
   order = 30;
 
-  constructor(private readonly shippingEngine: ShippingEngine) {}
+  constructor(private readonly shippingEngine: ShippingRateEngine) {}
 
   async apply(context: PricingContext): Promise<PricingContext> {
     // If shipping is already set to 0 (e.g. by FREE_SHIPPING coupon), or no method provided

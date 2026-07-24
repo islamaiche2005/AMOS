@@ -1,30 +1,45 @@
-import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { FlatRateCalculator } from './calculators/flat-rate.calculator';
-import { WilayaCalculator } from './calculators/wilaya.calculator';
-import { ShippingEngine } from './shipping.engine';
+import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
+import { FlatRateCalculator } from "./calculators/flat-rate.calculator";
+import { WilayaCalculator } from "./calculators/wilaya.calculator";
+import { ShippingRateEngine } from "./shipping-rate.engine";
 
 // Delivery Engine
-import { MockShippingProvider } from './providers/mock-shipping.provider';
-import { EcotrackProvider } from './providers/ecotrack.provider';
-import { YalidineProvider } from './providers/yalidine.provider';
-import { ZRExpressProvider } from './providers/zr-express.provider';
-import { NoestProvider } from './providers/noest.provider';
-import { MaystroProvider } from './providers/maystro.provider';
-import { ShippingProviderRegistry } from './shipping-provider.registry';
-import { ProviderConfigurationResolver } from './provider-configuration.resolver';
-import { ShippingManager } from './shipping.manager';
-import { ShipmentsService } from './shipments.service';
-import { ShipmentsController } from './shipments.controller';
+import { MockShippingProvider } from "./providers/mock-shipping.provider";
+import { EcotrackProvider } from "./providers/ecotrack.provider";
+import { YalidineProvider } from "./providers/yalidine.provider";
+import { ZRExpressProvider } from "./providers/zr-express.provider";
+import { NoestProvider } from "./providers/noest.provider";
+import { MaystroProvider } from "./providers/maystro.provider";
+import { DhdProvider } from "./providers/dhd.provider";
+import { EmsProvider } from "./providers/ems.provider";
+import {
+  ShippingProviderRegistry,
+  SHIPPING_PROVIDERS,
+} from "./shipping-provider.registry";
+import { WebhookController } from "./webhooks/webhook.controller";
+import { WebhookService } from "./webhooks/webhook.service";
+import { RetryEngineService } from "./retry-engine.service";
+import { RetryEngineProcessor } from "./retry-engine.processor";
+import { BullModule } from "@nestjs/bullmq";
+import { ProviderConfigurationResolver } from "./provider-configuration.resolver";
+import { ShippingManager } from "./shipping.manager";
+import { ShipmentsService } from "./shipments.service";
+import { ShipmentsController } from "./shipments.controller";
 
 @Module({
-  imports: [ConfigModule],
-  controllers: [ShipmentsController],
+  imports: [
+    ConfigModule,
+    BullModule.registerQueue({
+      name: "shipping-retries",
+    }),
+  ],
+  controllers: [ShipmentsController, WebhookController],
   providers: [
-    FlatRateCalculator, 
-    WilayaCalculator, 
-    ShippingEngine,
-    
+    FlatRateCalculator,
+    WilayaCalculator,
+    ShippingRateEngine,
+
     // Delivery Engine
     MockShippingProvider,
     EcotrackProvider,
@@ -32,11 +47,36 @@ import { ShipmentsController } from './shipments.controller';
     ZRExpressProvider,
     NoestProvider,
     MaystroProvider,
+    DhdProvider,
+    EmsProvider,
+
+    {
+      provide: SHIPPING_PROVIDERS,
+      useFactory: (...providers: any[]) => providers,
+      inject: [
+        MockShippingProvider,
+        EcotrackProvider,
+        YalidineProvider,
+        ZRExpressProvider,
+        NoestProvider,
+        MaystroProvider,
+        DhdProvider,
+        EmsProvider,
+      ],
+    },
     ShippingProviderRegistry,
     ProviderConfigurationResolver,
     ShippingManager,
     ShipmentsService,
+    WebhookService,
+    RetryEngineService,
+    RetryEngineProcessor,
   ],
-  exports: [ShippingEngine, ShipmentsService, ShippingManager],
+  exports: [
+    ShippingRateEngine,
+    ShipmentsService,
+    ShippingManager,
+    RetryEngineService,
+  ],
 })
 export class ShippingModule {}

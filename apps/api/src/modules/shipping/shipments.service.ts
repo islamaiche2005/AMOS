@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ShippingManager } from './shipping.manager';
 import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
 import { AuditService } from '../audit/audit.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class ShipmentsService {
@@ -12,6 +13,7 @@ export class ShipmentsService {
     private readonly prisma: PrismaService,
     private readonly manager: ShippingManager,
     private readonly auditService: AuditService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async createShipmentForOrder(tenantId: string, userId: string, orderId: string, requestedProviderId?: string) {
@@ -163,6 +165,17 @@ export class ShipmentsService {
         entityId: shipment.id,
         metadata: { fromStatus: shipment.status, toStatus: internalStatus },
       });
+
+      // Phase 20: Event-Driven Finance Integration
+      if (internalStatus === 'DELIVERED') {
+        this.eventEmitter.emit('shipment.delivered', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+      } else if (internalStatus === 'RETURNED') {
+        this.eventEmitter.emit('shipment.returned', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+      } else if (internalStatus === 'CANCELLED') {
+        this.eventEmitter.emit('shipment.cancelled', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+      } else if (internalStatus === 'DELIVERY_FAILED') {
+        this.eventEmitter.emit('shipment.failed', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+      }
     }
 
     return { status: internalStatus };

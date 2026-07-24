@@ -1,33 +1,22 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Inject } from '@nestjs/common';
 import { ShippingProvider, ProviderMetadata } from './interfaces/shipping-provider.interface';
-import { MockShippingProvider } from './providers/mock-shipping.provider';
-import { EcotrackProvider } from './providers/ecotrack.provider';
-import { YalidineProvider } from './providers/yalidine.provider';
-import { ZRExpressProvider } from './providers/zr-express.provider';
-import { NoestProvider } from './providers/noest.provider';
-import { MaystroProvider } from './providers/maystro.provider';
+
+export const SHIPPING_PROVIDERS = 'SHIPPING_PROVIDERS';
+
 @Injectable()
 export class ShippingProviderRegistry {
   private readonly logger = new Logger(ShippingProviderRegistry.name);
   private providers = new Map<string, ShippingProvider>();
 
   constructor(
-    private readonly mockProvider: MockShippingProvider,
-    private readonly ecotrackProvider: EcotrackProvider,
-    private readonly yalidineProvider: YalidineProvider,
-    private readonly zrExpressProvider: ZRExpressProvider,
-    private readonly noestProvider: NoestProvider,
-    private readonly maystroProvider: MaystroProvider,
+    @Inject(SHIPPING_PROVIDERS) providerList: ShippingProvider[]
   ) {
-    this.registerProvider(this.mockProvider);
-    this.registerProvider(this.ecotrackProvider);
-    this.registerProvider(this.yalidineProvider);
-    this.registerProvider(this.zrExpressProvider);
-    this.registerProvider(this.noestProvider);
-    this.registerProvider(this.maystroProvider);
+    for (const provider of providerList) {
+      this.registerProvider(provider);
+    }
   }
 
-  private registerProvider(provider: ShippingProvider) {
+  public registerProvider(provider: ShippingProvider) {
     this.providers.set(provider.providerId, provider);
     this.logger.log(`Registered Shipping Provider: ${provider.providerId}`);
   }

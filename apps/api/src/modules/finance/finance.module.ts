@@ -8,6 +8,7 @@ import { AccountingEventDispatcher } from './services/accounting-event-dispatche
 import { AccountsController } from './controllers/accounts.controller';
 import { LedgerController } from './controllers/ledger.controller';
 import { ReportsController } from './controllers/reports.controller';
+import { ShippingEventListener } from './listeners/shipping-event.listener';
 
 @Module({
   imports: [],
@@ -23,6 +24,7 @@ import { ReportsController } from './controllers/reports.controller';
     LedgerService,
     PostingRuleEngineService,
     AccountingEventDispatcher,
+    ShippingEventListener,
   ],
   exports: [
     ChartOfAccountsService,
