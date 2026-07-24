@@ -161,6 +161,7 @@ model Plan {
   hasCustomDomain  Boolean @default(false)
   isActive  Boolean  @default(true)
   tenants   Tenant[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@map("plans")
@@ -454,6 +455,16 @@ model Tenant {
   workflows             Workflow[]
   workflowExecutions    WorkflowExecution[]
 
+  // Accounting and Integration Settings
+  accountingPeriodDays Int      @default(-1)
+  baseCurrency         String   @default("DZD")
+  taxConfigurations    Json?
+  
+  integrationConnectors IntegrationConnector[]
+  integrationCredentials IntegrationCredential[]
+  marketingPixels      MarketingPixel[]
+
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([slug])
@@ -576,6 +587,9 @@ model Store {
   storeShippingProviders StoreShippingProvider[]
   shippingRates          ShippingRate[]
   coupons                Coupon[]
+
+  marketingPixels MarketingPixel[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([tenantId, slug])
@@ -1004,6 +1018,10 @@ model Order {
   updatedAt DateTime @updatedAt
   
   // Relations
+
+  attribution OrderAttribution?
+  financials  OrderFinancial?
+
   address       OrderAddress?
   items         OrderItem[]
   statusHistory OrderStatusHistory[]
@@ -2433,4 +2451,351 @@ model WorkflowTemplate {
   @@index([tenantId])
   @@index([isGlobal])
   @@map("workflow_templates")
+}
+
+
+// ============================================
+// PHASE 18: INTEGRATION PLATFORM
+// ============================================
+
+model IntegrationConnector {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider    String   // meta, tiktok, ga4, telegram
+  status      String   @default("DISCONNECTED") // HEALTHY, WARNING, ERROR, DISCONNECTED
+  settings    Json?
+  metadata    Json?
+  
+  credentials IntegrationCredential[]
+  logs        IntegrationLog[]
+  syncJobs    IntegrationSyncJob[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, provider])
+  @@index([tenantId])
+  @@map("integration_connectors")
+}
+
+model IntegrationCredential {
+  id            String   @id @default(uuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connectorId   String
+  connector     IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  
+  accountId     String?  // e.g. Business Manager ID or Ad Account ID
+  accountName   String?
+  accessToken   String   // Encrypted
+  refreshToken  String?  // Encrypted
+  expiresAt     DateTime?
+  scopes        String?
+  
+  metadata      Json?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([connectorId])
+  @@map("integration_credentials")
+}
+
+model IntegrationSyncJob {
+  id            String   @id @default(uuid())
+  connectorId   String
+  connector     IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  
+  type          String   // FULL, INCREMENTAL
+  status        String   // PENDING, RUNNING, COMPLETED, FAILED
+  startedAt     DateTime?
+  completedAt   DateTime?
+  error         String?
+  metadata      Json?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([connectorId])
+  @@index([status])
+  @@map("integration_sync_jobs")
+}
+
+model IntegrationLog {
+  id            String   @id @default(uuid())
+  connectorId   String
+  connector     IntegrationConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  
+  level         String   // INFO, WARN, ERROR
+  action        String   // AUTH, SYNC, WEBHOOK
+  message       String
+  payload       Json?
+  
+  createdAt     DateTime @default(now())
+
+  @@index([connectorId])
+  @@index([createdAt])
+  @@map("integration_logs")
+}
+
+// ============================================
+// PHASE 18: MARKETING DATA LAYER
+// ============================================
+
+model MarketingCampaign {
+  id               String   @id @default(uuid())
+  provider         String
+  providerEntityId String   @unique
+  name             String
+  status           String
+  objective        String?
+  budget           Decimal? @db.Decimal(10, 2)
+  currency         String?
+  
+  rawPayloadId     String?
+  
+  adSets           MarketingAdSet[]
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([provider])
+  @@index([providerEntityId])
+  @@map("marketing_campaigns")
+}
+
+model MarketingAdSet {
+  id               String   @id @default(uuid())
+  campaignId       String
+  campaign         MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  provider         String
+  providerEntityId String   @unique
+  name             String
+  status           String
+  budget           Decimal? @db.Decimal(10, 2)
+  
+  rawPayloadId     String?
+  
+  ads              MarketingAd[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([campaignId])
+  @@index([providerEntityId])
+  @@map("marketing_adsets")
+}
+
+model MarketingAd {
+  id               String   @id @default(uuid())
+  adSetId          String
+  adSet            MarketingAdSet @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  provider         String
+  providerEntityId String   @unique
+  name             String
+  status           String
+  
+  creativeId       String?
+  creative         MarketingCreative? @relation(fields: [creativeId], references: [id])
+  
+  rawPayloadId     String?
+  
+  spends           MarketingSpend[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([adSetId])
+  @@index([providerEntityId])
+  @@map("marketing_ads")
+}
+
+model MarketingCreative {
+  id               String   @id @default(uuid())
+  provider         String
+  providerEntityId String   @unique
+  name             String?
+  body             String?
+  imageUrl         String?
+  videoUrl         String?
+  callToAction     String?
+  
+  ads              MarketingAd[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([providerEntityId])
+  @@map("marketing_creatives")
+}
+
+model MarketingSpend {
+  id               String   @id @default(uuid())
+  adId             String
+  ad               MarketingAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+  date             DateTime @db.Date
+  
+  spend            Decimal  @default(0) @db.Decimal(10, 2)
+  impressions      Int      @default(0)
+  clicks           Int      @default(0)
+  reach            Int      @default(0)
+  frequency        Decimal  @default(0) @db.Decimal(10, 2)
+  currency         String
+  
+  purchases        Int      @default(0)
+  addsToCart       Int      @default(0)
+  checkouts        Int      @default(0)
+  landingPageViews Int      @default(0)
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([adId, date])
+  @@map("marketing_spends")
+}
+
+model MarketingConversion {
+  id               String   @id @default(uuid())
+  provider         String
+  eventName        String
+  eventId          String?
+  value            Decimal? @db.Decimal(10, 2)
+  currency         String?
+  
+  orderId          String? // Soft link to Order ID
+  
+  createdAt        DateTime @default(now())
+
+  @@index([provider])
+  @@index([orderId])
+  @@map("marketing_conversions")
+}
+
+model MarketingAudience {
+  id               String   @id @default(uuid())
+  provider         String
+  providerEntityId String   @unique
+  name             String
+  description      String?
+  size             Int?
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("marketing_audiences")
+}
+
+model MarketingPixel {
+  id               String   @id @default(uuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId          String?
+  store            Store?   @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  
+  provider         String
+  pixelId          String   // e.g. Meta Pixel ID
+  name             String
+  isActive         Boolean  @default(true)
+  settings         Json?
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([storeId])
+  @@map("marketing_pixels")
+}
+
+// ============================================
+// PHASE 18: FINANCIALS & ATTRIBUTION
+// ============================================
+
+model OrderAttribution {
+  id               String   @id @default(uuid())
+  orderId          String   @unique
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  campaignId       String?
+  campaignName     String?
+  adSetId          String?
+  adSetName        String?
+  adId             String?
+  adName           String?
+  pixelId          String?
+  
+  utmSource        String?
+  utmMedium        String?
+  utmCampaign      String?
+  utmTerm          String?
+  utmContent       String?
+  clickId          String?  // fbclid, ttclid, gclid
+  
+  source           String?
+  medium           String?
+  
+  attributionWindow String?
+  estimatedRoas     Decimal? @db.Decimal(10, 2)
+  actualRoas        Decimal? @db.Decimal(10, 2)
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([campaignId])
+  @@index([adId])
+  @@map("order_attributions")
+}
+
+model OrderFinancial {
+  id               String   @id @default(uuid())
+  orderId          String   @unique
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  productCost      Decimal  @default(0) @db.Decimal(10, 2)
+  packagingCost    Decimal  @default(0) @db.Decimal(10, 2)
+  confirmationCost Decimal  @default(0) @db.Decimal(10, 2)
+  shippingCost     Decimal  @default(0) @db.Decimal(10, 2)
+  returnCost       Decimal  @default(0) @db.Decimal(10, 2)
+  advertisingCost  Decimal  @default(0) @db.Decimal(10, 2)
+  
+  discount         Decimal  @default(0) @db.Decimal(10, 2)
+  gatewayFees      Decimal  @default(0) @db.Decimal(10, 2)
+  taxes            Decimal  @default(0) @db.Decimal(10, 2)
+  refunds          Decimal  @default(0) @db.Decimal(10, 2)
+  
+  netProfit        Decimal  @default(0) @db.Decimal(10, 2)
+  grossProfit      Decimal  @default(0) @db.Decimal(10, 2)
+  marginPercentage Decimal  @default(0) @db.Decimal(10, 2)
+  contributionMargin Decimal @default(0) @db.Decimal(10, 2)
+  
+  originalCurrency String?
+  exchangeRate     Decimal? @db.Decimal(10, 4)
+  baseCurrency     String?
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([netProfit])
+  @@map("order_financials")
+}
+
+model RecalculationAudit {
+  id               String   @id @default(uuid())
+  tenantId         String
+  
+  targetType       String   // ORDER, CAMPAIGN, STORE
+  targetId         String
+  
+  previousValues   Json
+  newValues        Json
+  reason           String?
+  userId           String?  // Who manually triggered it, if any
+  formulaVersion   String   @default("1.0")
+  
+  createdAt        DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([targetId])
+  @@map("recalculation_audits")
 }

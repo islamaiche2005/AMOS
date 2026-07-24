@@ -51,6 +51,7 @@ import { PricingModule } from './modules/pricing/pricing.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { WorkflowsModule } from './modules/workflows/workflows.module';
+import { IntegrationsModule } from './modules/integrations/integrations.module';
 
 @Module({
   imports: [
@@ -103,6 +104,7 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
     AuditModule,
     NotificationsModule,
     WorkflowsModule,
+    IntegrationsModule,
   ],
   controllers: [AppController],
   providers: [
