@@ -52,6 +52,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { WorkflowsModule } from './modules/workflows/workflows.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
+import { FinanceModule } from './modules/finance/finance.module';
 
 @Module({
   imports: [
@@ -105,6 +106,7 @@ import { IntegrationsModule } from './modules/integrations/integrations.module';
     NotificationsModule,
     WorkflowsModule,
     IntegrationsModule,
+    FinanceModule,
   ],
   controllers: [AppController],
   providers: [

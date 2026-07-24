@@ -458,11 +458,24 @@ model Tenant {
   // Accounting and Integration Settings
   accountingPeriodDays Int      @default(-1)
   baseCurrency         String   @default("DZD")
-  taxConfigurations    Json?
+  // taxConfigurations replaced by model relation
   
   integrationConnectors IntegrationConnector[]
   integrationCredentials IntegrationCredential[]
   marketingPixels      MarketingPixel[]
+
+  fiscalYears        FiscalYear[]
+  accountingPeriods  AccountingPeriod[]
+  costCenters        CostCenter[]
+  financialAccounts  FinancialAccount[]
+  journalEntries     JournalEntry[]
+  journalLines       JournalLine[]
+  exchangeRates      ExchangeRate[]
+  financialSnapshots FinancialSnapshot[]
+  budgets            Budget[]
+  taxConfigurations  TaxConfiguration[]
+  postingRules       PostingRule[]
+  settlements        Settlement[]
 
 
   createdAt DateTime @default(now())
@@ -2798,4 +2811,342 @@ model RecalculationAudit {
   @@index([tenantId])
   @@index([targetId])
   @@map("recalculation_audits")
+}
+
+
+// ============================================
+// PHASE 19: FINANCIAL & ACCOUNTING SYSTEM
+// ============================================
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+  LOCKED
+}
+
+enum JournalStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  POSTED
+  VOIDED
+}
+
+enum DocumentReferenceType {
+  INVOICE
+  CREDIT_NOTE
+  DEBIT_NOTE
+  RECEIPT
+  PAYMENT_VOUCHER
+  JOURNAL_VOUCHER
+  ORDER
+  RETURN
+  MARKETING_SPEND
+  SETTLEMENT
+  MANUAL
+  UNKNOWN
+}
+
+model FiscalYear {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  name            String   // e.g., "FY-2026"
+  startDate       DateTime @db.Date
+  endDate         DateTime @db.Date
+  status          PeriodStatus @default(OPEN)
+  
+  openingBalances Json?    // Snapshot of opening balances
+  
+  periods         AccountingPeriod[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  deletedAt       DateTime?
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+  @@map("fiscal_years")
+}
+
+model AccountingPeriod {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  fiscalYearId    String
+  fiscalYear      FiscalYear @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
+  
+  name            String   // e.g., "July 2026"
+  startDate       DateTime @db.Date
+  endDate         DateTime @db.Date
+  status          PeriodStatus @default(OPEN)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  deletedAt       DateTime?
+
+  @@unique([fiscalYearId, name])
+  @@index([tenantId, startDate, endDate])
+  @@map("accounting_periods")
+}
+
+model CostCenter {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  name        String
+  code        String   // e.g., "MKTG", "WHSE"
+  description String?
+  isActive    Boolean  @default(true)
+  
+  journalLines JournalLine[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  deletedAt   DateTime?
+
+  @@unique([tenantId, code])
+  @@map("cost_centers")
+}
+
+model FinancialAccount {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  name        String
+  code        String   // e.g., "1000", "4000"
+  type        AccountType
+  description String?
+  currency    String   @default("DZD")
+  isSystem    Boolean  @default(false)
+  
+  parentId    String?
+  parent      FinancialAccount? @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children    FinancialAccount[] @relation("AccountHierarchy")
+
+  // Denormalized running balance for fast reads. Should be re-computed against journal entries occasionally.
+  balance     Decimal  @default(0) @db.Decimal(15, 2)
+  
+  journalLines      JournalLine[]
+  snapshots         FinancialSnapshot[]
+  budgets           Budget[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  deletedAt   DateTime?
+
+  @@unique([tenantId, code])
+  @@index([tenantId, type])
+  @@index([tenantId, parentId])
+  @@map("financial_accounts")
+}
+
+model JournalEntry {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  journalNumber   String   // e.g., "JV-2026-000001"
+  date            DateTime @db.Date
+  description     String?
+  status          JournalStatus @default(DRAFT)
+  
+  referenceType   DocumentReferenceType @default(UNKNOWN)
+  referenceId     String?  // The ID of the related order, invoice, or spend
+  referenceNumber String?  // Human readable ref e.g., "INV-001"
+  
+  sourceCurrency  String   @default("DZD")
+  baseCurrency    String   @default("DZD")
+  exchangeRate    Decimal  @default(1) @db.Decimal(15, 6)
+  
+  lines           JournalLine[]
+  
+  createdBy       String?
+  approvedBy      String?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  deletedAt       DateTime? // Soft delete for Draft/Voided only. Posted entries can never be deleted.
+
+  @@unique([tenantId, journalNumber])
+  @@index([tenantId, date])
+  @@index([tenantId, status])
+  @@index([tenantId, referenceType, referenceId])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  entryId         String
+  entry           JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  
+  accountId       String
+  account         FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  
+  debit           Decimal  @default(0) @db.Decimal(15, 2)
+  credit          Decimal  @default(0) @db.Decimal(15, 2)
+  description     String?
+  
+  // Financial Dimensions (Optional)
+  costCenterId    String?
+  costCenter      CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  storeId         String?  // Relates to Store
+  brandId         String?  // Relates to Brand
+  departmentId    String?  // Relates to Department
+  projectId       String?  // For future project tracking
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  deletedAt       DateTime?
+
+  @@index([tenantId, accountId])
+  @@index([tenantId, entryId])
+  @@index([tenantId, costCenterId])
+  @@map("journal_lines")
+}
+
+model ExchangeRate {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  fromCurrency    String
+  toCurrency      String
+  rate            Decimal  @db.Decimal(15, 6)
+  
+  validFrom       DateTime @db.Date
+  validTo         DateTime? @db.Date
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId, fromCurrency, toCurrency, validFrom])
+  @@map("exchange_rates")
+}
+
+model FinancialSnapshot {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  accountId       String
+  account         FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  
+  periodId        String?  // If tied to an AccountingPeriod
+  snapshotDate    DateTime @db.Date
+  
+  type            String   @default("DAILY") // DAILY, WEEKLY, MONTHLY, PERIOD_END
+  
+  openingBalance  Decimal  @default(0) @db.Decimal(15, 2)
+  closingBalance  Decimal  @default(0) @db.Decimal(15, 2)
+  totalDebits     Decimal  @default(0) @db.Decimal(15, 2)
+  totalCredits    Decimal  @default(0) @db.Decimal(15, 2)
+  
+  createdAt       DateTime @default(now())
+
+  @@index([tenantId, accountId, snapshotDate])
+  @@index([tenantId, type, snapshotDate])
+  @@map("financial_snapshots")
+}
+
+model Budget {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  accountId       String
+  account         FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  
+  periodId        String   // Link to AccountingPeriod or FiscalYear
+  amount          Decimal  @default(0) @db.Decimal(15, 2)
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId, accountId, periodId])
+  @@map("budgets")
+}
+
+model TaxConfiguration {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  name            String   // e.g., "TVA 19%"
+  type            String   @default("TVA") // TVA, VAT, GST, SALES_TAX
+  rate            Decimal  @db.Decimal(5, 4) // e.g., 0.1900
+  isCompound      Boolean  @default(false)
+  appliesTo       String   @default("ALL") // ALL, PRODUCTS, SHIPPING
+  isActive        Boolean  @default(true)
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId, isActive])
+  @@map("tax_configurations")
+}
+
+model PostingRule {
+  id              String   @id @default(uuid())
+  tenantId        String?  // null if it's a global system default
+  tenant          Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  name            String
+  code            String   @unique // e.g., "ORDER_DELIVERED"
+  description     String?
+  isActive        Boolean  @default(true)
+  
+  // JSON array defining the mapping for JournalLines.
+  // Example: [{ accountCode: "1000", action: "DEBIT", amountSource: "total" }, { accountCode: "4000", action: "CREDIT", amountSource: "total" }]
+  mapping         Json
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("posting_rules")
+}
+
+model Settlement {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  entityType      String   // SHIPPING_COMPANY, META, TIKTOK, SUPPLIER, EMPLOYEE
+  entityId        String   // ID of the entity
+  amount          Decimal  @db.Decimal(15, 2)
+  currency        String   @default("DZD")
+  status          String   @default("PENDING") // PENDING, COMPLETED, FAILED
+  reference       String?
+  
+  date            DateTime @db.Date
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  deletedAt       DateTime?
+
+  @@index([tenantId, entityType])
+  @@index([tenantId, date])
+  @@map("settlements")
 }
