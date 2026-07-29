@@ -50,10 +50,10 @@ describe('IntegrationsModule (e2e)', () => {
 
     // Create test tenant and user
     const plan = await prisma.plan.create({
-      data: { name: 'E2E Plan Integrations', slug: 'e2e-plan-integrations', price: 0 },
+      data: { name: 'E2E Plan Integrations', slug: 'e2e-plan-integrations' },
     });
     const tenant = await prisma.tenant.create({
-      data: { name: 'E2E Tenant Integrations', slug: 'e2e-tenant-integrations', planId: plan.id },
+      data: { name: 'E2E Tenant Integrations', slug: 'e2e-tenant-integrations' },
     });
     tenantId = tenant.id;
 

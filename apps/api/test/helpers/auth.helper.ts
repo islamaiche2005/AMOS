@@ -30,13 +30,13 @@ export async function createTestAuthContext(
   let plan = await prisma.plan.findFirst({ where: { slug: 'pro' } });
   if (!plan) {
     plan = await prisma.plan.create({
-      data: { name: 'Pro Plan', slug: 'pro', price: 0 },
+      data: { name: 'Pro Plan', slug: 'pro' },
     });
   }
 
   // 2. Create Tenant
   const tenant = await prisma.tenant.create({
-    data: { name: options.tenantName || 'Test Tenant', slug: tenantSlug, planId: plan.id },
+    data: { name: options.tenantName || 'Test Tenant', slug: tenantSlug },
   });
 
   // 3. Create Store

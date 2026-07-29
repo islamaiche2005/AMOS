@@ -37,14 +37,13 @@ describe('WorkflowsModule (e2e)', () => {
     let plan = await prisma.plan.findFirst();
     if (!plan) {
       plan = await prisma.plan.create({
-        data: { name: 'Pro Plan', slug: 'pro', price: 0 }
+        data: { name: 'Pro Plan', slug: 'pro' }
       });
     }
     const tenant = await prisma.tenant.create({
       data: {
         name: 'Workflow Tenant',
         slug: 'workflow-tenant',
-        planId: plan!.id,
       }
     });
     tenantId = tenant.id;

@@ -46,11 +46,11 @@ describe('Product Media API (e2e)', () => {
     await clearDatabase(prisma);
 
     const plan = await prisma.plan.create({
-      data: { name: 'Pro Plan', slug: 'pro', price: 0 },
+      data: { name: 'Pro Plan', slug: 'pro' },
     });
 
     const tenantA = await prisma.tenant.create({
-      data: { name: 'Tenant A', slug: 'tenant-a', planId: plan.id },
+      data: { name: 'Tenant A', slug: 'tenant-a' },
     });
     tenantAId = tenantA.id;
 
