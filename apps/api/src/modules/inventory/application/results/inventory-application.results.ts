@@ -2,20 +2,20 @@ import { InventoryStatus } from '../../domain/enums/inventory-status.enum';
 
 export interface InventoryResult {
   id: string;
+  tenantId: string;
   variantId: string;
   warehouseId: string;
-  physicalStock: number;
-  availableStock: number;
-  reservedStock: number;
+  onHand: number;
+  available: number;
+  reserved: number;
   status: InventoryStatus;
-  createdAt: Date;
-  updatedAt: Date;
+  version: number;
 }
 
 export interface StockAvailabilityResult {
   variantId: string;
   warehouseId: string;
-  availableStock: number;
+  available: number;
   status: InventoryStatus;
   isAvailable: boolean;
 }

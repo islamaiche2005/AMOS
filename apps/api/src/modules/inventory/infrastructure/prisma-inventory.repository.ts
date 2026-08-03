@@ -5,6 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { InventoryPrismaMapper } from './mappers/inventory.prisma-mapper';
 import { Prisma } from '@prisma/client';
 import { InventoryReservation } from '../domain/entities/inventory-reservation.entity';
+import { InventoryMovement } from '../domain/entities/inventory-movement.entity';
 
 @Injectable()
 export class PrismaInventoryRepository implements InventoryRepository {
@@ -15,8 +16,7 @@ export class PrismaInventoryRepository implements InventoryRepository {
       where: { id },
       include: {
         reservations: true,
-        adjustments: true,
-        stockMovements: true,
+        movements: true,
       },
     });
 
@@ -29,26 +29,23 @@ export class PrismaInventoryRepository implements InventoryRepository {
       where: { productVariantId: variantId },
       include: {
         reservations: true,
-        adjustments: true,
-        stockMovements: true,
+        movements: true,
       },
     });
 
     return raws.map((raw: any) => InventoryPrismaMapper.toDomain(raw));
   }
 
-  async findByVariantAndWarehouse(variantId: string, warehouseId: string): Promise<Inventory | null> {
-    const raw = await this.prisma.inventory.findUnique({
+  async findByWarehouseAndVariant(tenantId: string, warehouseId: string, variantId: string): Promise<Inventory | null> {
+    const raw = await this.prisma.inventory.findFirst({
       where: {
-        warehouseId_productVariantId: {
-          warehouseId,
-          productVariantId: variantId,
-        },
+        tenantId,
+        warehouseId,
+        productVariantId: variantId,
       },
       include: {
         reservations: true,
-        adjustments: true,
-        stockMovements: true,
+        movements: true,
       },
     });
 
@@ -57,41 +54,50 @@ export class PrismaInventoryRepository implements InventoryRepository {
   }
 
   async save(inventory: Inventory): Promise<void> {
-    // Fetch tenantId from the Warehouse as a reliable source of truth
-    const warehouse = await this.prisma.warehouse.findUnique({
-      where: { id: inventory.getWarehouseId().getValue() },
-      select: { tenantId: true }
-    });
+    const tenantId = inventory.getTenantId();
     
-    if (!warehouse) {
-      throw new Error(`Warehouse ${inventory.getWarehouseId().getValue()} not found when saving inventory.`);
-    }
-    const tenantId = warehouse.tenantId;
-
     await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      // 1. Upsert the Inventory Root
-      await tx.inventory.upsert({
+      // 1. Optimistic Locking on the Inventory Root
+      // If the inventory exists, check the version.
+      const existing = await tx.inventory.findUnique({
         where: { id: inventory.getId().getValue() },
-        update: {
-          physicalStock: inventory.getPhysicalStock().getValue(),
-          reservedStock: inventory.getReservations().reduce((sum: number, r: InventoryReservation) => sum + r.getQuantity().getValue(), 0),
-          availableStock: inventory.getAvailableStock().getValue(),
-          status: inventory.getStatus(),
-          updatedAt: inventory.getUpdatedAt(),
-        },
-        create: {
-          id: inventory.getId().getValue(),
-          tenantId,
-          productVariantId: inventory.getVariantId(),
-          warehouseId: inventory.getWarehouseId().getValue(),
-          physicalStock: inventory.getPhysicalStock().getValue(),
-          reservedStock: inventory.getReservations().reduce((sum: number, r: InventoryReservation) => sum + r.getQuantity().getValue(), 0),
-          availableStock: inventory.getAvailableStock().getValue(),
-          status: inventory.getStatus(),
-          createdAt: inventory.getCreatedAt(),
-          updatedAt: inventory.getUpdatedAt(),
-        },
+        select: { version: true }
       });
+
+      if (existing) {
+        if (existing.version >= inventory.getVersion() && existing.version > 1) {
+          throw new Error('Optimistic locking failure: inventory version mismatch.');
+        }
+
+        await tx.inventory.update({
+          where: { id: inventory.getId().getValue() },
+          data: {
+            onHand: inventory.getOnHand(),
+            reserved: inventory.getReserved(),
+            available: inventory.getAvailable(),
+            status: inventory.getStatus(),
+            version: inventory.getVersion(),
+            lastMovementAt: inventory.getMovements().length > 0 ? inventory.getMovements()[inventory.getMovements().length - 1].getTimestamp() : null,
+            updatedAt: new Date(),
+          }
+        });
+      } else {
+        await tx.inventory.create({
+          data: {
+            id: inventory.getId().getValue(),
+            tenantId,
+            productVariantId: inventory.getVariantId(),
+            warehouseId: inventory.getWarehouseId().getValue(),
+            onHand: inventory.getOnHand(),
+            reserved: inventory.getReserved(),
+            available: inventory.getAvailable(),
+            status: inventory.getStatus(),
+            version: inventory.getVersion(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }
+        });
+      }
 
       // 2. Synchronize Reservations
       const reservations = inventory.getReservations();
@@ -99,65 +105,49 @@ export class PrismaInventoryRepository implements InventoryRepository {
         await tx.inventoryReservation.upsert({
           where: { id: res.getId().getValue() },
           update: {
+            status: res.getStatus() as any,
             quantity: res.getQuantity().getValue(),
-            isCommitted: res.getIsCommitted(),
-            expiresAt: res.getExpiresAt(),
-            updatedAt: res.getUpdatedAt(),
+            updatedAt: new Date(),
           },
           create: {
             id: res.getId().getValue(),
             tenantId,
             inventoryId: inventory.getId().getValue(),
             quantity: res.getQuantity().getValue(),
+            status: res.getStatus() as any,
+            referenceType: res.getReferenceType() as any,
             referenceId: res.getReferenceId(),
-            isCommitted: res.getIsCommitted(),
             expiresAt: res.getExpiresAt(),
-            createdAt: res.getCreatedAt(),
-            updatedAt: res.getUpdatedAt(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
           },
         });
       }
 
-      // 3. Synchronize Adjustments
-      const adjustments = inventory.getAdjustments();
-      for (const adj of adjustments) {
-        await tx.inventoryAdjustment.upsert({
-          where: { id: adj.getId() },
-          update: {
-            reason: adj.getReason() as any,
-            quantityChange: adj.getQuantityChange(),
-            note: adj.getNote(),
-            updatedAt: adj.getUpdatedAt(),
-          },
-          create: {
-            id: adj.getId(),
-            tenantId,
-            inventoryId: inventory.getId().getValue(),
-            reason: adj.getReason() as any,
-            quantityChange: adj.getQuantityChange(),
-            note: adj.getNote(),
-            createdAt: adj.getCreatedAt(),
-            updatedAt: adj.getUpdatedAt(),
-          },
-        });
-      }
-
-      // 4. Append Stock Movements
-      // In a high-throughput system, we only insert new movements rather than syncing the whole ledger.
-      // But for simplicity of aggregate pattern, we upsert based on ID.
+      // 3. Append Stock Movements
+      // Only insert new movements
       const movements = inventory.getMovements();
       for (const mov of movements) {
-        await tx.stockMovement.upsert({
-          where: { id: mov.getId() },
-          update: {}, // Movements are immutable
+        // Upsert to handle replays gracefully
+        await tx.inventoryMovement.upsert({
+          where: { id: mov.getId().getValue() },
+          update: {}, // Immutable
           create: {
-            id: mov.getId(),
+            id: mov.getId().getValue(),
             tenantId,
+            sequenceNumber: mov.getSequenceNumber(),
+            warehouseId: mov.getWarehouseId().getValue(),
             inventoryId: inventory.getId().getValue(),
+            variantId: mov.getVariantId(),
             type: mov.getType() as any,
             quantity: mov.getQuantity().getValue(),
+            quantityBefore: mov.getQuantityBefore().getValue(),
+            quantityAfter: mov.getQuantityAfter().getValue(),
+            referenceType: mov.getReferenceType() as any,
             referenceId: mov.getReferenceId(),
-            createdAt: mov.getCreatedAt(),
+            reason: mov.getReason(),
+            actorId: mov.getActorId(),
+            timestamp: mov.getTimestamp(),
           },
         });
       }

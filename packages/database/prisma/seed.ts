@@ -85,14 +85,6 @@ async function main() {
     { id: 'settings.manage', name: 'Manage Settings', module: 'Settings' },
   ];
 
-  for (const p of permissionsData) {
-    await prisma.permission.upsert({
-      where: { id: p.id },
-      update: { name: p.name, module: p.module },
-      create: p,
-    });
-  }
-
   // 4. System Roles
   const rolesData = [
     { name: 'Owner', isSystem: true, description: 'Full access to all tenant resources and settings' },

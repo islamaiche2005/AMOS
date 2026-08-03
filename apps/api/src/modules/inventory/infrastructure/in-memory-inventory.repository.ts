@@ -15,9 +15,9 @@ export class InMemoryInventoryRepository implements InventoryRepository {
     );
   }
 
-  async findByVariantAndWarehouse(variantId: string, warehouseId: string): Promise<Inventory | null> {
+  async findByWarehouseAndVariant(tenantId: string, warehouseId: string, variantId: string): Promise<Inventory | null> {
     const found = Array.from(this.inventories.values()).find(
-      (inv) => inv.getVariantId() === variantId && inv.getWarehouseId().getValue() === warehouseId
+      (inv) => inv.getTenantId() === tenantId && inv.getWarehouseId().getValue() === warehouseId && inv.getVariantId() === variantId
     );
     return found || null;
   }

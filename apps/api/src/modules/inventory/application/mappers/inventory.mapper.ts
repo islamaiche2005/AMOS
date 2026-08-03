@@ -3,29 +3,25 @@ import { InventoryResult, StockAvailabilityResult } from '../results/inventory-a
 
 export class InventoryMapper {
   static toResult(inventory: Inventory): InventoryResult {
-    const reservedStock = inventory.getReservations()
-      .filter(r => !r.getIsCommitted())
-      .reduce((sum, r) => sum + r.getQuantity().getValue(), 0);
-
     return {
       id: inventory.getId().getValue(),
+      tenantId: inventory.getTenantId(),
       variantId: inventory.getVariantId(),
       warehouseId: inventory.getWarehouseId().getValue(),
-      physicalStock: inventory.getPhysicalStock().getValue(),
-      availableStock: inventory.getAvailableStock().getValue(),
-      reservedStock,
+      onHand: inventory.getOnHand(),
+      available: inventory.getAvailable(),
+      reserved: inventory.getReserved(),
       status: inventory.getStatus(),
-      createdAt: inventory.getCreatedAt(),
-      updatedAt: inventory.getUpdatedAt(),
+      version: inventory.getVersion(),
     };
   }
 
   static toAvailabilityResult(inventory: Inventory, requestedQuantity: number): StockAvailabilityResult {
-    const available = inventory.getAvailableStock().getValue();
+    const available = inventory.getAvailable();
     return {
       variantId: inventory.getVariantId(),
       warehouseId: inventory.getWarehouseId().getValue(),
-      availableStock: available,
+      available,
       status: inventory.getStatus(),
       isAvailable: available >= requestedQuantity,
     };

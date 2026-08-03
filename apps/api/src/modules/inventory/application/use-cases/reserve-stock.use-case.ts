@@ -3,8 +3,10 @@ import { ReserveStockDto } from '../dtos/inventory-application.dtos';
 import { InventoryResult } from '../results/inventory-application.results';
 import { InventoryNotFoundException } from '../exceptions/inventory-application.exceptions';
 import { ReservationId } from '../../domain/value-objects/reservation-id.vo';
+import { MovementId } from '../../domain/value-objects/movement-id.vo';
 import { StockQuantity } from '../../domain/value-objects/stock-quantity.vo';
 import { InventoryMapper } from '../mappers/inventory.mapper';
+import * as crypto from 'crypto';
 
 export class ReserveStockUseCase {
   constructor(private readonly repository: InventoryRepository) {}
@@ -15,14 +17,19 @@ export class ReserveStockUseCase {
       throw new InventoryNotFoundException(id);
     }
 
-    inventory.reserveStock(
-      ReservationId.create(reservationId),
-      StockQuantity.create(dto.quantity),
-      dto.referenceId,
-      dto.expiresAt,
-    );
+    const mId = dto.movementId || crypto.randomUUID();
+    const seq = dto.sequenceNumber ?? BigInt(Date.now());
 
-    // TODO: Emit Event - e.g. StockReservedEvent
+    inventory.reserve(
+      ReservationId.create(reservationId),
+      MovementId.create(mId),
+      seq,
+      StockQuantity.create(dto.quantity),
+      dto.referenceType,
+      dto.referenceId,
+      dto.expiresAt || null,
+      dto.actorId || null,
+    );
 
     await this.repository.save(inventory);
 

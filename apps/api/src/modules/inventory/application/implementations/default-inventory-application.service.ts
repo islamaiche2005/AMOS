@@ -1,5 +1,5 @@
 import { InventoryApplicationService } from '../interfaces/inventory-application-service.interface';
-import { AdjustStockDto, CreateInventoryDto, ReserveStockDto } from '../dtos/inventory-application.dtos';
+import { AdjustStockDto, CreateInventoryDto, ReserveStockDto, ReleaseReservationDto, CommitReservationDto } from '../dtos/inventory-application.dtos';
 import { InventoryResult, StockAvailabilityResult } from '../results/inventory-application.results';
 import { CreateInventoryUseCase } from '../use-cases/create-inventory.use-case';
 import { AdjustStockUseCase } from '../use-cases/adjust-stock.use-case';
@@ -34,12 +34,12 @@ export class DefaultInventoryApplicationService implements InventoryApplicationS
     return this.reserveStockUseCase.execute(id, reservationId, dto);
   }
 
-  releaseReservation(id: string, reservationId: string): Promise<InventoryResult> {
-    return this.releaseReservationUseCase.execute(id, reservationId);
+  releaseReservation(id: string, reservationId: string, dto: ReleaseReservationDto): Promise<InventoryResult> {
+    return this.releaseReservationUseCase.execute(id, reservationId, dto);
   }
 
-  commitReservation(id: string, reservationId: string): Promise<InventoryResult> {
-    return this.commitReservationUseCase.execute(id, reservationId);
+  commitReservation(id: string, reservationId: string, dto: CommitReservationDto): Promise<InventoryResult> {
+    return this.commitReservationUseCase.execute(id, reservationId, dto);
   }
 
   getInventory(id: string): Promise<InventoryResult> {
@@ -50,7 +50,7 @@ export class DefaultInventoryApplicationService implements InventoryApplicationS
     return this.getInventoryByVariantUseCase.execute(variantId);
   }
 
-  getStockAvailability(variantId: string, warehouseId: string, requestedQuantity: number): Promise<StockAvailabilityResult> {
-    return this.getStockAvailabilityUseCase.execute(variantId, warehouseId, requestedQuantity);
+  getStockAvailability(tenantId: string, variantId: string, warehouseId: string, requestedQuantity: number): Promise<StockAvailabilityResult> {
+    return this.getStockAvailabilityUseCase.execute(tenantId, variantId, warehouseId, requestedQuantity);
   }
 }

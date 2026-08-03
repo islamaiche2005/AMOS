@@ -27,12 +27,15 @@ enum AuthProvider {
 }
 
 enum OrderStatus {
+  NEW
   DRAFT
   PENDING
+  PENDING_CONFIRMATION
   CONFIRMED
   PROCESSING
   PACKED
   READY_TO_SHIP
+  IN_TRANSIT
   SHIPPED
   DELIVERED
   COMPLETED
@@ -136,33 +139,115 @@ enum WorkflowExecutionStatus {
   CANCELLED
 }
 
+enum SubscriptionAction {
+  TRIAL_STARTED
+  ACTIVATED
+  RENEWED
+  UPGRADED
+  DOWNGRADED
+  SUSPENDED
+  RESUMED
+  CANCELLED
+  EXPIRED
+}
+
+enum FeatureType {
+  BOOLEAN
+  LIMIT
+  METERED
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+  LIFETIME
+  CUSTOM
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  UNCOLLECTIBLE
+}
+
+enum InvoiceLineStatus {
+  PENDING
+  PAID
+  REFUNDED
+  CANCELLED
+}
+
 // ============================================
 // GLOBAL MODELS (not tenant-scoped)
 // ============================================
 
 model Plan {
-  id              String   @id @default(uuid())
-  name            String   @unique
-  slug            String   @unique
-  description     String?
-  price           Decimal  @default(0) @db.Decimal(10, 2)
-  currency        String   @default("DZD")
-  interval        String   @default("monthly")
-  maxStores       Int      @default(1)
-  maxProducts     Int      @default(100)
-  maxOrders       Int      @default(500)
-  maxTeamMembers  Int      @default(3)
-  hasAnalytics    Boolean  @default(false)
-  hasIntegrations Boolean  @default(false)
-  hasAiAssistant  Boolean  @default(false)
-  hasCustomDomain Boolean  @default(false)
-  isActive        Boolean  @default(true)
-  tenants         Tenant[]
+  id          String  @id @default(uuid())
+  slug        String  @unique
+  name        String
+  description String?
+  isActive    Boolean @default(true)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  versions PlanVersion[]
 
   @@map("plans")
+}
+
+model PlanVersion {
+  id       String  @id @default(uuid())
+  planId   String
+  plan     Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  version  Int
+  isActive Boolean @default(true)
+
+  prices        PlanPrice[]
+  features      PlanFeature[]
+  subscriptions Subscription[]
+
+  publishedAt  DateTime?
+  deprecatedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([planId, version])
+  @@map("plan_versions")
+}
+
+model PlanPrice {
+  id            String      @id @default(uuid())
+  planVersionId String
+  planVersion   PlanVersion @relation(fields: [planVersionId], references: [id], onDelete: Cascade)
+
+  currency      String          @default("DZD")
+  amount        Decimal         @db.Decimal(10, 2)
+  interval      BillingInterval
+  intervalCount Int             @default(1)
+
+  @@map("plan_prices")
+}
+
+model Feature {
+  id          String        @id @default(uuid())
+  code        String        @unique
+  name        String
+  description String?
+  type        FeatureType   @default(BOOLEAN)
+  planLimits  PlanFeature[]
+
+  @@map("features")
+}
+
+model PlanFeature {
+  planVersionId String
+  planVersion   PlanVersion @relation(fields: [planVersionId], references: [id], onDelete: Cascade)
+  featureId     String
+  feature       Feature     @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  value         String?
+
+  @@id([planVersionId, featureId])
+  @@map("plan_features")
 }
 
 model Wilaya {
@@ -393,18 +478,16 @@ model ShippingRate {
 // ============================================
 
 model Tenant {
-  id                 String             @id @default(uuid())
-  name               String
-  slug               String             @unique
-  logoUrl            String?
-  domain             String?            @unique
-  settings           Json?
-  inventoryEnabled   Boolean            @default(true)
-  planId             String
-  plan               Plan               @relation(fields: [planId], references: [id])
-  subscriptionStatus SubscriptionStatus @default(TRIALING)
-  isActive           Boolean            @default(true)
-  deletedAt          DateTime?
+  id               String        @id @default(uuid())
+  name             String
+  slug             String        @unique
+  logoUrl          String?
+  domain           String?       @unique
+  settings         Json?
+  inventoryEnabled Boolean       @default(true)
+  subscription     Subscription?
+  isActive         Boolean       @default(true)
+  deletedAt        DateTime?
 
   memberships            TenantMembership[]
   stores                 Store[]
@@ -434,7 +517,7 @@ model Tenant {
   courierAccounts        CourierAccount[]
   inventoryReservations  InventoryReservation[]
   inventoryAdjustments   InventoryAdjustment[]
-  stockMovements         StockMovement[]
+  inventoryMovements     InventoryMovement[]
   roles                  Role[]
   departments            Department[]
   mediaFolders           MediaFolder[]
@@ -475,8 +558,11 @@ model Tenant {
   postingRules       PostingRule[]
   settlements        Settlement[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  invoices           Invoice[]
+  couponRedemptions  CouponRedemption[]
+  inventoryTransfers InventoryTransfer[]
 
   @@index([slug])
   @@index([isActive])
@@ -554,9 +640,16 @@ model TenantMembership {
   assignedOrders        Order[]                @relation("OrderAssignee")
   confirmedOrders       Order[]                @relation("OrderConfirmer")
   auditLogs             AuditLog[]
-  stockMovements        StockMovement[]        @relation("MovementCreator")
+  inventoryMovements    InventoryMovement[]    @relation("MovementCreator")
   inventoryReservations InventoryReservation[] @relation("ReservationCreator")
   inventoryAdjustments  InventoryAdjustment[]  @relation("AdjustmentCreator")
+  deletedWarehouses     Warehouse[]            @relation("WarehouseDeleter")
+  deletedTransfers      InventoryTransfer[]    @relation("TransferDeleter")
+  createdTransfers      InventoryTransfer[]    @relation("TransferCreator")
+  approvedTransfers     InventoryTransfer[]    @relation("TransferApprover")
+  receivedTransfers     InventoryTransfer[]    @relation("TransferReceiver")
+  completedTransfers    InventoryTransfer[]    @relation("TransferCompleter")
+  cancelledTransfers    InventoryTransfer[]    @relation("TransferCanceller")
   orderNotes            OrderNote[]
 
   createdAt DateTime @default(now())
@@ -880,8 +973,10 @@ model ProductVariant {
   orderItems      OrderItem[]
   shipmentItems   ShipmentItem[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  inventoryMovements InventoryMovement[]
+  inventoryTransfers InventoryTransfer[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -979,7 +1074,7 @@ model CustomerAddress {
 model Order {
   id            String        @id @default(uuid())
   orderNumber   String        @unique
-  status        OrderStatus   @default(DRAFT)
+  status        OrderStatus   @default(PENDING)
   paymentStatus PaymentStatus @default(UNPAID)
 
   storeShippingProviderId String?
@@ -1074,8 +1169,9 @@ model Coupon {
   usages CouponUsage[]
   orders Order[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  couponRedemptions CouponRedemption[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -1243,55 +1339,100 @@ model AuditLog {
 // PHASE 5: INVENTORY & STOCK MOVEMENT
 // ============================================
 
-enum MovementType {
-  RECEIVE
-  SALE
-  RETURN
-  RESERVE
-  RELEASE
-  CONSUME
-  TRANSFER_IN
-  TRANSFER_OUT
-  ADJUSTMENT
-  LOSS
-  DAMAGE
-}
-
-enum ReservationAction {
-  CREATE
-  RELEASE
-  CONSUME
-  EXPIRE
-}
-
-enum AdjustmentReason {
-  CYCLE_COUNT
-  SHRINKAGE
-  FOUND
-  EXPIRED
-}
-
 enum WarehouseType {
   MAIN
-  STORE
-  RETURNS
+  RETAIL
   SUPPLIER
-  VIRTUAL
+  RETURNS
+  TRANSIT
+}
+
+enum WarehouseOperationalStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+  CLOSED
+}
+
+enum InventoryStatus {
+  HEALTHY
+  LOW_STOCK
+  OUT_OF_STOCK
+}
+
+enum MovementType {
+  INITIAL
+  PURCHASE
+  SALE
+  RETURN
+  TRANSFER_OUT
+  TRANSFER_IN
+  RESERVATION
+  RELEASE
+  ADJUSTMENT
+  DAMAGE
+  CYCLE_COUNT
+  CORRECTION
+}
+
+enum InventoryReferenceType {
+  ORDER
+  TRANSFER
+  PURCHASE
+  RETURN
+  ADJUSTMENT
+  COUNT
+  SYSTEM
+  MANUAL
+}
+
+enum TransferStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  PICKING
+  PACKED
+  IN_TRANSIT
+  RECEIVED
+  COMPLETED
+  CANCELLED
+}
+
+enum ReservationStatus {
+  CREATED
+  CONFIRMED
+  RELEASED
+  EXPIRED
+  CANCELLED
+}
+
+enum CurrencyCode {
+  DZD
+  USD
+  EUR
+  GBP
 }
 
 model Warehouse {
-  id          String        @id @default(uuid())
-  tenantId    String
-  tenant      Tenant        @relation(fields: [tenantId], references: [id])
-  name        String
-  code        String
-  type        WarehouseType @default(MAIN)
+  id       String        @id @default(uuid())
+  tenantId String
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  name     String
+  code     String
+  type     WarehouseType @default(MAIN)
+
+  operationalStatus WarehouseOperationalStatus @default(ACTIVE)
+
   description String?
   address     Json?
-  isActive    Boolean       @default(true)
-  isDefault   Boolean       @default(false)
+  isActive    Boolean @default(true)
+  isDefault   Boolean @default(false)
   storeId     String?
-  store       Store?        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store       Store?  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  deletedAt DateTime?
+  deletedBy String?
+  deleter   TenantMembership? @relation("WarehouseDeleter", fields: [deletedBy], references: [id])
 
   inventory             Inventory[]
   orders                Order[]
@@ -1299,9 +1440,12 @@ model Warehouse {
   carrierSelectionRules CarrierSelectionRule[]
   shippingPricingRules  ShippingPricingRule[]
   courierAccounts       CourierAccount[]
+  transfersOut          InventoryTransfer[]    @relation("TransferSource")
+  transfersIn           InventoryTransfer[]    @relation("TransferDestination")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  inventoryMovements InventoryMovement[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -1318,14 +1462,28 @@ model Inventory {
   productVariantId String
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
 
-  physicalStock  Int    @default(0)
-  reservedStock  Int    @default(0)
-  availableStock Int    @default(0)
-  status         String @default("OUT_OF_STOCK")
+  onHand    Int @default(0)
+  reserved  Int @default(0)
+  available Int @default(0)
+  incoming  Int @default(0)
+  allocated Int @default(0)
+  damaged   Int @default(0)
+  returned  Int @default(0)
+  transit   Int @default(0)
 
-  stockMovements StockMovement[]
-  reservations   InventoryReservation[]
-  adjustments    InventoryAdjustment[]
+  minStockLevel Int  @default(0)
+  reorderPoint  Int  @default(0)
+  maxStockLevel Int?
+
+  status  InventoryStatus @default(OUT_OF_STOCK)
+  version Int             @default(1)
+
+  lastMovementAt DateTime?
+  lastCountAt    DateTime?
+
+  movements    InventoryMovement[]
+  reservations InventoryReservation[]
+  adjustments  InventoryAdjustment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1334,60 +1492,140 @@ model Inventory {
   @@index([tenantId])
   @@index([warehouseId])
   @@index([productVariantId])
+  @@index([tenantId, warehouseId])
+  @@index([tenantId, productVariantId])
   @@map("inventory")
 }
 
-model StockMovement {
-  id          String       @id @default(uuid())
-  tenantId    String
-  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+model InventoryMovement {
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  sequenceNumber BigInt
+
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
   inventoryId String
-  inventory   Inventory    @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  type        MovementType
-  quantity    Int
-  referenceId String?
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
 
-  createdByMembershipId String?
-  createdByMembership   TenantMembership? @relation("MovementCreator", fields: [createdByMembershipId], references: [id])
+  variantId      String
+  productVariant ProductVariant @relation(fields: [variantId], references: [id])
 
-  createdAt DateTime @default(now())
+  type           MovementType
+  quantity       Int
+  quantityBefore Int
+  quantityAfter  Int
+
+  reason        String?
+  referenceType InventoryReferenceType
+  referenceId   String?
+
+  unitCost Decimal?      @db.Decimal(10, 2)
+  currency CurrencyCode?
+
+  notes    String?
+  metadata Json?
+
+  actorId String?
+  actor   TenantMembership? @relation("MovementCreator", fields: [actorId], references: [id])
+
+  timestamp DateTime @default(now())
 
   @@index([tenantId])
   @@index([inventoryId])
-  @@index([createdAt])
+  @@index([warehouseId])
+  @@index([timestamp])
   @@map("stock_movements")
 }
 
+model InventoryTransfer {
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  sourceWarehouseId String
+  sourceWarehouse   Warehouse @relation("TransferSource", fields: [sourceWarehouseId], references: [id])
+
+  destinationWarehouseId String
+  destinationWarehouse   Warehouse @relation("TransferDestination", fields: [destinationWarehouseId], references: [id])
+
+  variantId      String
+  productVariant ProductVariant @relation(fields: [variantId], references: [id])
+
+  quantity Int
+
+  status    TransferStatus @default(DRAFT)
+  reference String?
+
+  expectedArrivalAt DateTime?
+
+  deletedAt DateTime?
+  deletedBy String?
+  deleter   TenantMembership? @relation("TransferDeleter", fields: [deletedBy], references: [id])
+
+  createdBy String?
+  creator   TenantMembership? @relation("TransferCreator", fields: [createdBy], references: [id])
+
+  approvedBy String?
+  approver   TenantMembership? @relation("TransferApprover", fields: [approvedBy], references: [id])
+  approvedAt DateTime?
+
+  receivedBy String?
+  receiver   TenantMembership? @relation("TransferReceiver", fields: [receivedBy], references: [id])
+  receivedAt DateTime?
+
+  completedBy String?
+  completer   TenantMembership? @relation("TransferCompleter", fields: [completedBy], references: [id])
+  completedAt DateTime?
+
+  cancelledBy String?
+  canceller   TenantMembership? @relation("TransferCanceller", fields: [cancelledBy], references: [id])
+  cancelledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([sourceWarehouseId])
+  @@index([destinationWarehouseId])
+  @@map("inventory_transfers")
+}
+
 model InventoryReservation {
-  id          String    @id @default(uuid())
-  tenantId    String
-  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  id       String @id @default(uuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
   inventoryId String
   inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  quantity    Int
-  referenceId String
-  isCommitted Boolean   @default(false)
-  expiresAt   DateTime?
 
-  createdByMembershipId String?
-  createdByMembership   TenantMembership? @relation("ReservationCreator", fields: [createdByMembershipId], references: [id])
+  quantity      Int
+  referenceType InventoryReferenceType
+  referenceId   String
+
+  status    ReservationStatus @default(CREATED)
+  expiresAt DateTime?
+
+  actorId String?
+  actor   TenantMembership? @relation("ReservationCreator", fields: [actorId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([inventoryId])
-  @@index([referenceId])
+  @@index([referenceType, referenceId])
   @@map("inventory_reservations")
 }
 
 model InventoryAdjustment {
-  id             String           @id @default(uuid())
+  id             String    @id @default(uuid())
   tenantId       String
-  tenant         Tenant           @relation(fields: [tenantId], references: [id])
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
   inventoryId    String
-  inventory      Inventory        @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  reason         AdjustmentReason
+  inventory      Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  reason         String // Adjusted to String since AdjustmentReason was replaced by referenceType in Movements, but keeping for compatibility if needed. Actually let's use InventoryReferenceType
   quantityChange Int
   note           String?
 
@@ -1460,6 +1698,7 @@ model PaymentTransaction {
 
 enum ShipmentStatus {
   DRAFT
+  PENDING
   CREATED
   WAITING_PICKUP
   PICKED_UP
@@ -1468,7 +1707,9 @@ enum ShipmentStatus {
   OUT_FOR_DELIVERY
   DELIVERED
   DELIVERY_FAILED
+  RETURNING
   RETURNED
+  FAILED
   CANCELLED
   LOST
   DAMAGED
@@ -1504,7 +1745,7 @@ model Shipment {
   courierAccountId String?
   courierAccount   CourierAccount?   @relation(fields: [courierAccountId], references: [id])
 
-  status ShipmentStatus @default(DRAFT)
+  status ShipmentStatus @default(CREATED)
 
   isCod     Boolean @default(false)
   codAmount Decimal @default(0) @db.Decimal(10, 2)
@@ -3213,4 +3454,155 @@ model Settlement {
   @@index([tenantId, entityType])
   @@index([tenantId, date])
   @@map("settlements")
+}
+
+// ============================================
+// PHASE 21: BILLING & SUBSCRIPTIONS
+// ============================================
+
+model Subscription {
+  id            String             @id @default(uuid())
+  tenantId      String             @unique
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  planVersionId String
+  planVersion   PlanVersion        @relation(fields: [planVersionId], references: [id], onDelete: Restrict)
+  status        SubscriptionStatus @default(TRIALING)
+
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean  @default(false)
+
+  history  SubscriptionHistory[]
+  invoices Invoice[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model SubscriptionHistory {
+  id             String              @id @default(uuid())
+  subscriptionId String
+  subscription   Subscription        @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  action         SubscriptionAction
+  previousStatus SubscriptionStatus?
+  newStatus      SubscriptionStatus
+  timestamp      DateTime            @default(now())
+  reason         String?
+  performedBy    String?
+  metadata       Json?
+
+  @@index([subscriptionId, timestamp])
+  @@map("subscription_histories")
+}
+
+model UsageCounter {
+  id             String   @id @default(uuid())
+  subscriptionId String
+  featureCode    String
+  periodStart    DateTime
+  periodEnd      DateTime
+
+  currentCount Int  @default(0)
+  limit        Int?
+
+  lastUpdatedAt DateTime @default(now())
+
+  @@unique([subscriptionId, featureCode, periodStart, periodEnd])
+  @@index([subscriptionId, featureCode])
+  @@map("usage_counters")
+}
+
+model UsageEvent {
+  id             String   @id @default(uuid())
+  subscriptionId String
+  featureCode    String
+  quantity       Int      @default(1)
+  timestamp      DateTime @default(now())
+  metadata       Json?
+
+  @@index([subscriptionId, featureCode, timestamp])
+  @@map("usage_events")
+}
+
+model Invoice {
+  id             String        @id @default(uuid())
+  number         String        @unique
+  tenantId       String
+  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  status         InvoiceStatus @default(DRAFT)
+
+  subtotal Decimal @db.Decimal(10, 2)
+  tax      Decimal @db.Decimal(10, 2)
+  total    Decimal @db.Decimal(10, 2)
+  currency String  @default("DZD")
+
+  dueDate DateTime
+  paidAt  DateTime?
+
+  items    InvoiceLineItem[]
+  payments PaymentAttempt[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id        String            @id @default(uuid())
+  invoiceId String
+  invoice   Invoice           @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  status    InvoiceLineStatus @default(PENDING)
+
+  description String
+  quantity    Int     @default(1)
+  unitAmount  Decimal @db.Decimal(10, 2)
+  totalAmount Decimal @db.Decimal(10, 2)
+
+  @@index([invoiceId, status])
+  @@map("invoice_line_items")
+}
+
+model PaymentAttempt {
+  id        String        @id @default(uuid())
+  invoiceId String
+  invoice   Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  provider  String
+  status    PaymentStatus
+  amount    Decimal       @db.Decimal(10, 2)
+  currency  String
+
+  transactionReference String? @unique
+  idempotencyKey       String? @unique
+  failureReason        String?
+  retryCount           Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([invoiceId])
+  @@map("payment_attempts")
+}
+
+model CouponRedemption {
+  id        String  @id @default(uuid())
+  couponId  String
+  coupon    Coupon  @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoiceId String?
+
+  redeemedBy  String
+  amountSaved Decimal  @db.Decimal(10, 2)
+  redeemedAt  DateTime @default(now())
+
+  @@index([couponId])
+  @@index([tenantId])
+  @@map("coupon_redemptions")
 }

@@ -77,16 +77,16 @@ export class VariantsService {
       const warehouseId = await this.getDefaultWarehouse(tenantId);
       
       const availableStock = dto.stockQuantity - dto.reservedQuantity;
-      const status = availableStock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK';
+      const status = availableStock <= 0 ? 'OUT_OF_STOCK' : 'HEALTHY';
 
       await tx.inventory.create({
         data: {
           tenantId,
           warehouseId,
           productVariantId: variant.id,
-          physicalStock: dto.stockQuantity,
-          reservedStock: dto.reservedQuantity,
-          availableStock,
+          onHand: dto.stockQuantity,
+          reserved: dto.reservedQuantity,
+          available: availableStock,
           status,
         }
       });
@@ -151,8 +151,8 @@ export class VariantsService {
       throw new BadRequestException('Reserved quantity cannot be negative');
     }
 
-    const targetStock = dto.stockQuantity !== undefined ? dto.stockQuantity : variant.inventory[0]?.physicalStock || 0;
-    const targetReserved = dto.reservedQuantity !== undefined ? dto.reservedQuantity : variant.inventory[0]?.reservedStock || 0;
+    const targetStock = dto.stockQuantity !== undefined ? dto.stockQuantity : variant.inventory[0]?.onHand || 0;
+    const targetReserved = dto.reservedQuantity !== undefined ? dto.reservedQuantity : variant.inventory[0]?.reserved || 0;
 
     if (targetStock < targetReserved) {
       throw new BadRequestException('Reserved stock cannot exceed total physical stock');
@@ -194,19 +194,29 @@ export class VariantsService {
         const warehouseId = await this.getDefaultWarehouse(tenantId);
         
         const availableStock = targetStock - targetReserved;
-        const status = availableStock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK';
 
         const inventory = await tx.inventory.findFirst({
           where: { productVariantId: variantId, warehouseId }
         });
 
+        const reorderPoint = inventory?.reorderPoint || 0;
+        const minStockLevel = inventory?.minStockLevel || 0;
+        const threshold = Math.max(reorderPoint, minStockLevel);
+
+        let status: 'HEALTHY' | 'LOW_STOCK' | 'OUT_OF_STOCK' = 'HEALTHY';
+        if (availableStock <= 0) {
+          status = 'OUT_OF_STOCK';
+        } else if (availableStock <= threshold) {
+          status = 'LOW_STOCK';
+        }
+
         if (inventory) {
           await tx.inventory.update({
             where: { id: inventory.id },
             data: {
-              physicalStock: targetStock,
-              reservedStock: targetReserved,
-              availableStock,
+              onHand: targetStock,
+              reserved: targetReserved,
+              available: availableStock,
               status,
             }
           });
@@ -216,9 +226,9 @@ export class VariantsService {
               tenantId,
               warehouseId,
               productVariantId: variantId,
-              physicalStock: targetStock,
-              reservedStock: targetReserved,
-              availableStock,
+              onHand: targetStock,
+              reserved: targetReserved,
+              available: availableStock,
               status,
             }
           });

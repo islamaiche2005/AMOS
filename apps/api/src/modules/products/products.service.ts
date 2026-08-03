@@ -139,9 +139,9 @@ export class ProductsService {
               create: {
                 tenantId,
                 warehouseId,
-                physicalStock: 0,
-                availableStock: 0,
-                reservedStock: 0,
+                onHand: 0,
+                available: 0,
+                reserved: 0,
                 status: 'OUT_OF_STOCK'
               }
             }

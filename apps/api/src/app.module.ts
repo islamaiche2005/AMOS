@@ -53,6 +53,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { WorkflowsModule } from './modules/workflows/workflows.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { BillingModule } from './modules/billing/billing.module';
 
 @Module({
   imports: [
@@ -107,6 +108,7 @@ import { FinanceModule } from './modules/finance/finance.module';
     WorkflowsModule,
     IntegrationsModule,
     FinanceModule,
+    BillingModule,
   ],
   controllers: [AppController],
   providers: [

@@ -20,13 +20,20 @@ export class TenantsService {
         data: {
           name: dto.name,
           slug: dto.slug,
-          planId: dto.planId,
           memberships: {
             create: {
               userId: ownerUserId,
               // role: TenantRole.OWNER, // Role assignment moved to IAM module (MembershipRole)
             },
           },
+          subscription: {
+            create: {
+              planVersionId: dto.planVersionId,
+              status: 'TRIALING',
+              currentPeriodStart: new Date(),
+              currentPeriodEnd: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days trial
+            }
+          }
         },
       });
       // TODO: Assign the OWNER role using RolesService or IAM Event
@@ -37,7 +44,7 @@ export class TenantsService {
   async findById(tenantId: string) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      include: { plan: true },
+      include: { subscription: { include: { planVersion: { include: { plan: true } } } } },
     });
     if (!tenant) throw new NotFoundException('Tenant not found');
     return tenant;

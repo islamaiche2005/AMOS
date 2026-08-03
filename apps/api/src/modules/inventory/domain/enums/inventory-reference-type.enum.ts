@@ -1,0 +1,10 @@
+export enum InventoryReferenceType {
+  ORDER = 'ORDER',
+  TRANSFER = 'TRANSFER',
+  PURCHASE = 'PURCHASE',
+  RETURN = 'RETURN',
+  ADJUSTMENT = 'ADJUSTMENT',
+  COUNT = 'COUNT',
+  SYSTEM = 'SYSTEM',
+  MANUAL = 'MANUAL',
+}

@@ -7,6 +7,8 @@ import { ReleaseReservationDto } from './dto/release-reservation.dto';
 import { CommitReservationDto } from './dto/commit-reservation.dto';
 import { InventoryResult, StockAvailabilityResult } from './application/results/inventory-application.results';
 import { randomUUID } from 'crypto';
+import { MovementType } from './domain/enums/movement-type.enum';
+import { InventoryReferenceType } from './domain/enums/inventory-reference-type.enum';
 
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { Permissions } from '@amos/shared';
@@ -41,7 +43,7 @@ export class InventoryController {
   ): Promise<InventoryResult> {
     // Controller generates the ID for the new resource, bridging HTTP and App layers
     const id = randomUUID();
-    const result = await this.applicationService.createInventory(id, { ...dto, variantId });
+    const result = await this.applicationService.createInventory(id, { ...dto, variantId, tenantId });
 
     this.auditService.logAction({
       tenantId,
@@ -64,7 +66,13 @@ export class InventoryController {
     @Param('id') id: string,
     @Body() dto: AdjustStockDto
   ): Promise<InventoryResult> {
-    const result = await this.applicationService.adjustStock(id, dto);
+    const result = await this.applicationService.adjustStock(id, {
+      type: MovementType.ADJUSTMENT,
+      quantityChange: dto.quantityChange,
+      referenceType: InventoryReferenceType.SYSTEM,
+      reason: dto.reason,
+      actorId: userId,
+    });
 
     this.auditService.logAction({
       tenantId,
@@ -89,7 +97,13 @@ export class InventoryController {
     @Body() dto: ReserveStockDto
   ): Promise<InventoryResult> {
     const reservationId = randomUUID();
-    const result = await this.applicationService.reserveStock(id, reservationId, dto);
+    const result = await this.applicationService.reserveStock(id, reservationId, {
+      referenceType: InventoryReferenceType.ORDER,
+      referenceId: dto.referenceId,
+      quantity: dto.quantity,
+      expiresAt: dto.expiresAt,
+      actorId: userId,
+    });
 
     this.auditService.logAction({
       tenantId,
@@ -113,7 +127,7 @@ export class InventoryController {
     @Param('id') id: string,
     @Body() dto: ReleaseReservationDto
   ): Promise<InventoryResult> {
-    const result = await this.applicationService.releaseReservation(id, dto.reservationId);
+    const result = await this.applicationService.releaseReservation(id, dto.reservationId, { actorId: userId });
 
     this.auditService.logAction({
       tenantId,
@@ -137,7 +151,7 @@ export class InventoryController {
     @Param('id') id: string,
     @Body() dto: CommitReservationDto
   ): Promise<InventoryResult> {
-    const result = await this.applicationService.commitReservation(id, dto.reservationId);
+    const result = await this.applicationService.commitReservation(id, dto.reservationId, { actorId: userId });
 
     this.auditService.logAction({
       tenantId,
@@ -168,10 +182,11 @@ export class InventoryController {
   @Get('inventory/availability/:variantId')
   @RequirePermissions(Permissions.INVENTORY_READ)
   async getStockAvailability(
+    @CurrentTenant() tenantId: string,
     @Param('variantId') variantId: string,
     @Query('warehouseId') warehouseId: string,
     @Query('quantity', new DefaultValuePipe(1), ParseIntPipe) quantity: number
   ): Promise<StockAvailabilityResult> {
-    return this.applicationService.getStockAvailability(variantId, warehouseId, quantity);
+    return this.applicationService.getStockAvailability(tenantId, variantId, warehouseId, quantity);
   }
 }

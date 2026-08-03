@@ -1,0 +1,7 @@
+export enum ReservationStatus {
+  CREATED = 'CREATED',
+  CONFIRMED = 'CONFIRMED',
+  RELEASED = 'RELEASED',
+  EXPIRED = 'EXPIRED',
+  CANCELLED = 'CANCELLED',
+}

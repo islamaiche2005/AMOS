@@ -11,5 +11,5 @@ export class CreateTenantDto {
 
   @IsString()
   @IsNotEmpty()
-  planId!: string;
+  planVersionId!: string;
 }

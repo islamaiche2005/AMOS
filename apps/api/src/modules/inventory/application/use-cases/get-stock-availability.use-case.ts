@@ -6,8 +6,8 @@ import { InventoryMapper } from '../mappers/inventory.mapper';
 export class GetStockAvailabilityUseCase {
   constructor(private readonly repository: InventoryRepository) {}
 
-  async execute(variantId: string, warehouseId: string, requestedQuantity: number): Promise<StockAvailabilityResult> {
-    const inventory = await this.repository.findByVariantAndWarehouse(variantId, warehouseId);
+  async execute(tenantId: string, variantId: string, warehouseId: string, requestedQuantity: number): Promise<StockAvailabilityResult> {
+    const inventory = await this.repository.findByWarehouseAndVariant(tenantId, warehouseId, variantId);
     
     if (!inventory) {
       throw new InventoryNotFoundException(`variantId: ${variantId}, warehouseId: ${warehouseId}`);

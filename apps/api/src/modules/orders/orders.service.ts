@@ -78,7 +78,7 @@ export class OrdersService {
           throw new BadRequestException(`No inventory record found for variant ${variant.id}`);
         }
 
-        if (inventory.availableStock < item.quantity) {
+        if (inventory.available < item.quantity) {
           throw new BadRequestException(`Unavailable inventory for variant ${variant.id}`);
         }
 
@@ -86,8 +86,8 @@ export class OrdersService {
         await tx.inventory.update({
           where: { id: inventory.id },
           data: {
-            reservedStock: { increment: item.quantity },
-            availableStock: { decrement: item.quantity },
+            reserved: { increment: item.quantity },
+            available: { decrement: item.quantity },
           },
         });
 
@@ -270,8 +270,8 @@ export class OrdersService {
             await tx.inventory.update({
               where: { id: inventory.id },
               data: {
-                reservedStock: { decrement: item.quantity },
-                availableStock: { increment: item.quantity },
+                reserved: { decrement: item.quantity },
+                available: { increment: item.quantity },
               },
             });
           }
