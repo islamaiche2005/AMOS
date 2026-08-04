@@ -1,10 +1,13 @@
 import React, { Suspense } from 'react';
-import { ordersApi } from '../../../lib/api/orders';
+import { getOrdersApi } from '../../../lib/api/orders';
+import { getServerApiClient } from '../../../lib/server-auth';
 import { OrdersTable } from '../../../components/orders/OrdersTable';
 import { Pagination } from '../../../components/orders/Pagination';
 import { OrdersSearch } from '../../../components/orders/OrdersSearch';
 import { FilterBar } from '../../../components/orders/FilterBar';
-import { EmptyState, ErrorState, LoadingState } from '../../../components/orders/States';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { ErrorState } from '../../../components/ui/ErrorState';
+import { LoadingState } from '../../../components/ui/LoadingState';
 import { Plus } from 'lucide-react';
 
 export const metadata = {
@@ -50,15 +53,20 @@ export default async function OrdersPage({
 
 async function OrdersListLoader({ page, search }: { page: number; search?: string }) {
   try {
-    const res = await ordersApi.getOrders({ page, search });
-    // Assuming backend currently returns an array directly:
-    const orders = Array.isArray(res) ? res : res.data || [];
+    const client = await getServerApiClient();
+    const res = await getOrdersApi(client).getOrders({ page, search });
+    const orders = res || [];
     
     // In a real scenario, we'd get totalPages from the meta object.
     const totalPages = 1;
 
     if (orders.length === 0) {
-      return <EmptyState />;
+      return (
+        <EmptyState 
+          title="لا توجد طلبات" 
+          description="لم يتم العثور على أي طلبات تطابق معايير البحث." 
+        />
+      );
     }
 
     return (

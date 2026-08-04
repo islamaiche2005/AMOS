@@ -1,27 +1,8 @@
-export enum TenantRole {
-  OWNER = 'OWNER',
-  MANAGER = 'MANAGER',
-  AGENT = 'AGENT',
-}
+import { TenantRole, OrderStatus } from '@amos/shared';
+import type { PaginationMeta } from '@amos/shared';
 
-export enum OrderStatus {
-  NEW = 'NEW',
-  PENDING_CONFIRMATION = 'PENDING_CONFIRMATION',
-  CONFIRMED = 'CONFIRMED',
-  PROCESSING = 'PROCESSING',
-  SHIPPED = 'SHIPPED',
-  IN_TRANSIT = 'IN_TRANSIT',
-  DELIVERED = 'DELIVERED',
-  RETURNED = 'RETURNED',
-  CANCELLED = 'CANCELLED',
-}
-
-export interface PaginationMeta {
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
+export { TenantRole, OrderStatus };
+export type { PaginationMeta };
 
 export interface PaginatedResponse<T> {
   data: T[];

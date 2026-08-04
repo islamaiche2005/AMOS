@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+import { apiClient } from '../api-client';
 
 // Shared interfaces that map to the API results
 export interface ProductVariant {
@@ -46,59 +46,42 @@ export interface Product {
 }
 
 export async function getProducts(): Promise<{ data: Product[]; total: number }> {
-  // TODO: Implement pagination, filters, sorting in query params
-  const res = await fetch(`${API_BASE_URL}/products`, { cache: 'no-store' });
-  if (!res.ok) {
-    throw new Error('Failed to fetch products');
-  }
-  return res.json();
+  const res = await apiClient.get<{ data: Product[]; total: number }>('/products');
+  return res.data;
 }
 
 export async function getProduct(id: string): Promise<Product | null> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}`, { cache: 'no-store' });
-  if (!res.ok) {
-    if (res.status === 404) return null;
-    throw new Error(`Failed to fetch product ${id}`);
+  try {
+    const res = await apiClient.get<Product>(`/products/${id}`);
+    return res.data;
+  } catch (error: any) {
+    if (error.response?.status === 404) return null;
+    throw error;
   }
-  return res.json();
 }
 
 export async function createProduct(data: any): Promise<Product> {
-  const res = await fetch(`${API_BASE_URL}/products`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) {
-    throw new Error('Failed to create product');
-  }
-  return res.json();
+  const res = await apiClient.post<Product>('/products', data);
+  return res.data;
+}
+
+export async function updateProduct(id: string, data: any): Promise<Product> {
+  const res = await apiClient.patch<Product>(`/products/${id}`, data);
+  return res.data;
 }
 
 export async function publishProduct(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}/publish`, {
-    method: 'PATCH',
-  });
-  if (!res.ok) throw new Error('Failed to publish product');
+  await apiClient.patch(`/products/${id}/publish`);
 }
 
 export async function unpublishProduct(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}/unpublish`, {
-    method: 'PATCH',
-  });
-  if (!res.ok) throw new Error('Failed to unpublish product');
+  await apiClient.patch(`/products/${id}/unpublish`);
 }
 
 export async function archiveProduct(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}/archive`, {
-    method: 'PATCH',
-  });
-  if (!res.ok) throw new Error('Failed to archive product');
+  await apiClient.patch(`/products/${id}/archive`);
 }
 
 export async function restoreProduct(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}/restore`, {
-    method: 'PATCH',
-  });
-  if (!res.ok) throw new Error('Failed to restore product');
+  await apiClient.patch(`/products/${id}/restore`);
 }

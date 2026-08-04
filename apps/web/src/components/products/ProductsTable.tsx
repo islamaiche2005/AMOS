@@ -1,71 +1,120 @@
-import React from 'react';
-import Link from 'next/link';
-import { Product } from '@/lib/api/products';
-import { ProductStatusBadge } from './ProductStatusBadge';
-import { EmptyState } from '../ui/EmptyState';
+'use client';
 
-export function ProductsTable({ products }: { products: Product[] }) {
-  if (!products || products.length === 0) {
-    return (
-      <EmptyState 
-        title="No products found" 
-        description="Get started by creating a new product." 
-        action={
-          <Link href="/products/new" className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium">
-            Create Product
-          </Link>
-        }
-      />
-    );
-  }
+import React, { useMemo } from 'react';
+import Image from 'next/image';
+import { Product } from '@/lib/api/products';
+import { DataTable, ColumnDef } from '../ui/DataTable';
+import { useTableParams } from '@/hooks/useTableParams';
+import { PackageSearch, MoreVertical, Search } from 'lucide-react';
+import { PaginatedData } from '@/lib/server-api';
+import { EmptyState } from '../ui/EmptyState';
+import { ProductStatusBadge } from './ProductStatusBadge';
+
+export function ProductsTable({ data }: { data: PaginatedData<Product> }) {
+  const { params, updateParams } = useTableParams();
+
+  const searchTimeoutRef = React.useRef<NodeJS.Timeout>();
+  
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    
+    searchTimeoutRef.current = setTimeout(() => {
+      updateParams({ search: value });
+    }, 400);
+  };
+
+  const columns: ColumnDef<Product>[] = useMemo(() => [
+    {
+      id: 'name',
+      header: 'الاسم',
+      accessorKey: 'name',
+      sortable: true,
+      cell: (item) => (
+        <div className="flex items-center">
+          <div className="h-10 w-10 flex-shrink-0 bg-surface-100 rounded-lg flex items-center justify-center overflow-hidden">
+            {item.media && item.media.length > 0 ? (
+              <Image src={item.media[0].url} alt={item.name} fill className="object-cover" sizes="40px" />
+            ) : (
+              <PackageSearch className="w-5 h-5 text-surface-400" />
+            )}
+          </div>
+          <div className="mr-4 text-right">
+            <div className="text-sm font-medium text-surface-900 dark:text-white">{item.name}</div>
+            <div className="text-sm text-surface-500">{item.variants?.[0]?.sku || item.slug}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'الحالة',
+      accessorKey: 'status',
+      sortable: true,
+      cell: (item) => <ProductStatusBadge status={item.status} />
+    },
+    {
+      id: 'price',
+      header: 'السعر الأساسي',
+      sortable: false,
+      cell: (item) => {
+        const price = item.pricing?.basePrice || 0;
+        return new Intl.NumberFormat('ar-DZ', { style: 'currency', currency: 'DZD' }).format(price);
+      }
+    },
+    {
+      id: 'actions',
+      header: '',
+      align: 'left',
+      cell: (item) => (
+        <button className="text-surface-400 hover:text-surface-500">
+          <MoreVertical className="w-5 h-5" />
+        </button>
+      )
+    }
+  ], []);
+
+  const empty = (
+    <EmptyState 
+      title="لا توجد منتجات" 
+      description={params.search ? "لم يتم العثور على منتجات مطابقة لبحثك." : "ابدأ بإضافة منتجاتك الأولى للكتالوج."}
+    />
+  );
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-      <div className="p-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-        {/* TODO: Implement Search, Filters, Sorting UI here */}
-        <span className="text-sm text-gray-500 font-medium">All Products</span>
-        <Link href="/products/new" className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-medium">
-          Create Product
-        </Link>
+    <div className="flex flex-col gap-4">
+      {/* Search */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1 max-w-md">
+          <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+            <Search className="h-4 w-4 text-surface-400" />
+          </div>
+          <input
+            type="text"
+            className="block w-full pr-10 pl-3 py-2 border border-surface-300 dark:border-surface-700 rounded-lg leading-5 bg-white dark:bg-surface-900 placeholder-surface-500 focus:outline-none focus:ring-2 focus:brand-500 focus:border-brand-500 sm:text-sm"
+            placeholder="البحث عن منتج..."
+            defaultValue={params.search}
+            onChange={handleSearch}
+          />
+        </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pricing</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {products.map((product) => (
-              <tr key={product.id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm font-medium text-gray-900">{product.name}</div>
-                  <div className="text-sm text-gray-500">{product.slug}</div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <ProductStatusBadge status={product.status} />
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {product.type}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  {product.pricing.basePrice} {product.pricing.currency}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <Link href={`/products/${product.id}`} className="text-blue-600 hover:text-blue-900">
-                    View Details
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {/* TODO: Implement Pagination UI here */}
+
+      {/* Data Table */}
+      <DataTable
+        data={data.items}
+        columns={columns}
+        serverPagination
+        page={data.meta.page}
+        totalPages={data.meta.totalPages}
+        onPageChange={(page) => updateParams({ page })}
+        serverSorting
+        sortBy={params.sort}
+        sortDesc={params.dir === 'desc'}
+        onSort={(sort, sortDesc) => updateParams({ sort, dir: sortDesc ? 'desc' : 'asc' })}
+        selectable
+        onSelectChange={(ids) => {}}
+        emptyState={empty}
+      />
     </div>
   );
 }

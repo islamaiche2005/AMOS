@@ -15,9 +15,10 @@ apiClient.interceptors.request.use((config) => {
       config.headers['X-CSRF-Token'] = csrfToken;
     }
 
-    const tenantId = localStorage.getItem('current_tenant_id');
-    if (tenantId) {
-      config.headers['X-Tenant-Id'] = tenantId;
+    // Single source of truth: read tenant from cookie so server & client match
+    const match = document.cookie.match(new RegExp('(^| )amos-tenant-id=([^;]+)'));
+    if (match) {
+      config.headers['X-Tenant-Id'] = match[2];
     }
   }
   return config;
@@ -29,7 +30,12 @@ apiClient.interceptors.response.use(
     // The NestJS backend uses a TransformInterceptor that wraps all JSON responses in { data: T, timestamp: string }.
     // We unwrap it here so frontend code (e.g., res.data.user) works transparently.
     if (response.data && response.data.data !== undefined && response.data.timestamp) {
-      response.data = response.data.data;
+      if (response.data.meta) {
+        // Standardize paginated responses
+        response.data = { items: response.data.data, meta: response.data.meta };
+      } else {
+        response.data = response.data.data;
+      }
     }
     return response;
   },

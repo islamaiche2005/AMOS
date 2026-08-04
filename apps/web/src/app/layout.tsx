@@ -32,16 +32,19 @@ export const metadata: Metadata = {
 };
 
 import { AuthProvider } from '../providers/auth-provider';
+import { getServerSession } from '../lib/server-auth';
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { user, tenant, role } = await getServerSession();
+
   return (
     <html lang="ar" dir="rtl" className={`${inter.variable} ${cairo.variable}`}>
       <body className="min-h-screen bg-surface-50 font-sans antialiased dark:bg-surface-950">
-        <AuthProvider>
+        <AuthProvider initialUser={user} initialTenant={tenant} initialRole={role}>
           {children}
         </AuthProvider>
       </body>

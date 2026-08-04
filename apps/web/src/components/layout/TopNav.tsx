@@ -4,12 +4,10 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import { Bell, Menu, Keyboard } from 'lucide-react';
 import { DESIGN_SYSTEM } from '@/lib/design-system';
+import { useSidebar } from './SidebarContext';
 
-interface TopNavProps {
-  onMenuToggle?: () => void;
-}
-
-export function TopNav({ onMenuToggle }: TopNavProps) {
+export function TopNav() {
+  const { toggle } = useSidebar();
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
 
@@ -20,7 +18,7 @@ export function TopNav({ onMenuToggle }: TopNavProps) {
         {/* Left Side: Mobile Menu & Breadcrumbs */}
         <div className="flex items-center justify-start">
           <button
-            onClick={onMenuToggle}
+            onClick={toggle}
             className="p-2 mr-2 text-gray-600 rounded-lg cursor-pointer lg:hidden hover:text-gray-900 hover:bg-gray-100 focus:bg-gray-100 focus:ring-2 focus:ring-gray-100"
           >
             <Menu className="w-6 h-6" />

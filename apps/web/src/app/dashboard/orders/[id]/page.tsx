@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { ordersApi } from '../../../../lib/api/orders';
 import { OrderDetailsPanel } from '../../../../components/orders/OrderDetailsPanel';
-import { LoadingState, ErrorState } from '../../../../components/orders/States';
+import { ErrorState } from '../../../../components/ui/ErrorState';
+import { LoadingState } from '../../../../components/ui/LoadingState';
 
 export const metadata = {
   title: 'تفاصيل الطلب | AMOS',

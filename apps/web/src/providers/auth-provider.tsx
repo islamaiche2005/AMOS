@@ -16,46 +16,32 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [role, setRole] = useState<TenantRole | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+export function AuthProvider({ 
+  children,
+  initialUser = null,
+  initialTenant = null,
+  initialRole = null
+}: { 
+  children: ReactNode,
+  initialUser?: AuthUser | null,
+  initialTenant?: Tenant | null,
+  initialRole?: TenantRole | null
+}) {
+  const [user, setUser] = useState<AuthUser | null>(initialUser);
+  const [tenant, setTenant] = useState<Tenant | null>(initialTenant);
+  const [role, setRole] = useState<TenantRole | null>(initialRole);
+  const [isLoading, setIsLoading] = useState(false); // Instantly loaded from server
 
+  // Fetch CSRF token silently in background if needed
   useEffect(() => {
-    async function loadSession() {
-      try {
-        // Pre-fetch CSRF token for future requests
-        const csrfRes = await apiClient.get('/auth/csrf');
-        localStorage.setItem('csrf_token', csrfRes.data.csrfToken);
-
-        const res = await apiClient.get('/users/me');
-        const userProfile = res.data;
-        setUser({
-          id: userProfile.id,
-          email: userProfile.email,
-          firstName: userProfile.firstName,
-          lastName: userProfile.lastName,
-          membershipId: '', // Ideally returned by me endpoint if we adjust it
-          role: TenantRole.OWNER,
-          isSuperAdmin: userProfile.isSuperAdmin,
-        });
-
-        // We could also fetch current tenant info
-        const tenantRes = await apiClient.get('/tenants/current');
-        setTenant(tenantRes.data);
-      } catch (err) {
-        console.error('Session load failed:', err);
-      } finally {
-        setIsLoading(false);
-      }
+    if (!localStorage.getItem('csrf_token')) {
+      apiClient.get('/auth/csrf')
+        .then(res => localStorage.setItem('csrf_token', res.data.csrfToken))
+        .catch(console.error);
     }
-
-    loadSession();
   }, []);
 
   const login = async (email: string, password: string, tenantId?: string) => {
-    // Ensure CSRF exists
     if (!localStorage.getItem('csrf_token')) {
       const csrfRes = await apiClient.get('/auth/csrf');
       localStorage.setItem('csrf_token', csrfRes.data.csrfToken);
@@ -70,13 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.data.user);
     setTenant(res.data.tenant);
     setRole(res.data.role);
-    localStorage.setItem('current_tenant_id', res.data.tenant.id);
+    document.cookie = `amos-tenant-id=${res.data.tenant.id}; path=/`;
     return res.data;
   };
 
   const switchTenant = async (tenantId: string) => {
     await apiClient.post('/auth/switch-tenant', { tenantId });
-    localStorage.setItem('current_tenant_id', tenantId);
+    document.cookie = `amos-tenant-id=${tenantId}; path=/`;
     window.location.reload();
   };
 
@@ -85,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setTenant(null);
     setRole(null);
-    localStorage.removeItem('current_tenant_id');
+    document.cookie = 'amos-tenant-id=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
     window.location.href = '/login';
   };
 

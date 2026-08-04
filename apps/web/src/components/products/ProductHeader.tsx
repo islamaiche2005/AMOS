@@ -3,8 +3,13 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Product } from '@/lib/api/products';
+import dynamic from 'next/dynamic';
 import { ProductStatusBadge } from './ProductStatusBadge';
-import { ConfirmActionDialog } from '../ui/ConfirmActionDialog';
+
+const ConfirmDialog = dynamic(
+  () => import('../ui/ConfirmDialog').then((mod) => mod.ConfirmDialog),
+  { ssr: false }
+);
 import { publishProduct, unpublishProduct, archiveProduct, restoreProduct } from '@/lib/api/products';
 
 export function ProductHeader({ product }: { product: Product }) {
@@ -72,13 +77,18 @@ export function ProductHeader({ product }: { product: Product }) {
         </div>
       </div>
 
-      <ConfirmActionDialog
+      <ConfirmDialog
         isOpen={isDialogOpem}
-        title={`Confirm ${dialogAction}`}
-        description={`Are you sure you want to ${dialogAction?.toLowerCase()} this product?`}
+        title={dialogAction ? `تأكيد ${dialogAction}` : 'تأكيد'}
+        description={`هل أنت متأكد من رغبتك في تنفيذ هذا الإجراء على المنتج؟`}
         onConfirm={handleAction}
         onCancel={() => setIsDialogOpen(false)}
-        isLoading={isPublishing}
+        loading={isPublishing}
+        variant={
+          dialogAction === 'ARCHIVE' ? 'danger' :
+          dialogAction === 'UNPUBLISH' ? 'warning' :
+          dialogAction === 'PUBLISH' ? 'success' : 'info'
+        }
       />
     </>
   );
