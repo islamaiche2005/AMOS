@@ -5,9 +5,43 @@ import { PrismaService } from '../../../prisma/prisma.service';
 export class CategoriesService {
   constructor(private prisma: PrismaService) {}
 
-  async create(tenantId: string, dto: Record<string, unknown>) {
+  private generateSlug(name: string): string {
+    if (!name) return '';
+    return name
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  private async ensureUniqueSlug(tenantId: string, slug: string, excludeId?: string): Promise<string> {
+    let currentSlug = slug || 'category';
+    let counter = 1;
+    
+    while (true) {
+      const existing = await (this.prisma as unknown as Record<string, any>)[`category`].findFirst({
+        where: {
+          tenantId,
+          slug: currentSlug,
+          ...(excludeId ? { id: { not: excludeId } } : {})
+        }
+      });
+      
+      if (!existing) {
+        return currentSlug;
+      }
+      currentSlug = `${slug || 'category'}-${counter}`;
+      counter++;
+    }
+  }
+
+  async create(tenantId: string, dto: Record<string, any>) {
+    const baseSlug = dto.slug || this.generateSlug(dto.name);
+    const uniqueSlug = await this.ensureUniqueSlug(tenantId, baseSlug);
+    
     return (this.prisma as unknown as Record<string, any>)[`category`].create({
-      data: { ...dto, tenantId }
+      data: { ...dto, slug: uniqueSlug, tenantId }
     });
   }
 
@@ -30,7 +64,15 @@ export class CategoriesService {
       (this.prisma as unknown as Record<string, any>)[`category`].count({ where })
     ]);
 
-    return { data: items, meta: { total, page: Number(page), limit: Number(limit) } };
+    return { 
+      data: items, 
+      meta: { 
+        total, 
+        page: Number(page), 
+        limit: Number(limit),
+        totalPages: Math.ceil(total / Number(limit))
+      } 
+    };
   }
 
   async findOne(tenantId: string, id: string) {
@@ -41,11 +83,21 @@ export class CategoriesService {
     return item;
   }
 
-  async update(tenantId: string, id: string, dto: Record<string, unknown>) {
-    return (this.prisma as unknown as Record<string, any>)[`category`].updateMany({
+  async update(tenantId: string, id: string, dto: Record<string, any>) {
+    const dataToUpdate = { ...dto };
+    
+    if (dto.name || dto.slug) {
+      const currentCategory = await this.findOne(tenantId, id);
+      const baseSlug = dto.slug || (dto.name ? this.generateSlug(dto.name) : currentCategory.slug);
+      dataToUpdate.slug = await this.ensureUniqueSlug(tenantId, baseSlug, id);
+    }
+
+    await (this.prisma as unknown as Record<string, any>)[`category`].updateMany({
       where: { id, tenantId },
-      data: dto
+      data: dataToUpdate
     });
+    
+    return this.findOne(tenantId, id);
   }
 
   async remove(tenantId: string, id: string) {
