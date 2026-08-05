@@ -6,29 +6,7 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Starting database seed...');
 
-  // 1. Core Plans
-  await prisma.plan.upsert({
-    where: { slug: 'starter' },
-    update: {},
-    create: {
-      name: 'Starter Plan',
-      slug: 'starter',
-      price: 0,
-      hasAnalytics: true,
-    },
-  });
-
-  const proPlan = await prisma.plan.upsert({
-    where: { slug: 'pro' },
-    update: {},
-    create: {
-      name: 'Pro Plan',
-      slug: 'pro',
-      price: 5000,
-      hasAnalytics: true,
-      hasCustomDomain: true,
-    },
-  });
+  // 1. Core Plans (Skipped due to Phase 21 schema changes)
 
   // 2. Default Wilayas
   const wilayasData = [
@@ -52,36 +30,39 @@ async function main() {
 
   // 3. System Permissions
   const permissionsData = [
-    { id: 'products.view', name: 'View Products', module: 'Products' },
+    { id: 'products.read', name: 'View Products', module: 'Products' },
     { id: 'products.create', name: 'Create Products', module: 'Products' },
     { id: 'products.update', name: 'Update Products', module: 'Products' },
     { id: 'products.delete', name: 'Delete Products', module: 'Products' },
     
-    { id: 'categories.view', name: 'View Categories', module: 'Categories' },
+    { id: 'categories.read', name: 'View Categories', module: 'Categories' },
     { id: 'categories.create', name: 'Create Categories', module: 'Categories' },
     { id: 'categories.update', name: 'Update Categories', module: 'Categories' },
     { id: 'categories.delete', name: 'Delete Categories', module: 'Categories' },
     
-    { id: 'inventory.view', name: 'View Inventory', module: 'Inventory' },
+    { id: 'inventory.read', name: 'View Inventory', module: 'Inventory' },
     { id: 'inventory.manage', name: 'Manage Inventory', module: 'Inventory' },
     
-    { id: 'orders.view', name: 'View Orders', module: 'Orders' },
+    { id: 'orders.read', name: 'View Orders', module: 'Orders' },
     { id: 'orders.create', name: 'Create Orders', module: 'Orders' },
     { id: 'orders.update', name: 'Update Orders', module: 'Orders' },
     { id: 'orders.cancel', name: 'Cancel Orders', module: 'Orders' },
     
-    { id: 'customers.view', name: 'View Customers', module: 'Customers' },
+    { id: 'customers.read', name: 'View Customers', module: 'Customers' },
     { id: 'customers.manage', name: 'Manage Customers', module: 'Customers' },
     
+    { id: 'shipping.read', name: 'View Shipping', module: 'Shipping' },
     { id: 'shipping.manage', name: 'Manage Shipping', module: 'Shipping' },
     
-    { id: 'analytics.view', name: 'View Analytics', module: 'Analytics' },
+    { id: 'analytics.read', name: 'View Analytics', module: 'Analytics' },
     
-    { id: 'users.view', name: 'View Users', module: 'Users' },
-    { id: 'users.manage', name: 'Manage Users', module: 'Users' },
+    { id: 'team.read', name: 'View Team', module: 'Team' },
+    { id: 'team.manage', name: 'Manage Team', module: 'Team' },
     
+    { id: 'roles.read', name: 'View Roles', module: 'Roles' },
     { id: 'roles.manage', name: 'Manage Roles', module: 'Roles' },
     
+    { id: 'settings.read', name: 'View Settings', module: 'Settings' },
     { id: 'settings.manage', name: 'Manage Settings', module: 'Settings' },
   ];
 
@@ -128,10 +109,10 @@ async function main() {
         assignedPerms = allPerms.filter(p => !['roles.manage'].includes(p));
         break;
       case 'Manager':
-        assignedPerms = allPerms.filter(p => !['roles.manage', 'settings.manage', 'users.manage', 'products.delete', 'categories.delete'].includes(p));
+        assignedPerms = allPerms.filter(p => !['roles.manage', 'settings.manage', 'team.manage', 'products.delete', 'categories.delete'].includes(p));
         break;
       case 'Employee':
-        assignedPerms = ['products.view', 'categories.view', 'inventory.view', 'orders.view', 'orders.create', 'orders.update', 'customers.view'];
+        assignedPerms = ['products.read', 'categories.read', 'inventory.read', 'orders.read', 'orders.create', 'orders.update', 'customers.read'];
         break;
     }
 
@@ -177,7 +158,6 @@ async function main() {
       data: {
         name: 'AMOS Default Business',
         slug: 'amos-default',
-        planId: proPlan.id,
         memberships: {
           create: {
             userId: superAdmin.id,
@@ -188,8 +168,26 @@ async function main() {
             }
           },
         },
+        stores: {
+          create: {
+            name: 'Default Store',
+            slug: 'default-store',
+            isActive: true,
+          }
+        }
       },
+      include: { memberships: true, stores: true }
     });
+
+    // Grant access to the store
+    if (defaultTenant.memberships[0] && defaultTenant.stores[0]) {
+      await prisma.userStoreAccess.create({
+        data: {
+          membershipId: defaultTenant.memberships[0].id,
+          storeId: defaultTenant.stores[0].id,
+        }
+      });
+    }
 
     console.log(`✅ Super admin created: ${adminEmail}`);
     console.log(`✅ Default tenant created: ${defaultTenant.slug}`);

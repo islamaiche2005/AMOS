@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const createProductSchema = z.object({
   name: z.string().min(1, 'الاسم مطلوب'),
-  slug: z.string().min(1, 'الرابط مطلوب'),
+  slug: z.string().optional(),
   description: z.string().optional(),
   type: z.enum(['PHYSICAL', 'DIGITAL', 'SERVICE']).default('PHYSICAL'),
   status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).default('DRAFT'),

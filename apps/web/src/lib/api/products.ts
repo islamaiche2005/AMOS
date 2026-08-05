@@ -61,12 +61,30 @@ export async function getProduct(id: string): Promise<Product | null> {
 }
 
 export async function createProduct(data: any): Promise<Product> {
-  const res = await apiClient.post<Product>('/products', data);
+  const payload = {
+    name: data.name,
+    slug: data.slug,
+    description: data.description,
+    status: data.status,
+    price: data.basePrice,
+    compareAtPrice: data.compareAtPrice,
+    trackInventory: data.trackInventory,
+  };
+  const res = await apiClient.post<Product>('/products', payload);
   return res.data;
 }
 
 export async function updateProduct(id: string, data: any): Promise<Product> {
-  const res = await apiClient.patch<Product>(`/products/${id}`, data);
+  const payload = {
+    name: data.name,
+    slug: data.slug,
+    description: data.description,
+    status: data.status,
+    price: data.basePrice,
+    compareAtPrice: data.compareAtPrice,
+    trackInventory: data.trackInventory,
+  };
+  const res = await apiClient.patch<Product>(`/products/${id}`, payload);
   return res.data;
 }
 

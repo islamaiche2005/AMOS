@@ -20,6 +20,18 @@ export class QueryProductDto {
   search?: string;
 
   @IsOptional()
+  @IsString()
+  q?: string; // Support alternative query param for search
+
+  @IsOptional()
+  @IsString()
+  sort?: string;
+
+  @IsOptional()
+  @IsEnum(['asc', 'desc'])
+  dir?: 'asc' | 'desc';
+
+  @IsOptional()
   @IsEnum(ProductStatus)
   status?: ProductStatus;
 }

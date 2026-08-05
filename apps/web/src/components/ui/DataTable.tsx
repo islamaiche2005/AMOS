@@ -83,6 +83,9 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   
+  // Defensive guard: ensure data is always an array (stable reference via useMemo)
+  const safeData = useMemo(() => Array.isArray(data) ? data : [], [data]);
+
   // --- Client Side State Fallbacks ---
   const [clientSortBy, setClientSortBy] = useState<string | null>(null);
   const [clientSortDesc, setClientSortDesc] = useState(false);
@@ -100,9 +103,9 @@ export function DataTable<T>({
   };
 
   const processedData = useMemo(() => {
-    if (serverSorting || !clientSortBy) return data;
+    if (serverSorting || !clientSortBy) return safeData;
     
-    return [...data].sort((a: any, b: any) => {
+    return [...safeData].sort((a: any, b: any) => {
       const col = columns.find(c => c.id === clientSortBy);
       if (!col || !col.accessorKey) return 0;
       
@@ -113,7 +116,7 @@ export function DataTable<T>({
       if (valA > valB) return clientSortDesc ? -1 : 1;
       return 0;
     });
-  }, [data, serverSorting, clientSortBy, clientSortDesc, columns]);
+  }, [safeData, serverSorting, clientSortBy, clientSortDesc, columns]);
 
   const paginatedData = useMemo(() => {
     if (serverPagination) return processedData;

@@ -25,7 +25,12 @@ export async function getServerApiClient() {
   // Re-use the response unwrapping interceptor from the main client
   client.interceptors.response.use((response) => {
     if (response.data && response.data.data !== undefined && response.data.timestamp) {
-      response.data = response.data.data;
+      if (response.data.meta) {
+        // Standardize paginated responses
+        response.data = { items: response.data.data, meta: response.data.meta };
+      } else {
+        response.data = response.data.data;
+      }
     }
     return response;
   });
