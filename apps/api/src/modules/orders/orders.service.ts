@@ -82,14 +82,8 @@ export class OrdersService {
           throw new BadRequestException(`Unavailable inventory for variant ${variant.id}`);
         }
 
-        // Reserve inventory
-        await tx.inventory.update({
-          where: { id: inventory.id },
-          data: {
-            reserved: { increment: item.quantity },
-            available: { decrement: item.quantity },
-          },
-        });
+        // We only check inventory here, we do not reserve it yet.
+        // Reservation happens when status changes to CONFIRMED.
 
         const unitPrice = variant.price ? Number(variant.price.toString()) : 0;
         const totalPrice = unitPrice * item.quantity;
@@ -153,6 +147,8 @@ export class OrdersService {
         },
         include: {
           items: true,
+          address: true,
+          customer: true,
         },
       });
 
@@ -192,7 +188,7 @@ export class OrdersService {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        include: { items: true },
+        include: { items: true, address: true, customer: true },
       }),
       this.prisma.order.count({ where }),
     ]);
@@ -211,7 +207,7 @@ export class OrdersService {
   async findOne(tenantId: string, id: string) {
     const order = await this.prisma.order.findFirst({
       where: { id, tenantId, deletedAt: null },
-      include: { items: true },
+      include: { items: true, address: true, customer: true },
     });
 
     if (!order) {
@@ -255,12 +251,54 @@ export class OrdersService {
         updateData.deliveredAt = new Date();
       }
 
-      // Release inventory if cancelling
-      if (dto.status === OrderStatus.CANCELLED) {
-        updateData.cancelledAt = new Date();
+      // Handle Inventory Reservation and Release
+      const reservedStatuses: OrderStatus[] = [
+        OrderStatus.CONFIRMED,
+        OrderStatus.PROCESSING,
+        OrderStatus.PACKED,
+        OrderStatus.READY_TO_SHIP,
+        OrderStatus.IN_TRANSIT,
+        OrderStatus.SHIPPED,
+        OrderStatus.DELIVERED
+      ];
+
+      const oldStatusWasReserved = reservedStatuses.includes(order.status);
+      const newStatusIsReserved = reservedStatuses.includes(dto.status);
+
+      if (!oldStatusWasReserved && newStatusIsReserved) {
+        // We are moving from a non-reserved state (like PENDING) to a reserved state (like CONFIRMED)
+        // Need to RESERVE inventory
+        for (const item of order.items) {
+          if (!item.productVariantId) continue;
+
+          const inventory = await tx.inventory.findFirst({
+            where: { productVariantId: item.productVariantId, tenantId },
+          });
+
+          if (inventory) {
+            if (inventory.available < item.quantity) {
+              throw new BadRequestException(`Unavailable inventory for variant ${item.productVariantId}`);
+            }
+            await tx.inventory.update({
+              where: { id: inventory.id },
+              data: {
+                reserved: { increment: item.quantity },
+                available: { decrement: item.quantity },
+              },
+            });
+          }
+        }
+      } else if (oldStatusWasReserved && (dto.status === OrderStatus.CANCELLED || dto.status === OrderStatus.RETURNED)) {
+        // We are moving from a reserved state to CANCELLED or RETURNED
+        // Need to RELEASE inventory
+        if (dto.status === OrderStatus.CANCELLED) {
+          updateData.cancelledAt = new Date();
+        } else if (dto.status === OrderStatus.RETURNED) {
+          updateData.returnedAt = new Date();
+        }
 
         for (const item of order.items) {
-          if (!item.productVariantId) continue; // Should not happen in unified architecture
+          if (!item.productVariantId) continue;
 
           const inventory = await tx.inventory.findFirst({
             where: { productVariantId: item.productVariantId, tenantId },
@@ -276,12 +314,16 @@ export class OrdersService {
             });
           }
         }
+      } else if (dto.status === OrderStatus.CANCELLED) {
+        updateData.cancelledAt = new Date();
+      } else if (dto.status === OrderStatus.RETURNED) {
+        updateData.returnedAt = new Date();
       }
 
       const updatedOrder = await tx.order.update({
         where: { id },
         data: updateData,
-        include: { items: true },
+        include: { items: true, address: true, customer: true },
       });
       return { updatedOrder, before: order };
     });

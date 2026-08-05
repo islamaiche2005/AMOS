@@ -2,7 +2,6 @@ import React, { Suspense } from 'react';
 import { getOrdersApi } from '../../../lib/api/orders';
 import { getServerApiClient } from '../../../lib/server-auth';
 import { OrdersTable } from '../../../components/orders/OrdersTable';
-import { Pagination } from '../../../components/orders/Pagination';
 import { OrdersSearch } from '../../../components/orders/OrdersSearch';
 import { FilterBar } from '../../../components/orders/FilterBar';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -55,10 +54,8 @@ async function OrdersListLoader({ page, search }: { page: number; search?: strin
   try {
     const client = await getServerApiClient();
     const res = await getOrdersApi(client).getOrders({ page, search });
-    const orders = res || [];
-    
-    // In a real scenario, we'd get totalPages from the meta object.
-    const totalPages = 1;
+    const orders = res.items || [];
+    const meta = res.meta || { page: 1, limit: 10, total: 0, totalPages: 1 };
 
     if (orders.length === 0) {
       return (
@@ -71,8 +68,7 @@ async function OrdersListLoader({ page, search }: { page: number; search?: strin
 
     return (
       <div className="space-y-4">
-        <OrdersTable orders={orders} />
-        <Pagination currentPage={page} totalPages={totalPages} />
+        <OrdersTable orders={orders} meta={meta} />
       </div>
     );
   } catch (error) {

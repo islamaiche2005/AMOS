@@ -2,7 +2,8 @@ import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
-import { ordersApi } from '../../../../lib/api/orders';
+import { getOrdersApi } from '../../../../lib/api/orders';
+import { getServerApiClient } from '../../../../lib/server-auth';
 import { OrderDetailsPanel } from '../../../../components/orders/OrderDetailsPanel';
 import { ErrorState } from '../../../../components/ui/ErrorState';
 import { LoadingState } from '../../../../components/ui/LoadingState';
@@ -16,7 +17,7 @@ export default function OrderDetailsPage({ params }: { params: { id: string } })
     <div className="space-y-6">
       <div>
         <Link
-          href="/orders"
+          href="/dashboard/orders"
           className="inline-flex items-center gap-2 text-sm text-surface-500 hover:text-surface-900 dark:hover:text-white mb-4"
         >
           <ArrowRight className="h-4 w-4" />
@@ -33,8 +34,9 @@ export default function OrderDetailsPage({ params }: { params: { id: string } })
 
 async function OrderDetailsLoader({ id }: { id: string }) {
   try {
-    const res = await ordersApi.getOrderById(id);
-    const order = (res as any).data || res; // Handling wrapper logic for now
+    const client = await getServerApiClient();
+    const res = await getOrdersApi(client).getOrderById(id);
+    const order = res;
 
     if (!order) {
       notFound();
@@ -42,7 +44,7 @@ async function OrderDetailsLoader({ id }: { id: string }) {
 
     return <OrderDetailsPanel order={order} />;
   } catch (error: any) {
-    if (error?.statusCode === 404) {
+    if (error?.response?.status === 404) {
       notFound();
     }
     console.error('Failed to fetch order:', error);
