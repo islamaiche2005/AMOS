@@ -6,6 +6,8 @@ import { ReserveStockDto } from './dto/reserve-stock.dto';
 import { ReleaseReservationDto } from './dto/release-reservation.dto';
 import { CommitReservationDto } from './dto/commit-reservation.dto';
 import { InventoryResult, StockAvailabilityResult } from './application/results/inventory-application.results';
+import { FindInventoryQuery } from './application/queries/find-inventory.query';
+import { FindInventoryMovementsQuery } from './application/queries/find-inventory-movements.query';
 import { randomUUID } from 'crypto';
 import { MovementType } from './domain/enums/movement-type.enum';
 import { InventoryReferenceType } from './domain/enums/inventory-reference-type.enum';
@@ -30,6 +32,8 @@ export class InventoryController {
   constructor(
     @Inject('InventoryApplicationService')
     private readonly applicationService: InventoryApplicationService,
+    private readonly findInventoryQuery: FindInventoryQuery,
+    private readonly findInventoryMovementsQuery: FindInventoryMovementsQuery,
     private readonly auditService: AuditService,
   ) {}
 
@@ -63,6 +67,7 @@ export class InventoryController {
   async adjustStock(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
+    @CurrentUser('membershipId') membershipId: string,
     @Param('id') id: string,
     @Body() dto: AdjustStockDto
   ): Promise<InventoryResult> {
@@ -71,7 +76,7 @@ export class InventoryController {
       quantityChange: dto.quantityChange,
       referenceType: InventoryReferenceType.SYSTEM,
       reason: dto.reason,
-      actorId: userId,
+      actorId: membershipId,
     });
 
     this.auditService.logAction({
@@ -93,6 +98,7 @@ export class InventoryController {
   async reserveStock(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
+    @CurrentUser('membershipId') membershipId: string,
     @Param('id') id: string,
     @Body() dto: ReserveStockDto
   ): Promise<InventoryResult> {
@@ -102,7 +108,7 @@ export class InventoryController {
       referenceId: dto.referenceId,
       quantity: dto.quantity,
       expiresAt: dto.expiresAt,
-      actorId: userId,
+      actorId: membershipId,
     });
 
     this.auditService.logAction({
@@ -124,10 +130,11 @@ export class InventoryController {
   async releaseReservation(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
+    @CurrentUser('membershipId') membershipId: string,
     @Param('id') id: string,
     @Body() dto: ReleaseReservationDto
   ): Promise<InventoryResult> {
-    const result = await this.applicationService.releaseReservation(id, dto.reservationId, { actorId: userId });
+    const result = await this.applicationService.releaseReservation(id, dto.reservationId, { actorId: membershipId });
 
     this.auditService.logAction({
       tenantId,
@@ -148,10 +155,11 @@ export class InventoryController {
   async commitReservation(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
+    @CurrentUser('membershipId') membershipId: string,
     @Param('id') id: string,
     @Body() dto: CommitReservationDto
   ): Promise<InventoryResult> {
-    const result = await this.applicationService.commitReservation(id, dto.reservationId, { actorId: userId });
+    const result = await this.applicationService.commitReservation(id, dto.reservationId, { actorId: membershipId });
 
     this.auditService.logAction({
       tenantId,
@@ -165,6 +173,29 @@ export class InventoryController {
     });
 
     return result;
+  }
+
+  @Get('inventory')
+  @RequirePermissions(Permissions.INVENTORY_READ)
+  async getInventoryList(
+    @CurrentTenant() tenantId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search') search?: string,
+    @Query('status') status?: string
+  ) {
+    return this.findInventoryQuery.execute({ tenantId, page, limit, search, status });
+  }
+
+  @Get('inventory/:id/movements')
+  @RequirePermissions(Permissions.INVENTORY_READ)
+  async getInventoryMovements(
+    @CurrentTenant() tenantId: string,
+    @Param('id') inventoryId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number
+  ) {
+    return this.findInventoryMovementsQuery.execute({ tenantId, inventoryId, page, limit });
   }
 
   @Get('inventory/:id')

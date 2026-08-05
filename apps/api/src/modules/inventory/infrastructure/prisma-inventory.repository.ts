@@ -140,7 +140,7 @@ export class PrismaInventoryRepository implements InventoryRepository {
             inventoryId: inventory.getId().getValue(),
             variantId: mov.getVariantId(),
             type: mov.getType() as any,
-            quantity: mov.getQuantity().getValue(),
+            quantity: mov.getQuantity(),
             quantityBefore: mov.getQuantityBefore().getValue(),
             quantityAfter: mov.getQuantityAfter().getValue(),
             referenceType: mov.getReferenceType() as any,

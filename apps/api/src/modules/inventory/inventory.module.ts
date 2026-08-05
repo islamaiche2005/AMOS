@@ -12,10 +12,18 @@ import { GetInventoryByVariantUseCase } from './application/use-cases/get-invent
 import { GetStockAvailabilityUseCase } from './application/use-cases/get-stock-availability.use-case';
 import { InventoryRepository } from './domain/interfaces/inventory.repository.interface';
 
+import { FindInventoryQuery } from './application/queries/find-inventory.query';
+import { FindInventoryMovementsQuery } from './application/queries/find-inventory-movements.query';
+
 const inventoryRepositoryProvider = {
   provide: 'InventoryRepository',
   useClass: PrismaInventoryRepository,
 };
+
+const queryProviders = [
+  FindInventoryQuery,
+  FindInventoryMovementsQuery,
+];
 
 const useCaseProviders = [
   {
@@ -101,8 +109,9 @@ const applicationServiceProvider = {
   providers: [
     inventoryRepositoryProvider,
     ...useCaseProviders,
+    ...queryProviders,
     applicationServiceProvider,
   ],
-  exports: [applicationServiceProvider],
+  exports: [applicationServiceProvider, ...queryProviders],
 })
 export class InventoryModule {}

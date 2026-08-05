@@ -119,34 +119,24 @@ export class Inventory {
     reason: string | null = null,
     actorId: string | null = null,
   ): void {
-    const qty = StockQuantity.create(quantity);
     const qtyBefore = StockQuantity.create(this.onHand);
 
-    // Apply movement logic depending on type
-    if (type === MovementType.INITIAL || type === MovementType.PURCHASE || type === MovementType.TRANSFER_IN || type === MovementType.RETURN) {
+    if (type === MovementType.INITIAL || type === MovementType.PURCHASE) {
       this.onHand += quantity;
       this.available += quantity;
-    } else if (type === MovementType.SALE || type === MovementType.TRANSFER_OUT || type === MovementType.DAMAGE) {
-      if (this.available < quantity) {
-        throw new InsufficientStockException(`Cannot deduct ${quantity}. Available: ${this.available}`);
-      }
+    } else if (type === MovementType.SALE) {
+      // Sale reduces onHand and available
       this.onHand -= quantity;
       this.available -= quantity;
-    } else if (type === MovementType.ADJUSTMENT || type === MovementType.CORRECTION || type === MovementType.CYCLE_COUNT) {
-      // Adjustment is additive or subtractive, but assuming quantity passed is positive for adding, negative for subtracting?
-      // Wait, stock movement quantity is always positive, and quantity is the diff. Let's assume quantity is actual absolute quantity, and type determines direction.
-      // But typically adjustments can be positive or negative. Let's assume quantity can be negative.
+    } else if (type === MovementType.ADJUSTMENT) {
       this.onHand += quantity;
       this.available += quantity;
     } else if (type === MovementType.RESERVATION) {
-      if (this.available < quantity) {
-        throw new InsufficientStockException(`Cannot reserve ${quantity}. Available: ${this.available}`);
-      }
-      this.reserved += quantity;
       this.available -= quantity;
+      this.reserved += quantity;
     } else if (type === MovementType.RELEASE) {
       if (this.reserved < quantity) {
-        throw new Error('Cannot release more than reserved');
+        throw new Error('Cannot release more than reserved amount.');
       }
       this.reserved -= quantity;
       this.available += quantity;
@@ -154,9 +144,10 @@ export class Inventory {
 
     const qtyAfter = StockQuantity.create(this.onHand);
 
+    // Provide quantity directly as number to the movement
     const movement = InventoryMovement.record(
       movementId, this.tenantId, sequenceNumber, this.warehouseId, this.id, this.variantId,
-      type, qty, qtyBefore, qtyAfter, referenceType, referenceId, reason, actorId
+      type, quantity, qtyBefore, qtyAfter, referenceType, referenceId, reason, actorId
     );
 
     this.movements.push(movement);
@@ -211,7 +202,7 @@ export class Inventory {
 
     const movement = InventoryMovement.record(
       movementId, this.tenantId, sequenceNumber, this.warehouseId, this.id, this.variantId,
-      MovementType.SALE, qty, qtyBefore, qtyAfter, reservation.getReferenceType(), reservation.getReferenceId(), 'Reservation Committed', actorId
+      MovementType.SALE, qty.getValue(), qtyBefore, qtyAfter, reservation.getReferenceType(), reservation.getReferenceId(), 'Reservation Committed', actorId
     );
     this.movements.push(movement);
     this.updateStatusAndTimestamp();

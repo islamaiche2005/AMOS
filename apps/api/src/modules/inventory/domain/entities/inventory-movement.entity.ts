@@ -15,7 +15,7 @@ export class InventoryMovement {
     private readonly inventoryId: InventoryId,
     private readonly variantId: string,
     private readonly type: MovementType,
-    private readonly quantity: StockQuantity,
+    private readonly quantity: number,
     private readonly quantityBefore: StockQuantity,
     private readonly quantityAfter: StockQuantity,
     private readonly referenceType: InventoryReferenceType,
@@ -37,7 +37,7 @@ export class InventoryMovement {
     inventoryId: InventoryId,
     variantId: string,
     type: MovementType,
-    quantity: StockQuantity,
+    quantity: number,
     quantityBefore: StockQuantity,
     quantityAfter: StockQuantity,
     referenceType: InventoryReferenceType,
@@ -66,7 +66,7 @@ export class InventoryMovement {
     inventoryId: InventoryId,
     variantId: string,
     type: MovementType,
-    quantity: StockQuantity,
+    quantity: number,
     quantityBefore: StockQuantity,
     quantityAfter: StockQuantity,
     referenceType: InventoryReferenceType,
@@ -92,7 +92,7 @@ export class InventoryMovement {
   getInventoryId(): InventoryId { return this.inventoryId; }
   getVariantId(): string { return this.variantId; }
   getType(): MovementType { return this.type; }
-  getQuantity(): StockQuantity { return this.quantity; }
+  getQuantity(): number { return this.quantity; }
   getQuantityBefore(): StockQuantity { return this.quantityBefore; }
   getQuantityAfter(): StockQuantity { return this.quantityAfter; }
   getReferenceType(): InventoryReferenceType { return this.referenceType; }
