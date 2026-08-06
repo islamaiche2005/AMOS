@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AccountingEventDispatcher } from '../services/accounting-event-dispatcher.service';
 import { DocumentReferenceType } from '@prisma/client';
+import { FinanceMvpService } from '../services/finance-mvp.service';
 
 @Injectable()
 export class ShippingEventListener {
@@ -11,18 +12,29 @@ export class ShippingEventListener {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accountingDispatcher: AccountingEventDispatcher,
+    private readonly financeMvp: FinanceMvpService,
   ) {}
 
   @OnEvent('shipment.delivered')
   async handleShipmentDelivered(payload: { shipmentId: string; tenantId: string; orderId: string }) {
     this.logger.log(`Received shipment.delivered for order ${payload.orderId}`);
-    await this.dispatchAccountingEvent(payload, 'ORDER_DELIVERED');
+    try {
+      await this.dispatchAccountingEvent(payload, 'ORDER_DELIVERED');
+    } catch (e: any) {
+      this.logger.warn(`Failed accounting event dispatch (ledger missing rule): ${e.message}`);
+    }
+    await this.financeMvp.processOrderFinance(payload.tenantId, payload.orderId, 'DELIVERED');
   }
 
   @OnEvent('shipment.returned')
   async handleShipmentReturned(payload: { shipmentId: string; tenantId: string; orderId: string }) {
     this.logger.log(`Received shipment.returned for order ${payload.orderId}`);
-    await this.dispatchAccountingEvent(payload, 'ORDER_RETURNED');
+    try {
+      await this.dispatchAccountingEvent(payload, 'ORDER_RETURNED');
+    } catch (e: any) {
+      this.logger.warn(`Failed accounting event dispatch (ledger missing rule): ${e.message}`);
+    }
+    await this.financeMvp.processOrderFinance(payload.tenantId, payload.orderId, 'RETURNED');
   }
 
   @OnEvent('shipment.cancelled')

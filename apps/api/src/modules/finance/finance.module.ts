@@ -9,6 +9,8 @@ import { AccountsController } from './controllers/accounts.controller';
 import { LedgerController } from './controllers/ledger.controller';
 import { ReportsController } from './controllers/reports.controller';
 import { ShippingEventListener } from './listeners/shipping-event.listener';
+import { FinanceMvpController } from './controllers/finance-mvp.controller';
+import { FinanceMvpService } from './services/finance-mvp.service';
 
 @Module({
   imports: [],
@@ -16,6 +18,7 @@ import { ShippingEventListener } from './listeners/shipping-event.listener';
     AccountsController,
     LedgerController,
     ReportsController,
+    FinanceMvpController,
   ],
   providers: [
     ChartOfAccountsService,
@@ -25,6 +28,7 @@ import { ShippingEventListener } from './listeners/shipping-event.listener';
     PostingRuleEngineService,
     AccountingEventDispatcher,
     ShippingEventListener,
+    FinanceMvpService,
   ],
   exports: [
     ChartOfAccountsService,
@@ -33,6 +37,7 @@ import { ShippingEventListener } from './listeners/shipping-event.listener';
     LedgerService,
     PostingRuleEngineService,
     AccountingEventDispatcher,
+    FinanceMvpService,
   ],
 })
 export class FinanceModule {}
