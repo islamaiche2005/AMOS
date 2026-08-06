@@ -54,6 +54,7 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -109,6 +110,7 @@ import { BillingModule } from './modules/billing/billing.module';
     IntegrationsModule,
     FinanceModule,
     BillingModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [
