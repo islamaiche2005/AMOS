@@ -43,7 +43,10 @@ export class CustomersService {
   async getCustomer(tenantId: string, id: string) {
     const customer = await this.prisma.customer.findFirst({
       where: { id, tenantId, deletedAt: null },
-      include: { addresses: true }
+      include: { 
+        addresses: { include: { wilaya: true } },
+        orders: { take: 10, orderBy: { createdAt: 'desc' } }
+      }
     });
     if (!customer) throw new NotFoundException('Customer not found');
     return customer;
@@ -106,11 +109,17 @@ export class CustomersService {
     };
 
     const [items, total] = await Promise.all([
-      this.prisma.customer.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' } }),
+      this.prisma.customer.findMany({ 
+        where, 
+        skip, 
+        take: limit, 
+        orderBy: { createdAt: 'desc' },
+        include: { addresses: { include: { wilaya: true } } }
+      }),
       this.prisma.customer.count({ where })
     ]);
 
-    return { data: items, meta: { total, page, limit } };
+    return { items, meta: { total, page, limit } };
   }
 
   async attachOrder(tenantId: string, customerId: string, orderId: string) {

@@ -7,12 +7,15 @@ import { OrderStatus, Prisma } from '@prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../audit/audit.service';
 
+import { EventEmitter2 } from '@nestjs/event-emitter';
+
 @Injectable()
 export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricingService: PricingService,
     private readonly auditService: AuditService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private generateOrderNumber(): string {
@@ -100,12 +103,30 @@ export class OrdersService {
         });
       }
 
-      // 2. Create Order
+      // 2. Resolve Customer
+      let finalCustomerId = dto.customerId;
+      if (!finalCustomerId && dto.customerPhone) {
+        let customer = await tx.customer.findFirst({
+          where: { tenantId, phonePrimary: dto.customerPhone }
+        });
+        if (!customer) {
+          customer = await tx.customer.create({
+            data: {
+              tenantId,
+              firstName: dto.customerName || 'Guest',
+              phonePrimary: dto.customerPhone
+            }
+          });
+        }
+        finalCustomerId = customer.id;
+      }
+
+      // 3. Create Order
       const order = await tx.order.create({
         data: {
           tenantId,
           storeId: dto.storeId,
-          customerId: dto.customerId,
+          customerId: finalCustomerId,
           notes: dto.notes ? {
             create: [
               {
@@ -165,6 +186,8 @@ export class OrdersService {
       entityId: createdOrder.id,
       after: createdOrder,
     });
+
+    this.eventEmitter.emit('order.created', { order: createdOrder });
 
     return createdOrder;
   }
@@ -339,6 +362,8 @@ export class OrdersService {
       before,
       after: updatedOrder,
     });
+
+    this.eventEmitter.emit('order.updated', { order: updatedOrder });
 
     return updatedOrder;
   }
