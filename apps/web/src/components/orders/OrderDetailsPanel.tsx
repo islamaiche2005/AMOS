@@ -7,6 +7,8 @@ import { Package, User, MapPin, Receipt, CreditCard } from 'lucide-react';
 import { ordersApi } from '../../lib/api/orders';
 import { useRouter } from 'next/navigation';
 import { ALLOWED_UI_STATUSES, ORDER_STATUS_MAP } from '../../lib/orderStatusMapper';
+import { shippingApi } from '../../lib/api/shipping';
+import { ShipmentResponse, SHIPMENT_STATUSES } from '../../types/shipping';
 
 interface OrderDetailsPanelProps {
   order: OrderResponseDto;
@@ -24,6 +26,52 @@ export function OrderDetailsPanel({ order }: OrderDetailsPanelProps) {
     } catch (error) {
       console.error('Failed to update status', error);
       alert('فشل في تحديث حالة الطلب');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const [shipment, setShipment] = useState<ShipmentResponse | null>(null);
+  const [loadingShipment, setLoadingShipment] = useState(true);
+
+  const fetchShipment = async () => {
+    try {
+      setLoadingShipment(true);
+      const data = await shippingApi.getShipmentForOrder(order.id);
+      setShipment(data);
+    } catch (err) {
+      console.error('Failed to fetch shipment', err);
+    } finally {
+      setLoadingShipment(false);
+    }
+  };
+
+  React.useEffect(() => {
+    fetchShipment();
+  }, [order.id]);
+
+  const handleCreateShipment = async () => {
+    try {
+      setIsUpdating(true);
+      await shippingApi.createShipment(order.id, 'YALIDINE'); // Default to first for MVP or read from order
+      await fetchShipment();
+    } catch (err) {
+      console.error(err);
+      alert('Failed to create shipment');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleShipmentStatusChange = async (newStatus: string) => {
+    if (!shipment) return;
+    try {
+      setIsUpdating(true);
+      await shippingApi.updateShipmentStatus(shipment.id, newStatus);
+      await fetchShipment();
+    } catch (err) {
+      console.error(err);
+      alert('Failed to update shipment status');
     } finally {
       setIsUpdating(false);
     }
@@ -165,6 +213,57 @@ export function OrderDetailsPanel({ order }: OrderDetailsPanelProps) {
                 <span className="text-brand-600 dark:text-brand-400">{Number(order.total).toFixed(2)} د.ج</span>
               </div>
             </div>
+          </div>
+
+          {/* Shipment Card */}
+          <div className="rounded-lg border border-surface-200 bg-white p-6 dark:border-surface-700 dark:bg-surface-900 shadow-sm">
+            <div className="flex items-center gap-2 mb-4 text-surface-900 dark:text-white font-medium">
+              <Package className="h-5 w-5 text-brand-500" />
+              <h3>الشحن</h3>
+            </div>
+            
+            {loadingShipment ? (
+              <div className="text-sm text-surface-500">جاري التحميل...</div>
+            ) : shipment ? (
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between items-center">
+                  <span className="text-surface-500">الشركة:</span>
+                  <span className="font-medium">{shipment.company}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-surface-500">التتبع:</span>
+                  <span className="font-medium">{shipment.trackingNumber}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-surface-500">تكلفة الشحن:</span>
+                  <span className="font-medium">{shipment.cost} د.ج</span>
+                </div>
+                <div className="pt-2">
+                  <label className="block text-surface-500 mb-1">حالة الشحنة:</label>
+                  <select
+                    value={shipment.status}
+                    onChange={(e) => handleShipmentStatusChange(e.target.value)}
+                    disabled={isUpdating}
+                    className="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-surface-900 ring-1 ring-inset ring-surface-300 focus:ring-2 focus:ring-brand-600 sm:text-sm sm:leading-6 dark:bg-surface-800 dark:text-white dark:ring-surface-700"
+                  >
+                    {SHIPMENT_STATUSES.map(s => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <div className="text-sm">
+                <p className="text-surface-500 mb-3">لا توجد شحنة لهذا الطلب.</p>
+                <button
+                  onClick={handleCreateShipment}
+                  disabled={isUpdating}
+                  className="w-full bg-brand-600 text-white px-3 py-2 rounded-md font-medium hover:bg-brand-700 transition"
+                >
+                  إنشاء شحنة
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

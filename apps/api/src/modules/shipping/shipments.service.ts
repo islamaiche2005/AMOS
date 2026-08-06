@@ -58,8 +58,13 @@ export class ShipmentsService {
       ]
     };
 
-    // 3. Dispatch to Provider via Manager
-    const { providerId, trackingInfo } = await this.manager.createShipment(tenantId, requestedProviderId, payload);
+    // 3. Dispatch to Provider via Manager (Bypassed for MVP to use DB providers)
+    // const { providerId, trackingInfo } = await this.manager.createShipment(tenantId, requestedProviderId, payload);
+    const providerId = requestedProviderId || 'MOCK';
+    const trackingInfo = {
+      trackingNumber: `TRK-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      labelUrl: null
+    };
 
     // 4. Save to Prisma
     // Fetch a warehouse for the shipment
@@ -180,4 +185,71 @@ export class ShipmentsService {
 
     return { status: internalStatus };
   }
+
+  async getShipmentForOrder(tenantId: string, orderId: string) {
+    const shipment = await this.prisma.shipment.findFirst({
+      where: { orderId, tenantId },
+      include: {
+        provider: true,
+        packages: true
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    if (!shipment) return null;
+
+    // Fetch cost from Order (shipping cost is typically on the order, but we can return 0 if missing)
+    const order = await this.prisma.order.findUnique({ where: { id: orderId }});
+
+    return {
+      id: shipment.id,
+      company: shipment.provider?.name || 'Unknown',
+      trackingNumber: shipment.packages?.[0]?.trackingNumber || 'N/A',
+      status: shipment.status,
+      cost: Number(order?.shippingCost) || 0,
+      createdAt: shipment.createdAt,
+      updatedAt: shipment.updatedAt
+    };
+  }
+
+  async updateShipmentStatusManually(tenantId: string, userId: string, shipmentId: string, status: string) {
+    const shipment = await this.prisma.shipment.findUnique({ where: { id: shipmentId, tenantId } });
+    if (!shipment) throw new NotFoundException('Shipment not found');
+
+    const updated = await this.prisma.shipment.update({
+      where: { id: shipmentId },
+      data: {
+        status: status as any,
+        history: {
+          create: {
+            status: status as any,
+            source: 'SYSTEM',
+            reason: 'Manual status update from Dashboard'
+          }
+        }
+      }
+    });
+
+    this.auditService.logAction({
+      tenantId,
+      userId,
+      module: 'Shipping',
+      action: 'shipping.update_status',
+      entityType: 'Shipment',
+      entityId: shipmentId,
+      metadata: { fromStatus: shipment.status, toStatus: status },
+    });
+
+    // Phase 20: Event-Driven Finance Integration
+    if (status === 'DELIVERED') {
+      this.eventEmitter.emit('shipment.delivered', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+    } else if (status === 'RETURNED') {
+      this.eventEmitter.emit('shipment.returned', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+    } else if (status === 'CANCELLED') {
+      this.eventEmitter.emit('shipment.cancelled', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+    }
+
+    return updated;
+  }
 }
+

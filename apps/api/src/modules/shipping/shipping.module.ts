@@ -26,6 +26,10 @@ import { ProviderConfigurationResolver } from "./provider-configuration.resolver
 import { ShippingManager } from "./shipping.manager";
 import { ShipmentsService } from "./shipments.service";
 import { ShipmentsController } from "./shipments.controller";
+import { ShippingCompaniesService } from "./shipping-companies.service";
+import { ShippingCompaniesController } from "./shipping-companies.controller";
+import { ShippingRatesService } from "./shipping-rates.service";
+import { ShippingRatesController } from "./shipping-rates.controller";
 
 @Module({
   imports: [
@@ -34,7 +38,12 @@ import { ShipmentsController } from "./shipments.controller";
       name: "shipping-retries",
     }),
   ],
-  controllers: [ShipmentsController, WebhookController],
+  controllers: [
+    ShipmentsController, 
+    WebhookController,
+    ShippingCompaniesController,
+    ShippingRatesController
+  ],
   providers: [
     FlatRateCalculator,
     WilayaCalculator,
@@ -71,12 +80,16 @@ import { ShipmentsController } from "./shipments.controller";
     WebhookService,
     RetryEngineService,
     RetryEngineProcessor,
+    ShippingCompaniesService,
+    ShippingRatesService,
   ],
   exports: [
     ShippingRateEngine,
     ShipmentsService,
     ShippingManager,
     RetryEngineService,
+    ShippingCompaniesService,
+    ShippingRatesService,
   ],
 })
 export class ShippingModule {}

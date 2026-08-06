@@ -1,4 +1,4 @@
-import { Controller, Post, Param, Body, Headers, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Param, Body, Headers, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
@@ -18,7 +18,7 @@ export class ShipmentsController {
   @Post('order/:orderId')
   @RequirePermissions(Permissions.SHIPMENTS_CREATE)
   async createShipment(
-    @Headers('x-tenant-id') tenantId: string,
+    @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,
     @Param('orderId') orderId: string,
     @Body('providerId') providerId?: string,
@@ -30,11 +30,31 @@ export class ShipmentsController {
   @Post(':id/sync')
   @RequirePermissions(Permissions.SHIPMENTS_UPDATE)
   async syncShipment(
-    @Headers('x-tenant-id') tenantId: string,
+    @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,
     @Param('id') shipmentId: string,
   ) {
     const result = await this.shipmentsService.syncShipmentStatus(tenantId, userId, shipmentId);
     return result;
+  }
+
+  @Get('order/:orderId')
+  @RequirePermissions(Permissions.SHIPMENTS_READ)
+  async getShipmentForOrder(
+    @CurrentUser('tenantId') tenantId: string,
+    @Param('orderId') orderId: string,
+  ) {
+    return this.shipmentsService.getShipmentForOrder(tenantId, orderId);
+  }
+
+  @Patch(':id/status')
+  @RequirePermissions(Permissions.SHIPMENTS_UPDATE)
+  async updateShipmentStatus(
+    @CurrentUser('tenantId') tenantId: string,
+    @CurrentUser('userId') userId: string,
+    @Param('id') shipmentId: string,
+    @Body('status') status: string,
+  ) {
+    return this.shipmentsService.updateShipmentStatusManually(tenantId, userId, shipmentId, status);
   }
 }
