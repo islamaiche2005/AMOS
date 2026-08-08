@@ -56,6 +56,7 @@ import { FinanceModule } from './modules/finance/finance.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
+import { SettingsModule } from './modules/settings/settings.module';
 
 @Module({
   imports: [
@@ -113,6 +114,7 @@ import { MarketingModule } from './modules/marketing/marketing.module';
     BillingModule,
     DashboardModule,
     MarketingModule,
+    SettingsModule,
   ],
   controllers: [AppController],
   providers: [
