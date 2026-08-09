@@ -23,6 +23,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { UsersModule } from './modules/users/users.module';
 import { StoresModule } from './modules/stores/stores.module';
+import { SettingsModule } from './modules/settings/settings.module';
+import { CommunicationModule } from './modules/communication/communication.module';
 import { ProductsModule } from './modules/products/products.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
@@ -56,7 +58,6 @@ import { FinanceModule } from './modules/finance/finance.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
-import { SettingsModule } from './modules/settings/settings.module';
 
 @Module({
   imports: [
@@ -114,7 +115,9 @@ import { SettingsModule } from './modules/settings/settings.module';
     BillingModule,
     DashboardModule,
     MarketingModule,
+    StoresModule,
     SettingsModule,
+    CommunicationModule,
   ],
   controllers: [AppController],
   providers: [
