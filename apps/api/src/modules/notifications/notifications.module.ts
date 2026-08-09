@@ -49,6 +49,6 @@ import { EventLogsService } from './services/event-logs.service';
     NotificationPreferencesService,
     EventLogsService,
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, TemplateEngineService, NotificationTemplatesService],
 })
 export class NotificationsModule {}

@@ -1,19 +1,26 @@
 import React from 'react';
-import { PageContainer } from '@/components/dashboard/PageContainer';
-import { ContentLayout } from '@/components/dashboard/ContentLayout';
-import { SectionHeader } from '@/components/dashboard/SectionHeader';
-import { EmptyState } from '@/components/dashboard/StateComponents';
+import { getMembers, getInvitations } from '@/lib/api/iam-server';
+import { TeamManagementDashboard } from '@/components/iam/TeamManagementDashboard';
+import { getServerSession } from '@/lib/server-auth';
 
-export default function UsersPage() {
+export const metadata = {
+  title: 'Team Management | AMOS',
+};
+
+export default async function UsersPage() {
+  const [members, invitations, session] = await Promise.all([
+    getMembers(),
+    getInvitations(),
+    getServerSession()
+  ]);
+
   return (
-    <PageContainer>
-      <ContentLayout>
-        <SectionHeader title="Users" />
-        <EmptyState 
-          title="Coming Soon" 
-          description="This section is currently under construction."
-        />
-      </ContentLayout>
-    </PageContainer>
+    <div className="p-6 md:p-8 max-w-7xl mx-auto animate-fade-in">
+      <TeamManagementDashboard 
+        initialMembers={members || []} 
+        initialInvitations={invitations || []} 
+        currentUserEmail={session?.user?.email || ''}
+      />
+    </div>
   );
 }
