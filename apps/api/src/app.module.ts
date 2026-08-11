@@ -58,6 +58,7 @@ import { FinanceModule } from './modules/finance/finance.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
+import { OperationalStatesModule } from './modules/operational-states/operational-states.module';
 
 @Module({
   imports: [
@@ -115,6 +116,7 @@ import { MarketingModule } from './modules/marketing/marketing.module';
     BillingModule,
     DashboardModule,
     MarketingModule,
+    OperationalStatesModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,
