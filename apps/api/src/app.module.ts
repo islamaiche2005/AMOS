@@ -59,6 +59,7 @@ import { BillingModule } from './modules/billing/billing.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
 import { OperationalStatesModule } from './modules/operational-states/operational-states.module';
+import { OutboxModule } from './modules/outbox/outbox.module';
 
 @Module({
   imports: [
@@ -117,6 +118,7 @@ import { OperationalStatesModule } from './modules/operational-states/operationa
     DashboardModule,
     MarketingModule,
     OperationalStatesModule,
+    OutboxModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,
