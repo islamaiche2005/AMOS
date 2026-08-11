@@ -563,6 +563,7 @@ model Tenant {
   returns              OrderReturn[]
   codSettlements       CodSettlement[]
   outboxEvents         OutboxEvent[]
+  appInstallations     AppInstallation[]
 
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -709,6 +710,7 @@ model Store {
   returns              OrderReturn[]
   codSettlements       CodSettlement[]
   outboxEvents         OutboxEvent[]
+  appInstallations     AppInstallation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3861,4 +3863,100 @@ model OutboxEvent {
   @@index([aggregateType, aggregateId, createdAt])
   @@index([correlationId])
   @@map("outbox_events")
+}
+
+enum AppInstallationStatus {
+  PENDING_CONFIGURATION
+  ENABLED
+  SUSPENDED
+  FAILED
+  UNINSTALLED
+}
+
+enum AppHealthStatus {
+  UNKNOWN
+  HEALTHY
+  DEGRADED
+  UNHEALTHY
+}
+
+model AppDefinition {
+  id            String            @id @default(uuid())
+  key           String            @unique
+  name          String
+  version       String
+  manifest      Json
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  installations AppInstallation[]
+
+  @@index([isActive])
+  @@map("app_definitions")
+}
+
+model AppInstallation {
+  id                 String                 @id @default(uuid())
+  tenantId           String
+  tenant             Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId            String?
+  store              Store?                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  appDefinitionId    String
+  appDefinition      AppDefinition          @relation(fields: [appDefinitionId], references: [id], onDelete: Restrict)
+  version            String
+  status             AppInstallationStatus  @default(PENDING_CONFIGURATION)
+  health             AppHealthStatus        @default(UNKNOWN)
+  configuration      Json?
+  installedAt        DateTime               @default(now())
+  uninstalledAt      DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  permissionGrants   AppPermissionGrant[]
+  secretReferences   AppSecretReference[]
+  eventSubscriptions AppEventSubscription[]
+
+  @@index([tenantId, storeId, status])
+  @@index([appDefinitionId, status])
+  @@map("app_installations")
+}
+
+model AppPermissionGrant {
+  id             String          @id @default(uuid())
+  installationId String
+  installation   AppInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  permission     String
+  grantedAt      DateTime        @default(now())
+  revokedAt      DateTime?
+
+  @@unique([installationId, permission])
+  @@index([permission])
+  @@map("app_permission_grants")
+}
+
+model AppSecretReference {
+  id             String          @id @default(uuid())
+  installationId String
+  installation   AppInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  key            String
+  encryptedValue String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  rotatedAt      DateTime?
+
+  @@unique([installationId, key])
+  @@map("app_secret_references")
+}
+
+model AppEventSubscription {
+  id             String          @id @default(uuid())
+  installationId String
+  installation   AppInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  eventType      String
+  enabled        Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([installationId, eventType])
+  @@index([eventType, enabled])
+  @@map("app_event_subscriptions")
 }

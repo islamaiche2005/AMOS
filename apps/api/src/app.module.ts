@@ -60,6 +60,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
 import { OperationalStatesModule } from './modules/operational-states/operational-states.module';
 import { OutboxModule } from './modules/outbox/outbox.module';
+import { AppRuntimeModule } from './modules/app-runtime/app-runtime.module';
 
 @Module({
   imports: [
@@ -119,6 +120,7 @@ import { OutboxModule } from './modules/outbox/outbox.module';
     MarketingModule,
     OperationalStatesModule,
     OutboxModule,
+    AppRuntimeModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,
