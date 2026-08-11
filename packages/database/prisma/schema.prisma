@@ -545,18 +545,23 @@ model Tenant {
   integrationCredentials IntegrationCredential[]
   marketingPixels        MarketingPixel[]
 
-  fiscalYears        FiscalYear[]
-  accountingPeriods  AccountingPeriod[]
-  costCenters        CostCenter[]
-  financialAccounts  FinancialAccount[]
-  journalEntries     JournalEntry[]
-  journalLines       JournalLine[]
-  exchangeRates      ExchangeRate[]
-  financialSnapshots FinancialSnapshot[]
-  budgets            Budget[]
-  taxConfigurations  TaxConfiguration[]
-  postingRules       PostingRule[]
-  settlements        Settlement[]
+  fiscalYears          FiscalYear[]
+  accountingPeriods    AccountingPeriod[]
+  costCenters          CostCenter[]
+  financialAccounts    FinancialAccount[]
+  journalEntries       JournalEntry[]
+  journalLines         JournalLine[]
+  exchangeRates        ExchangeRate[]
+  financialSnapshots   FinancialSnapshot[]
+  budgets              Budget[]
+  taxConfigurations    TaxConfiguration[]
+  postingRules         PostingRule[]
+  settlements          Settlement[]
+  confirmations        OrderConfirmation[]
+  confirmationAttempts ConfirmationAttempt[]
+  fulfillments         OrderFulfillment[]
+  returns              OrderReturn[]
+  codSettlements       CodSettlement[]
 
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -696,7 +701,12 @@ model Store {
   shippingRates          ShippingRate[]
   coupons                Coupon[]
 
-  marketingPixels MarketingPixel[]
+  marketingPixels      MarketingPixel[]
+  confirmations        OrderConfirmation[]
+  confirmationAttempts ConfirmationAttempt[]
+  fulfillments         OrderFulfillment[]
+  returns              OrderReturn[]
+  codSettlements       CodSettlement[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -972,6 +982,7 @@ model ProductVariant {
   inventory       Inventory[]
   orderItems      OrderItem[]
   shipmentItems   ShipmentItem[]
+  returnItems     OrderReturnItem[]
 
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -1138,6 +1149,10 @@ model Order {
   notes         OrderNote[]
   shipments     Shipment[]
   couponUsages  CouponUsage[]
+  confirmation  OrderConfirmation?
+  fulfillment   OrderFulfillment?
+  returns       OrderReturn[]
+  codSettlement CodSettlement?
 
   @@index([tenantId])
   @@index([tenantId, status])
@@ -1237,6 +1252,7 @@ model OrderItem {
   currency    String   @default("DZD")
 
   shipmentItems ShipmentItem[]
+  returnItems   OrderReturnItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1446,6 +1462,8 @@ model Warehouse {
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   inventoryMovements InventoryMovement[]
+  fulfillments       OrderFulfillment[]
+  returns            OrderReturn[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -1745,7 +1763,10 @@ model Shipment {
   courierAccountId String?
   courierAccount   CourierAccount?   @relation(fields: [courierAccountId], references: [id])
 
-  status ShipmentStatus @default(CREATED)
+  status              ShipmentStatus @default(CREATED)
+  canonicalStatus     ShipmentStatus @default(CREATED)
+  providerRawStatus   String?
+  providerRawStatusAt DateTime?
 
   isCod     Boolean @default(false)
   codAmount Decimal @default(0) @db.Decimal(10, 2)
@@ -1772,6 +1793,8 @@ model Shipment {
   sla             ShipmentSLA?
   syncJobs        ShipmentSyncJob[]
   label           ShippingLabel?
+  returns         OrderReturn[]
+  codSettlements  CodSettlement[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1780,6 +1803,7 @@ model Shipment {
   @@index([orderId])
   @@index([warehouseId])
   @@index([status])
+  @@index([tenantId, canonicalStatus])
   @@map("shipments")
 }
 
@@ -1788,9 +1812,13 @@ model ShipmentStatusHistory {
   shipmentId String
   shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
 
-  status ShipmentStatus
-  reason String?
-  source ShipmentSource
+  status            ShipmentStatus
+  canonicalStatus   ShipmentStatus?
+  providerRawStatus String?
+  payloadHash       String?
+  eventId           String?         @unique
+  reason            String?
+  source            ShipmentSource
 
   reportedBy String?
 
@@ -3605,4 +3633,194 @@ model CouponRedemption {
   @@index([couponId])
   @@index([tenantId])
   @@map("coupon_redemptions")
+}
+
+enum ConfirmationStatus {
+  NOT_REQUIRED
+  PENDING
+  ATTEMPTING
+  CONFIRMED
+  REJECTED
+  EXPIRED
+}
+
+enum FulfillmentStatus {
+  UNALLOCATED
+  RESERVED
+  PICKING
+  PACKED
+  READY
+  RELEASED
+  CANCELLED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  IN_TRANSIT
+  RECEIVED
+  INSPECTED
+  RESTOCKED
+  DAMAGED
+  CLOSED
+  CANCELLED
+}
+
+enum ReturnDisposition {
+  RESTOCK
+  DAMAGED
+  QUARANTINE
+  RETURN_TO_VENDOR
+  DISPOSE
+}
+
+enum CodStatus {
+  COD_EXPECTED
+  COD_COLLECTED
+  COD_UNSETTLED
+  COD_READY_FOR_PAYOUT
+  COD_SETTLED
+  COD_VOIDED
+}
+
+model OrderConfirmation {
+  id            String             @id @default(uuid())
+  tenantId      String
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId       String
+  store         Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId       String             @unique
+  order         Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status        ConfirmationStatus @default(PENDING)
+  attemptCount  Int                @default(0)
+  lastAttemptAt DateTime?
+  confirmedAt   DateTime?
+  rejectedAt    DateTime?
+  reason        String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  attempts ConfirmationAttempt[]
+
+  @@index([tenantId, storeId, status])
+  @@index([tenantId, createdAt])
+  @@map("order_confirmations")
+}
+
+model ConfirmationAttempt {
+  id             String            @id @default(uuid())
+  tenantId       String
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId        String
+  store          Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  confirmationId String
+  confirmation   OrderConfirmation @relation(fields: [confirmationId], references: [id], onDelete: Cascade)
+  outcome        String
+  channel        String?
+  notes          String?
+  actorId        String?
+  occurredAt     DateTime          @default(now())
+  createdAt      DateTime          @default(now())
+
+  @@index([confirmationId, occurredAt])
+  @@index([tenantId, storeId, occurredAt])
+  @@map("confirmation_attempts")
+}
+
+model OrderFulfillment {
+  id          String            @id @default(uuid())
+  tenantId    String
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId     String
+  store       Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId     String            @unique
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  warehouseId String?
+  warehouse   Warehouse?        @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  status      FulfillmentStatus @default(UNALLOCATED)
+  reservedAt  DateTime?
+  pickedAt    DateTime?
+  packedAt    DateTime?
+  readyAt     DateTime?
+  releasedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([tenantId, storeId, status])
+  @@index([warehouseId, status])
+  @@map("order_fulfillments")
+}
+
+model OrderReturn {
+  id          String       @id @default(uuid())
+  tenantId    String
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId     String
+  store       Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shipmentId  String?
+  shipment    Shipment?    @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  warehouseId String?
+  warehouse   Warehouse?   @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  status      ReturnStatus @default(REQUESTED)
+  reason      String?
+  receivedAt  DateTime?
+  inspectedAt DateTime?
+  closedAt    DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  items OrderReturnItem[]
+
+  @@index([tenantId, storeId, status])
+  @@index([orderId])
+  @@index([shipmentId])
+  @@map("order_returns")
+}
+
+model OrderReturnItem {
+  id          String             @id @default(uuid())
+  returnId    String
+  return      OrderReturn        @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderItemId String
+  orderItem   OrderItem          @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  variantId   String
+  variant     ProductVariant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  quantity    Int
+  disposition ReturnDisposition?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([returnId, orderItemId])
+  @@index([variantId])
+  @@map("order_return_items")
+}
+
+model CodSettlement {
+  id                    String    @id @default(uuid())
+  tenantId              String
+  tenant                Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeId               String
+  store                 Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId               String    @unique
+  order                 Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shipmentId            String?
+  shipment              Shipment? @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  status                CodStatus @default(COD_EXPECTED)
+  expectedAmount        Decimal   @db.Decimal(15, 2)
+  collectedAmount       Decimal   @default(0) @db.Decimal(15, 2)
+  courierFees           Decimal   @default(0) @db.Decimal(15, 2)
+  otherLogisticsFees    Decimal   @default(0) @db.Decimal(15, 2)
+  merchantSettlementDue Decimal   @default(0) @db.Decimal(15, 2)
+  actualPayout          Decimal   @default(0) @db.Decimal(15, 2)
+  currency              String    @default("DZD")
+  policyVersion         String    @default("1")
+  collectedAt           DateTime?
+  settledAt             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([tenantId, storeId, status])
+  @@index([shipmentId])
+  @@map("cod_settlements")
 }
