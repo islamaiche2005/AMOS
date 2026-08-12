@@ -162,7 +162,7 @@ export class YalidineProvider implements ShippingProvider {
   }
 
   async verifyWebhookSignature(_context: ShippingProviderContext, _payload: any, _signature: string): Promise<boolean> {
-    return true; 
+    return false;
   }
 
   async syncShipment(context: ShippingProviderContext, trackingNumber: string): Promise<string> {

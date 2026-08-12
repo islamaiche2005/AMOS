@@ -121,6 +121,6 @@ export class MockShippingProvider implements ShippingProvider {
   }
 
   async verifyWebhookSignature(_context: ShippingProviderContext, _payload: any, _signature: string): Promise<boolean> {
-    return true;
+    return false;
   }
 }

@@ -4,6 +4,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { WorkflowStatus } from '@prisma/client';
+import { sanitizeSensitiveData } from '../../../common/security/sensitive-data-sanitizer';
 
 @Injectable()
 export class TriggerEngineService {
@@ -56,7 +57,7 @@ export class TriggerEngineService {
             workflowId: workflow.id,
             versionId: workflow.activeVersion.id,
             triggerNodeId: triggerNode.id,
-            payload,
+            payload: sanitizeSensitiveData(payload),
           });
           this.logger.log(`Queued workflow ${workflow.id} for event ${eventType}`);
         }

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { createHash, randomUUID } from "crypto";
 import { AmosEventEnvelope } from "./outbox.types";
+import { sanitizeSensitiveData } from "../../common/security/sensitive-data-sanitizer";
 
 @Injectable()
 export class OutboxService {
@@ -16,8 +17,9 @@ export class OutboxService {
     };
   }
   async write(tx: any, event: AmosEventEnvelope) {
+    const safePayload = sanitizeSensitiveData(event.payload);
     const payloadHash = createHash("sha256")
-      .update(JSON.stringify(event.payload))
+      .update(JSON.stringify(safePayload))
       .digest("hex");
     return tx.outboxEvent.create({
       data: {
@@ -28,7 +30,7 @@ export class OutboxService {
         aggregateId: event.aggregateId,
         eventType: event.eventType,
         version: event.eventVersion,
-        payload: event.payload,
+        payload: safePayload,
         payloadHash,
         correlationId: event.correlationId,
         causationId: event.causationId,

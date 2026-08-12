@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GetAuditLogsDto } from './dto/get-audit-logs.dto';
+import { sanitizeSensitiveData } from '../../common/security/sensitive-data-sanitizer';
 
 interface AuditLogData {
   tenantId: string;
@@ -21,21 +22,6 @@ interface AuditLogData {
   userAgent?: string;
 }
 
-const SENSITIVE_FIELDS = [
-  'password',
-  'passwordHash',
-  'refreshToken',
-  'accessToken',
-  'authorization',
-  'cookie',
-  'cookies',
-  'apiKey',
-  'apiSecret',
-  'secret',
-  'otp',
-  'csrfToken'
-];
-
 @Injectable()
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
@@ -48,9 +34,9 @@ export class AuditService {
    */
   async logAction(data: AuditLogData): Promise<void> {
     try {
-      const sanitizedBefore = this.sanitize(data.before);
-      const sanitizedAfter = this.sanitize(data.after);
-      const sanitizedMetadata = this.sanitize(data.metadata);
+      const sanitizedBefore = sanitizeSensitiveData(data.before);
+      const sanitizedAfter = sanitizeSensitiveData(data.after);
+      const sanitizedMetadata = sanitizeSensitiveData(data.metadata);
 
       await this.prisma.auditLog.create({
         data: {
@@ -124,38 +110,4 @@ export class AuditService {
     };
   }
 
-  /**
-   * Recursively sanitize sensitive fields from an object
-   */
-  private sanitize(obj: any): any {
-    if (!obj) {
-      return obj;
-    }
-
-    // Convert complex objects (like Prisma Decimal or Date) into primitive JSON first
-    let plainObj: any;
-    try {
-      plainObj = JSON.parse(JSON.stringify(obj));
-    } catch {
-      plainObj = obj;
-    }
-
-    if (typeof plainObj !== 'object' || plainObj === null) {
-      return plainObj;
-    }
-
-    if (Array.isArray(plainObj)) {
-      return plainObj.map(item => this.sanitize(item));
-    }
-
-    const sanitized = { ...plainObj };
-    for (const key of Object.keys(sanitized)) {
-      if (SENSITIVE_FIELDS.map(f => f.toLowerCase()).includes(key.toLowerCase())) {
-        sanitized[key] = '[REDACTED]';
-      } else if (typeof sanitized[key] === 'object' && sanitized[key] !== null) {
-        sanitized[key] = this.sanitize(sanitized[key]);
-      }
-    }
-    return sanitized;
-  }
 }

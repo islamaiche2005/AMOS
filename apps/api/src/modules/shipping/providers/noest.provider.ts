@@ -129,7 +129,7 @@ export class NoestProvider implements ShippingProvider {
   }
 
   async verifyWebhookSignature(_context: ShippingProviderContext, _payload: any, _signature: string): Promise<boolean> {
-    return true; 
+    return false;
   }
 
   async syncShipment(_context: ShippingProviderContext, _trackingNumber: string): Promise<string> {

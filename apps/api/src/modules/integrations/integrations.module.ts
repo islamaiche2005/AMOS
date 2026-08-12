@@ -10,6 +10,8 @@ import { MetaConnector } from './providers/meta.connector';
 import { IntegrationsController } from './controllers/integrations.controller';
 import { ExecutiveDashboardController } from './controllers/executive-dashboard.controller';
 import { PrismaModule } from '../../prisma/prisma.module';
+import { CredentialCryptoService } from './services/credential-crypto.service';
+import { CredentialMigrationService } from './services/credential-migration.service';
 
 @Module({
   imports: [PrismaModule],
@@ -17,6 +19,8 @@ import { PrismaModule } from '../../prisma/prisma.module';
   providers: [
     ConnectorRegistry,
     CredentialManager,
+    CredentialCryptoService,
+    CredentialMigrationService,
     RateLimitManager,
     WebhookManager,
     HealthMonitorService,
@@ -34,6 +38,7 @@ import { PrismaModule } from '../../prisma/prisma.module';
   exports: [
     ConnectorRegistry,
     CredentialManager,
+    CredentialMigrationService,
     RateLimitManager,
     WebhookManager,
     ProfitEngineService,

@@ -1,6 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { IConnector, ConnectorMetadata, SyncContext, SyncResult, HealthStatus } from '../interfaces/connector.interface';
-import { IntegrationCredential } from '@prisma/client';
+import {
+  IConnector,
+  ConnectorMetadata,
+  SyncContext,
+  SyncResult,
+  HealthStatus,
+  ConnectorAuthenticationResult,
+  ConnectorCredential,
+  ConnectorTokenRefreshResult,
+} from '../interfaces/connector.interface';
 import { PrismaService } from '../../../prisma/prisma.service';
 
 @Injectable()
@@ -24,28 +32,29 @@ export class MetaConnector implements IConnector {
     };
   }
 
-  async authenticate(payload: any): Promise<IntegrationCredential> {
+  async authenticate(payload: unknown): Promise<ConnectorAuthenticationResult> {
     this.logger.log('Authenticating with Meta...');
+    const input = (payload ?? {}) as Record<string, unknown>;
     // Mock authentication
     return {
-      id: 'mock-id',
-      tenantId: 'mock-tenant',
-      connectorId: 'mock-connector',
-      accountId: payload.accountId || 'act_12345',
+      accountId: typeof input.accountId === 'string' ? input.accountId : 'act_12345',
       accountName: 'Mock Meta Account',
       accessToken: 'mock_meta_access_token',
       refreshToken: null,
       expiresAt: new Date(Date.now() + 3600 * 1000 * 24 * 60), // 60 days
       scopes: 'ads_read,ads_management',
       metadata: {},
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    } as IntegrationCredential;
+    };
   }
 
-  async refreshToken(credential: IntegrationCredential): Promise<IntegrationCredential> {
+  async refreshToken(credential: ConnectorCredential): Promise<ConnectorTokenRefreshResult> {
     this.logger.log('Refreshing Meta token...');
-    return credential;
+    return {
+      accessToken: credential.accessToken,
+      refreshToken: credential.refreshToken,
+      expiresAt: credential.expiresAt,
+      scopes: credential.scopes,
+    };
   }
 
   async sync(context: SyncContext): Promise<SyncResult> {
@@ -125,18 +134,16 @@ export class MetaConnector implements IConnector {
     };
   }
 
-  verifyWebhookSignature(payload: any, signature: string, secret?: string): boolean {
-    // Meta uses sha1=... HMAC
-    // Mocking for now
-    return true;
+  verifyWebhookSignature(_payload: unknown, _signature: string, _secret?: string): boolean {
+    // Provider contract and trusted secret resolution are not yet implemented.
+    return false;
   }
 
-  async handleWebhook(payload: any): Promise<void> {
-    this.logger.log('Handling Meta Webhook payload...', payload);
-    // E.g. push leads, status changes
+  async handleWebhook(_payload: unknown): Promise<void> {
+    throw new Error('Meta webhooks are unavailable until signature verification is implemented');
   }
 
-  async checkHealth(credential?: IntegrationCredential): Promise<HealthStatus> {
+  async checkHealth(_credential?: ConnectorCredential): Promise<HealthStatus> {
     return {
       status: 'HEALTHY',
       latencyMs: 45,

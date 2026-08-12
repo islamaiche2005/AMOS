@@ -33,11 +33,12 @@ export class IntegrationsController {
     const connector = this.connectorRegistry.get(connectorId);
     const credentialData = await connector.authenticate(body);
     
-    return this.credentialManager.saveCredential({
+    const credential = await this.credentialManager.saveCredential({
       ...credentialData,
       tenantId: req.user.tenantId,
       connectorId
     });
+    return credential;
   }
 
   @Post(':connectorId/sync')

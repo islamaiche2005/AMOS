@@ -1,5 +1,3 @@
-import { IntegrationCredential, IntegrationConnector } from '@prisma/client';
-
 export interface ConnectorMetadata {
   id: string;
   name: string;
@@ -10,13 +8,55 @@ export interface ConnectorMetadata {
   authType: 'OAUTH2' | 'API_KEY' | 'WEBHOOK_ONLY';
 }
 
+export interface ConnectorAuthenticationResult {
+  accountId?: string | null;
+  accountName?: string | null;
+  accessToken: string;
+  refreshToken?: string | null;
+  expiresAt?: Date | null;
+  scopes?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ConnectorCredential {
+  id: string;
+  tenantId: string;
+  connectorId: string;
+  accountId?: string | null;
+  accountName?: string | null;
+  accessToken: string;
+  refreshToken?: string | null;
+  expiresAt?: Date | null;
+  scopes?: string | null;
+  metadata?: unknown;
+}
+
+export interface ConnectorTokenRefreshResult {
+  accessToken: string;
+  refreshToken?: string | null;
+  expiresAt?: Date | null;
+  scopes?: string | null;
+}
+
+export interface SafeCredentialView {
+  id: string;
+  tenantId: string;
+  connectorId: string;
+  accountId: string | null;
+  accountName: string | null;
+  expiresAt: Date | null;
+  scopes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface SyncContext {
   tenantId: string;
   connectorId: string;
-  credentials: IntegrationCredential[];
+  credentials: ConnectorCredential[];
   lastSyncAt?: Date;
   jobId?: string;
-  options?: any;
+  options?: unknown;
 }
 
 export interface SyncResult {
@@ -24,7 +64,7 @@ export interface SyncResult {
   syncedRecords: number;
   message?: string;
   nextCursor?: string;
-  error?: any;
+  error?: unknown;
 }
 
 export interface HealthStatus {
@@ -36,18 +76,10 @@ export interface HealthStatus {
 export interface IConnector {
   getId(): string;
   getMetadata(): ConnectorMetadata;
-  
-  // Authentication & Credentials
-  authenticate(payload: any): Promise<IntegrationCredential>;
-  refreshToken(credential: IntegrationCredential): Promise<IntegrationCredential>;
-  
-  // Synchronization
+  authenticate(payload: unknown): Promise<ConnectorAuthenticationResult>;
+  refreshToken(credential: ConnectorCredential): Promise<ConnectorTokenRefreshResult>;
   sync(context: SyncContext): Promise<SyncResult>;
-  
-  // Webhooks
-  verifyWebhookSignature(payload: any, signature: string, secret?: string): boolean;
-  handleWebhook(payload: any): Promise<void>;
-  
-  // Monitoring
-  checkHealth(credential?: IntegrationCredential): Promise<HealthStatus>;
+  verifyWebhookSignature(payload: unknown, signature: string, secret?: string): boolean;
+  handleWebhook(payload: unknown): Promise<void>;
+  checkHealth(credential?: ConnectorCredential): Promise<HealthStatus>;
 }

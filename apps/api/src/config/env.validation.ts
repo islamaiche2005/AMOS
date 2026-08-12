@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { IsEnum, IsNumber, IsOptional, IsString, validateSync, } from 'class-validator';
+import { isValidEncryptionKeyMaterial } from '../common/crypto/encryption-key.util';
 
 enum Environment {
   Development = 'development',
@@ -39,6 +40,9 @@ class EnvironmentVariables {
   JWT_SECRET!: string;
 
   @IsString()
+  ENCRYPTION_KEY!: string;
+
+  @IsString()
   @IsOptional()
   JWT_ACCESS_EXPIRATION: string = '15m';
 
@@ -59,6 +63,9 @@ export function validate(config: Record<string, unknown>) {
 
   if (errors.length > 0) {
     throw new Error(errors.toString());
+  }
+  if (!isValidEncryptionKeyMaterial(validatedConfig.ENCRYPTION_KEY)) {
+    throw new Error('ENCRYPTION_KEY must be exactly 32 bytes (64 chars hex or 44 chars base64)');
   }
   return validatedConfig;
 }

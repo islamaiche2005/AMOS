@@ -11,13 +11,17 @@ export class WebhookController {
   @HttpCode(HttpStatus.OK)
   async handleWebhook(
     @Param('providerId') providerId: string,
-    @Headers('x-signature') signature: string, // Providers might use different headers; the service handles specifics
+    @Headers('x-amos-courier-account-id') accountId: string,
+    @Headers('x-signature') signature: string,
     @Body() payload: any
   ) {
     this.logger.log(`Received webhook for provider: ${providerId}`);
     
     // We pass all headers down so the service can extract the correct signature based on provider
-    const result = await this.webhookService.processWebhook(providerId, payload, signature);
+    if (!accountId || !signature) {
+      throw new BadRequestException('Webhook account identifier and signature are required');
+    }
+    const result = await this.webhookService.processWebhook(providerId, accountId, payload, signature);
     
     return { received: true, ...result };
   }

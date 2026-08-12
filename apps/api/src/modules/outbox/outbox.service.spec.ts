@@ -17,4 +17,12 @@ describe('OutboxService', () => {
     expect(event.payload).not.toHaveProperty('password');
     await expect(service.write(tx, event)).rejects.toThrow('rollback');
   });
+  it('redacts credential fields before durable event persistence', async () => {
+    const service = new OutboxService();
+    const tx = { outboxEvent: { create: jest.fn().mockResolvedValue({ id: 'event-secure' }) } };
+    const event = service.build({ eventId: 'event-secure', eventType: 'security.test.v1', eventVersion: 1, tenantId: 't', aggregateType: 'Test', aggregateId: 'a', payload: { nested: { Access_Token: 'plaintext', normal: 'ok' } } });
+    await service.write(tx, event);
+    const persisted = tx.outboxEvent.create.mock.calls[0][0].data.payload;
+    expect(persisted).toEqual({ nested: { Access_Token: '[REDACTED]', normal: 'ok' } });
+  });
 });

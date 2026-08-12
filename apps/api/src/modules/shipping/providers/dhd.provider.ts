@@ -108,15 +108,7 @@ export class DhdProvider implements ShippingProvider {
     return [];
   }
 
-  async verifyWebhookSignature(context: ShippingProviderContext, payload: any, signature: string): Promise<boolean> {
-    if (!context.configuration.apiKey) return false;
-    
-    // Simulate HMAC SHA256 signature verification for webhook idempotency and security
-    const expectedSig = crypto
-      .createHmac('sha256', context.configuration.apiKey)
-      .update(JSON.stringify(payload))
-      .digest('hex');
-      
-    return signature === expectedSig;
+  async verifyWebhookSignature(_context: ShippingProviderContext, _payload: any, _signature: string): Promise<boolean> {
+    return false;
   }
 }

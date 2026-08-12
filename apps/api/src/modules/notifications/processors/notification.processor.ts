@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ProviderRegistryService } from '../channels/provider-registry.service';
 import { NotificationChannel, NotificationDeliveryStatus } from '@prisma/client';
+import { OutboundUrlPolicyService } from '../../../common/security/outbound-url-policy.service';
 
 @Processor('notifications')
 @Injectable()
@@ -13,6 +14,7 @@ export class NotificationProcessor extends WorkerHost {
   constructor(
     private readonly prisma: PrismaService,
     private readonly providerRegistry: ProviderRegistryService,
+    private readonly urlPolicy: OutboundUrlPolicyService,
   ) {
     super();
   }
@@ -32,14 +34,30 @@ export class NotificationProcessor extends WorkerHost {
     }
 
     try {
-      const result = await provider.send({
-        to,
-        subject,
-        html: body,
-        text: body,
-        data: providerData,
-        tenantId,
-      });
+      let sendPayload = { to, subject, html: body, text: body, data: providerData, tenantId };
+      if (deliveryType === 'webhook') {
+        const delivery = await this.prisma.webhookDelivery.findFirst({
+          where: {
+            id: deliveryId,
+            webhookEndpoint: { tenantId, isActive: true, deletedAt: null },
+          },
+          include: { webhookEndpoint: true, event: true },
+        });
+        if (!delivery) throw new Error('Webhook delivery not found in tenant scope');
+        sendPayload = {
+          to: this.urlPolicy.assertSafe(delivery.webhookEndpoint.url),
+          subject: '',
+          html: '',
+          text: '',
+          data: {
+            secret: delivery.webhookEndpoint.secret,
+            eventPayload: delivery.event.payload,
+            event: delivery.event.eventName,
+          },
+          tenantId,
+        };
+      }
+      const result = await provider.send(sendPayload);
 
       if (result.success) {
         await this.updateDeliveryStatus(deliveryType, deliveryId, NotificationDeliveryStatus.SENT, null, job.attemptsMade, result.providerId);

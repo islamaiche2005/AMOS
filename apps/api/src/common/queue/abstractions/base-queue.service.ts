@@ -7,6 +7,7 @@ import {
   DEFAULT_REMOVE_ON_COMPLETE,
   DEFAULT_REMOVE_ON_FAIL,
 } from '../queue.constants';
+import { sanitizeSensitiveData } from '../../security/sensitive-data-sanitizer';
 
 export abstract class BaseQueueService<T> {
   constructor(protected readonly queue: Queue) {}
@@ -24,7 +25,7 @@ export abstract class BaseQueueService<T> {
   }
 
   async dispatch(jobName: string, envelope: JobEnvelope<T>, options?: JobsOptions): Promise<Job<JobEnvelope<T>>> {
-    return this.queue.add(jobName, envelope, {
+    return this.queue.add(jobName, sanitizeSensitiveData(envelope), {
       ...this.defaultOptions,
       priority: envelope.priority,
       ...options,
@@ -32,7 +33,7 @@ export abstract class BaseQueueService<T> {
   }
 
   async dispatchDelayed(jobName: string, envelope: JobEnvelope<T>, delayMs: number, options?: JobsOptions): Promise<Job<JobEnvelope<T>>> {
-    return this.queue.add(jobName, envelope, {
+    return this.queue.add(jobName, sanitizeSensitiveData(envelope), {
       ...this.defaultOptions,
       priority: envelope.priority,
       delay: delayMs,
@@ -41,7 +42,7 @@ export abstract class BaseQueueService<T> {
   }
 
   async dispatchRepeatable(jobName: string, envelope: JobEnvelope<T>, cron: string, options?: JobsOptions): Promise<Job<JobEnvelope<T>>> {
-    return this.queue.add(jobName, envelope, {
+    return this.queue.add(jobName, sanitizeSensitiveData(envelope), {
       ...this.defaultOptions,
       priority: envelope.priority,
       repeat: { pattern: cron },
@@ -52,7 +53,7 @@ export abstract class BaseQueueService<T> {
   async dispatchBatch(jobs: { name: string; data: JobEnvelope<T>; opts?: BulkJobOptions }[]): Promise<Job<JobEnvelope<T>>[]> {
     const formattedJobs = jobs.map((job) => ({
       name: job.name,
-      data: job.data,
+      data: sanitizeSensitiveData(job.data),
       opts: {
         ...this.defaultOptions,
         priority: job.data.priority,

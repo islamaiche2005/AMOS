@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { ConfigService } from '@nestjs/config';
+import { isValidEncryptionKeyMaterial } from './encryption-key.util';
 
 @Injectable()
 export class EncryptionService {
@@ -19,14 +20,15 @@ export class EncryptionService {
     }
     
     // Support hex or base64 keys, fallback to raw buffer if length is 32 bytes
-    if (rawKey.length === 64) {
-      this.defaultKey = Buffer.from(rawKey, 'hex');
-    } else if (rawKey.length === 44) {
-      this.defaultKey = Buffer.from(rawKey, 'base64');
-    } else if (Buffer.byteLength(rawKey, 'utf8') === 32) {
-      this.defaultKey = Buffer.from(rawKey, 'utf8');
-    } else {
+    if (!isValidEncryptionKeyMaterial(rawKey)) {
       throw new Error('ENCRYPTION_KEY must be exactly 32 bytes (64 chars hex or 44 chars base64)');
+    }
+    if (/^[0-9a-fA-F]{64}$/.test(rawKey)) {
+      this.defaultKey = Buffer.from(rawKey, 'hex');
+    } else if (/^[A-Za-z0-9+/]{43}=$/.test(rawKey)) {
+      this.defaultKey = Buffer.from(rawKey, 'base64');
+    } else {
+      this.defaultKey = Buffer.from(rawKey, 'utf8');
     }
   }
 

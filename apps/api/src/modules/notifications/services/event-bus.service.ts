@@ -5,6 +5,7 @@ import { BaseEvent } from '../events/base.event';
 import { NotificationsService } from './notifications.service';
 import { TemplateEngineService } from './template-engine.service';
 import { NotificationChannel } from '@prisma/client';
+import { sanitizeSensitiveData } from '../../../common/security/sensitive-data-sanitizer';
 
 @Injectable()
 export class EventBusService {
@@ -24,6 +25,8 @@ export class EventBusService {
 
     try {
       // 1. Log to EventLog
+      const safePayload = sanitizeSensitiveData(event.payload || {});
+      const safeMetadata = sanitizeSensitiveData(event.metadata || {});
       const eventLog = await this.prisma.eventLog.create({
         data: {
           id: event.eventId,
@@ -31,8 +34,8 @@ export class EventBusService {
           eventName: event.eventName,
           eventVersion: event.eventVersion,
           source: event.source,
-          payload: event.payload || {},
-          metadata: event.metadata || {},
+          payload: safePayload,
+          metadata: safeMetadata,
         },
       });
 
@@ -56,7 +59,7 @@ export class EventBusService {
             event.tenantId,
             endpoint.id,
             eventLog.id,
-            event.payload,
+            safePayload,
             `${eventLog.id}-wh-${endpoint.id}`,
           );
         }
@@ -68,11 +71,11 @@ export class EventBusService {
       });
 
       for (const template of templates) {
-        const targetUserId = event.payload?.userId || event.payload?.customerId;
+        const targetUserId = (safePayload as any)?.userId || (safePayload as any)?.customerId;
         
         if (targetUserId) {
-          const subject = this.templateEngine.render(template.subject || '', event.payload);
-          const body = this.templateEngine.render(template.body || template.html || '', event.payload);
+          const subject = this.templateEngine.render(template.subject || '', safePayload);
+          const body = this.templateEngine.render(template.body || template.html || '', safePayload);
 
           await this.notificationsService.processEventForUser(
             event.tenantId,

@@ -108,14 +108,7 @@ export class EmsProvider implements ShippingProvider {
     return [{ id: 'EMS-ALGER-CENTRE', name: 'EMS Alger Centre', wilaya: 'Alger', commune: 'Alger Centre' }];
   }
 
-  async verifyWebhookSignature(context: ShippingProviderContext, payload: any, signature: string): Promise<boolean> {
-    if (!context.configuration.apiSecret) return false;
-    
-    const expectedSig = crypto
-      .createHmac('sha256', context.configuration.apiSecret)
-      .update(JSON.stringify(payload))
-      .digest('hex');
-      
-    return signature === expectedSig;
+  async verifyWebhookSignature(_context: ShippingProviderContext, _payload: any, _signature: string): Promise<boolean> {
+    return false;
   }
 }

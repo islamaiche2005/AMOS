@@ -4,6 +4,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { NotificationChannel, User } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service';
+import { sanitizeSensitiveData } from '../../../common/security/sensitive-data-sanitizer';
 
 @Injectable()
 export class NotificationsService {
@@ -57,7 +58,7 @@ export class NotificationsService {
 
     await this.notificationsQueue.add(
       'send',
-      {
+      sanitizeSensitiveData({
         deliveryType: 'user',
         deliveryId: delivery.id,
         tenantId,
@@ -65,7 +66,7 @@ export class NotificationsService {
         to,
         subject,
         body,
-      },
+      }),
       {
         jobId: idempotencyKey,
         attempts: 3,
@@ -76,8 +77,11 @@ export class NotificationsService {
   }
 
   async processEventForWebhook(tenantId: string, endpointId: string, eventId: string, payload: any, idempotencyKey: string) {
-    const endpoint = await this.prisma.webhookEndpoint.findUnique({ where: { id: endpointId } });
-    if (!endpoint || !endpoint.isActive) return;
+    const endpoint = await this.prisma.webhookEndpoint.findFirst({
+      where: { id: endpointId, tenantId, isActive: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!endpoint) return;
 
     const delivery = await this.prisma.webhookDelivery.create({
       data: {
@@ -94,12 +98,7 @@ export class NotificationsService {
         deliveryId: delivery.id,
         tenantId,
         channel: NotificationChannel.WEBHOOK,
-        to: endpoint.url,
-        providerData: {
-          secret: endpoint.secret,
-          eventPayload: payload,
-          event: eventId,
-        },
+        eventId,
       },
       {
         jobId: idempotencyKey,
@@ -153,16 +152,19 @@ export class NotificationsService {
     let providerData = null;
 
     if (type === 'webhook') {
-      const delivery = await this.prisma.webhookDelivery.findUniqueOrThrow({ where: { id: deliveryId }, include: { webhookEndpoint: true, event: true }});
+      const delivery = await this.prisma.webhookDelivery.findFirst({
+        where: { id: deliveryId, webhookEndpoint: { tenantId } },
+        include: { webhookEndpoint: true, event: true },
+      });
+      if (!delivery) throw new Error('Webhook delivery not found in tenant scope');
       channel = NotificationChannel.WEBHOOK;
-      to = delivery.webhookEndpoint.url;
-      providerData = {
-        secret: delivery.webhookEndpoint.secret,
-        eventPayload: delivery.event.payload,
-        event: delivery.event.eventName,
-      };
+      to = '';
     } else {
-      const delivery = await this.prisma.notificationDelivery.findUniqueOrThrow({ where: { id: deliveryId }, include: { notification: true }});
+      const delivery = await this.prisma.notificationDelivery.findFirst({
+        where: { id: deliveryId, notification: { tenantId } },
+        include: { notification: true },
+      });
+      if (!delivery) throw new Error('Notification delivery not found in tenant scope');
       channel = delivery.channel;
       subject = delivery.notification.title;
       body = delivery.notification.message;
@@ -172,18 +174,12 @@ export class NotificationsService {
       to = channel === NotificationChannel.EMAIL ? user?.email || targetUserId : targetUserId;
     }
 
+    const jobData = type === 'webhook'
+      ? { deliveryType: type, deliveryId, tenantId, channel }
+      : { deliveryType: type, deliveryId, tenantId, channel, to, subject, body, providerData };
     const job = await this.notificationsQueue.add(
       'send',
-      {
-        deliveryType: type,
-        deliveryId,
-        tenantId,
-        channel,
-        to,
-        subject,
-        body,
-        providerData,
-      },
+      sanitizeSensitiveData(jobData),
       {
         attempts: 1, // Manual retry gets 1 attempt
         removeOnComplete: true,
@@ -204,10 +200,11 @@ export class NotificationsService {
   }
 
   async resendNotification(tenantId: string, notificationId: string, currentUser: User) {
-    const notification = await this.prisma.notification.findUniqueOrThrow({
-      where: { id: notificationId },
+    const notification = await this.prisma.notification.findFirst({
+      where: { id: notificationId, tenantId },
       include: { deliveries: true },
     });
+    if (!notification) throw new Error('Notification not found in tenant scope');
 
     for (const delivery of notification.deliveries) {
       await this.retryDelivery(tenantId, delivery.id, 'user', currentUser);

@@ -3,6 +3,7 @@ import { INotificationChannel, SendNotificationPayload } from './notification-ch
 import { NotificationChannel } from '@prisma/client';
 import { ProviderRegistryService } from './provider-registry.service';
 import { createHmac } from 'crypto';
+import { OutboundUrlPolicyService } from '../../../common/security/outbound-url-policy.service';
 
 @Injectable()
 export class WebhookChannel implements INotificationChannel, OnModuleInit {
@@ -11,7 +12,10 @@ export class WebhookChannel implements INotificationChannel, OnModuleInit {
   readonly channelType = NotificationChannel.WEBHOOK;
   readonly providerName = 'internal-webhook';
 
-  constructor(private readonly providerRegistry: ProviderRegistryService) {}
+  constructor(
+    private readonly providerRegistry: ProviderRegistryService,
+    private readonly urlPolicy: OutboundUrlPolicyService,
+  ) {}
 
   onModuleInit() {
     this.providerRegistry.register(this);
@@ -19,7 +23,8 @@ export class WebhookChannel implements INotificationChannel, OnModuleInit {
 
   async send(payload: SendNotificationPayload): Promise<{ success: boolean; providerId?: string; error?: string }> {
     try {
-      this.logger.log(`Sending webhook to ${payload.to}`);
+      const safeUrl = this.urlPolicy.assertSafe(payload.to);
+      this.logger.log('Sending outbound webhook');
       const secret = payload.data?.secret;
       
       const requestPayload = JSON.stringify({
@@ -39,7 +44,7 @@ export class WebhookChannel implements INotificationChannel, OnModuleInit {
       }
 
       // We use native fetch available in Node.js 18+
-      const response = await fetch(payload.to, {
+      const response = await fetch(safeUrl, {
         method: 'POST',
         headers,
         body: requestPayload,
@@ -52,7 +57,7 @@ export class WebhookChannel implements INotificationChannel, OnModuleInit {
       return { success: true, providerId: `wh-${Date.now()}` };
     } catch (err) {
       const error = err as Error;
-      this.logger.error(`Failed to send webhook to ${payload.to}: ${error.message}`);
+      this.logger.error(`Outbound webhook delivery failed: ${error.message}`);
       return { success: false, error: error.message };
     }
   }

@@ -19,6 +19,7 @@ import { NotificationTemplatesService } from './services/notification-templates.
 import { WebhookEndpointsService } from './services/webhook-endpoints.service';
 import { NotificationPreferencesService } from './services/notification-preferences.service';
 import { EventLogsService } from './services/event-logs.service';
+import { OutboundUrlPolicyService } from '../../common/security/outbound-url-policy.service';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { EventLogsService } from './services/event-logs.service';
     WebhookEndpointsService,
     NotificationPreferencesService,
     EventLogsService,
+    OutboundUrlPolicyService,
   ],
   exports: [NotificationsService, TemplateEngineService, NotificationTemplatesService],
 })

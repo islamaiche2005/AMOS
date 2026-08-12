@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ConnectorRegistry } from '../registries/connector.registry';
 import { IntegrationSyncJob } from '@prisma/client';
+import { CredentialManager } from './credential-manager.service';
 
 @Injectable()
 export class SyncEngineService {
@@ -10,6 +11,7 @@ export class SyncEngineService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly connectorRegistry: ConnectorRegistry,
+    private readonly credentialManager: CredentialManager,
   ) {}
 
   async triggerSyncForTenant(tenantId: string, connectorId: string): Promise<IntegrationSyncJob> {
@@ -59,9 +61,10 @@ export class SyncEngineService {
 
       const connector = this.connectorRegistry.get(job.connector.provider);
       
-      const credentials = await this.prisma.integrationCredential.findMany({
-        where: { connectorId: job.connectorId },
-      });
+      const credentials = await this.credentialManager.getCredentialsForConnectorUse(
+        job.connector.tenantId,
+        job.connector.provider,
+      );
 
       if (credentials.length === 0) {
         throw new Error('No credentials found for connector.');
@@ -80,20 +83,20 @@ export class SyncEngineService {
           status: result.success ? 'COMPLETED' : 'FAILED',
           completedAt: new Date(),
           metadata: { syncedRecords: result.syncedRecords, nextCursor: result.nextCursor },
-          error: result.error ? JSON.stringify(result.error) : null,
+          error: result.success ? null : 'Connector sync failed',
         },
       });
 
       this.logger.log(`Sync Job ${jobId} completed. Synced ${result.syncedRecords} records.`);
 
     } catch (err: any) {
-      this.logger.error(`Sync Job ${jobId} failed: ${err.message}`);
+      this.logger.error(`Sync job ${jobId} failed for provider ${job.connector.provider}`);
       await this.prisma.integrationSyncJob.update({
         where: { id: jobId },
         data: { 
           status: 'FAILED',
           completedAt: new Date(),
-          error: err.message,
+          error: 'Connector sync failed',
         },
       });
     }

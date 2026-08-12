@@ -7,7 +7,7 @@ export class WebhookManager {
 
   constructor(private readonly connectorRegistry: ConnectorRegistry) {}
 
-  async handleIncomingWebhook(provider: string, payload: any, signature: string, secret?: string): Promise<void> {
+  async handleIncomingWebhook(provider: string, payload: unknown, signature: string): Promise<void> {
     this.logger.log(`Received webhook for provider: ${provider}`);
     
     // Find the connector
@@ -22,7 +22,7 @@ export class WebhookManager {
     }
 
     // Verify signature
-    const isValid = connector.verifyWebhookSignature(payload, signature, secret);
+    const isValid = connector.verifyWebhookSignature(payload, signature);
     if (!isValid) {
       this.logger.error(`Invalid webhook signature for ${provider}`);
       throw new BadRequestException('Invalid signature');
