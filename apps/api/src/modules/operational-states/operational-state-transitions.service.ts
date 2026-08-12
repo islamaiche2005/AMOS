@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -49,6 +50,103 @@ const d: any = {
   COD_READY_FOR_PAYOUT: ["COD_SETTLED"],
   COD_SETTLED: [],
   COD_VOIDED: [],
+};
+
+export const SHIPMENT_TRANSITIONS: Record<ShipmentStatus, readonly ShipmentStatus[]> = {
+  DRAFT: ["PENDING", "CREATED", "CANCELLED", "FAILED"],
+  PENDING: [
+    "CREATED",
+    "WAITING_PICKUP",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "AT_SORTING_CENTER",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "DELIVERY_FAILED",
+    "CANCELLED",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  CREATED: [
+    "WAITING_PICKUP",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "AT_SORTING_CENTER",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "DELIVERY_FAILED",
+    "CANCELLED",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  WAITING_PICKUP: [
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "AT_SORTING_CENTER",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "DELIVERY_FAILED",
+    "CANCELLED",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  PICKED_UP: [
+    "IN_TRANSIT",
+    "AT_SORTING_CENTER",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "DELIVERY_FAILED",
+    "RETURNING",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  IN_TRANSIT: [
+    "AT_SORTING_CENTER",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "DELIVERY_FAILED",
+    "RETURNING",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  AT_SORTING_CENTER: [
+    "IN_TRANSIT",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "DELIVERY_FAILED",
+    "RETURNING",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  OUT_FOR_DELIVERY: [
+    "DELIVERED",
+    "DELIVERY_FAILED",
+    "RETURNING",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  DELIVERY_FAILED: [
+    "OUT_FOR_DELIVERY",
+    "RETURNING",
+    "RETURNED",
+    "FAILED",
+    "LOST",
+    "DAMAGED",
+  ],
+  DELIVERED: ["RETURNING", "RETURNED"],
+  RETURNING: ["RETURNED", "FAILED", "LOST", "DAMAGED"],
+  RETURNED: [],
+  FAILED: [],
+  CANCELLED: [],
+  LOST: [],
+  DAMAGED: [],
 };
 @Injectable()
 export class OperationalStateTransitionsService {
@@ -299,28 +397,57 @@ export class OperationalStateTransitionsService {
           where: { eventId: s.eventId },
         }))
       )
-        return { x, u: x };
-      if (x.canonicalStatus === s.to)
-        throw new BadRequestException("Duplicate shipment transition");
-      const u = await tx.shipment.update({
-        where: { id: x.id },
+        return { x, u: x, changed: false };
+      if (x.canonicalStatus === s.to) {
+        if (!s.providerRawStatus) return { x, u: x, changed: false };
+        const u = await tx.shipment.update({
+          where: { id: x.id },
+          data: {
+            providerRawStatus: s.providerRawStatus,
+            providerRawStatusAt: new Date(),
+            history: {
+              create: {
+                status: s.to,
+                canonicalStatus: s.to,
+                providerRawStatus: s.providerRawStatus,
+                eventId: s.eventId,
+                source: s.source,
+                reason: s.reason,
+              },
+            },
+          },
+        });
+        return { x, u, changed: false };
+      }
+      this.ok(x.canonicalStatus, s.to, SHIPMENT_TRANSITIONS, "shipment");
+      const changed = await tx.shipment.updateMany({
+        where: {
+          id: x.id,
+          tenantId: s.tenantId,
+          canonicalStatus: x.canonicalStatus,
+        },
         data: {
           canonicalStatus: s.to,
           status: s.to,
           providerRawStatus: s.providerRawStatus,
           providerRawStatusAt: s.providerRawStatus ? new Date() : undefined,
-          history: {
-            create: {
-              status: s.to,
-              canonicalStatus: s.to,
-              providerRawStatus: s.providerRawStatus,
-              eventId: s.eventId,
-              source: s.source,
-              reason: s.reason,
-            },
-          },
         },
       });
+      if (changed.count !== 1) {
+        throw new ConflictException("Shipment state changed concurrently");
+      }
+      await tx.shipmentStatusHistory.create({
+        data: {
+          shipmentId: x.id,
+          status: s.to,
+          canonicalStatus: s.to,
+          providerRawStatus: s.providerRawStatus,
+          eventId: s.eventId,
+          source: s.source,
+          reason: s.reason,
+        },
+      });
+      const u = await tx.shipment.findUniqueOrThrow({ where: { id: x.id } });
       await this.emit(
         tx,
         s,
@@ -331,9 +458,10 @@ export class OperationalStateTransitionsService {
         s.to,
         { providerRawStatus: s.providerRawStatus },
       );
-      return { x, u };
+      return { x, u, changed: true };
     });
-    await this.log(s, "shipment.transition", z.u.id, z.x, z.u);
+    if (z.changed)
+      await this.log(s, "shipment.transition", z.u.id, z.x, z.u);
     return z.u;
   }
 }

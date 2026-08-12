@@ -7,6 +7,7 @@ import {
 import {
   AppHealthStatus,
   AppInstallationStatus,
+  Prisma,
 } from '@prisma/client';
 import { AmosEventEnvelope } from '../outbox/outbox.types';
 import { EncryptionService } from '../../common/crypto/encryption.service';
@@ -96,9 +97,7 @@ export class AppRuntimeService {
       where: {
         id: installationId,
         tenantId: scope.tenantId,
-        ...(scope.storeId === undefined
-          ? {}
-          : { storeId: scope.storeId ?? null }),
+        storeId: scope.storeId ?? null,
       },
     });
     if (!installation) {
@@ -130,30 +129,37 @@ export class AppRuntimeService {
     version: string,
     configuration?: Record<string, unknown>,
   ): Promise<InstallationResult> {
-    return this.prisma.$transaction(async (tx) => {
-      await this.assertStore(tx, scope);
-      const definition = await tx.appDefinition.findFirst({
-        where: { id: appDefinitionId, isActive: true },
-      });
-      if (!definition) throw new NotFoundException('Active app definition not found');
-      const existing = await tx.appInstallation.findFirst({
-        where: this.activeWhere(scope, appDefinitionId),
-        select: { id: true },
-      });
-      if (existing) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.assertStore(tx, scope);
+        const definition = await tx.appDefinition.findFirst({
+          where: { id: appDefinitionId, isActive: true },
+        });
+        if (!definition) throw new NotFoundException('Active app definition not found');
+        const existing = await tx.appInstallation.findFirst({
+          where: this.activeWhere(scope, appDefinitionId),
+          select: { id: true },
+        });
+        if (existing) {
+          throw new ConflictException('An active app installation already exists for this scope');
+        }
+        const installation = await tx.appInstallation.create({
+          data: {
+            tenantId: scope.tenantId,
+            storeId: scope.storeId ?? null,
+            appDefinitionId,
+            version,
+            configuration: configuration as any,
+          },
+        });
+        return this.publicInstallation(installation);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error: any) {
+      if (error?.code === 'P2034') {
         throw new ConflictException('An active app installation already exists for this scope');
       }
-      const installation = await tx.appInstallation.create({
-        data: {
-          tenantId: scope.tenantId,
-          storeId: scope.storeId ?? null,
-          appDefinitionId,
-          version,
-          configuration: configuration as any,
-        },
-      });
-      return this.publicInstallation(installation);
-    });
+      throw error;
+    }
   }
 
   async configure(scope: AppScope, installationId: string, configuration: Record<string, unknown>) {

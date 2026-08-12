@@ -4,6 +4,8 @@ import { ShippingManager } from './shipping.manager';
 import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
 import { AuditService } from '../audit/audit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ShipmentSource, ShipmentStatus } from '@prisma/client';
+import { OperationalStateTransitionsService } from '../operational-states/operational-state-transitions.service';
 
 @Injectable()
 export class ShipmentsService {
@@ -14,7 +16,37 @@ export class ShipmentsService {
     private readonly manager: ShippingManager,
     private readonly auditService: AuditService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly transitions: OperationalStateTransitionsService,
   ) {}
+
+  private canonicalProviderStatus(rawStatus: string, current: ShipmentStatus): ShipmentStatus {
+    const normalized = rawStatus.trim().toUpperCase().replace(/[\s-]+/g, '_');
+    const aliases: Record<string, ShipmentStatus> = {
+      READY_FOR_PICKUP: ShipmentStatus.WAITING_PICKUP,
+      SHIPPED: ShipmentStatus.IN_TRANSIT,
+      FAILED_DELIVERY: ShipmentStatus.DELIVERY_FAILED,
+      CANCELED: ShipmentStatus.CANCELLED,
+    };
+    const candidate = aliases[normalized] ?? normalized;
+    return Object.values(ShipmentStatus).includes(candidate as ShipmentStatus)
+      ? candidate as ShipmentStatus
+      : current;
+  }
+
+  private emitShipmentEvent(
+    status: ShipmentStatus,
+    shipment: { id: string; tenantId: string; orderId: string },
+  ) {
+    if (status === ShipmentStatus.DELIVERED) {
+      this.eventEmitter.emit('shipment.delivered', { shipmentId: shipment.id, tenantId: shipment.tenantId, orderId: shipment.orderId });
+    } else if (status === ShipmentStatus.RETURNED) {
+      this.eventEmitter.emit('shipment.returned', { shipmentId: shipment.id, tenantId: shipment.tenantId, orderId: shipment.orderId });
+    } else if (status === ShipmentStatus.CANCELLED) {
+      this.eventEmitter.emit('shipment.cancelled', { shipmentId: shipment.id, tenantId: shipment.tenantId, orderId: shipment.orderId });
+    } else if (status === ShipmentStatus.DELIVERY_FAILED) {
+      this.eventEmitter.emit('shipment.failed', { shipmentId: shipment.id, tenantId: shipment.tenantId, orderId: shipment.orderId });
+    }
+  }
 
   async createShipmentForOrder(tenantId: string, userId: string, orderId: string, requestedProviderId?: string) {
     // 1. Fetch Order details
@@ -101,7 +133,8 @@ export class ShipmentsService {
         orderId,
         warehouseId: warehouse.id,
         providerId: dbProvider.id,
-        status: 'WAITING_PICKUP',
+        status: ShipmentStatus.WAITING_PICKUP,
+        canonicalStatus: ShipmentStatus.WAITING_PICKUP,
         packages: {
           create: {
             packageNumber: 1,
@@ -111,7 +144,8 @@ export class ShipmentsService {
         },
         history: {
           create: {
-            status: 'DRAFT',
+            status: ShipmentStatus.WAITING_PICKUP,
+            canonicalStatus: ShipmentStatus.WAITING_PICKUP,
             source: 'SYSTEM',
             reason: 'Shipment created and dispatched to provider'
           }
@@ -136,7 +170,11 @@ export class ShipmentsService {
   async syncShipmentStatus(tenantId: string, userId: string, shipmentId: string) {
     const shipment = await this.prisma.shipment.findUnique({
       where: { id: shipmentId, tenantId },
-      include: { provider: true, packages: true }
+      include: {
+        provider: true,
+        packages: true,
+        order: { select: { storeId: true } },
+      }
     });
 
     if (!shipment) throw new NotFoundException('Shipment not found');
@@ -147,27 +185,20 @@ export class ShipmentsService {
 
     const latestStatus = await this.manager.syncShipment(tenantId, shipment.provider.code, mainPackage.trackingNumber);
 
-    // If status changed, map and update
-    // Note: MOCK provider returns "PENDING" or "SHIPPED". We can map this to our internal ShipmentStatus enum.
-    // For simplicity, if SHIPPED, map to IN_TRANSIT
-    let internalStatus: any = shipment.status;
-    if (latestStatus === 'SHIPPED') internalStatus = 'IN_TRANSIT';
-    if (latestStatus === 'CANCELLED') internalStatus = 'CANCELLED';
+    const internalStatus = this.canonicalProviderStatus(latestStatus, shipment.canonicalStatus);
+    const changed = internalStatus !== shipment.canonicalStatus;
+    await this.transitions.transitionShipment({
+      tenantId,
+      storeId: shipment.order.storeId,
+      actorId: userId,
+      shipmentId: shipment.id,
+      to: internalStatus,
+      source: ShipmentSource.WEBHOOK,
+      providerRawStatus: latestStatus,
+      reason: `Status synced from ${shipment.provider.code}`,
+    });
 
-    if (internalStatus !== shipment.status) {
-      await this.prisma.shipment.update({
-        where: { id: shipment.id },
-        data: {
-          status: internalStatus,
-          history: {
-            create: {
-              status: internalStatus,
-              source: 'WEBHOOK', // Or Sync
-              reason: `Status synced from ${shipment.provider.code}`
-            }
-          }
-        }
-      });
+    if (changed) {
 
       this.auditService.logAction({
         tenantId,
@@ -176,19 +207,9 @@ export class ShipmentsService {
         action: 'shipping.sync',
         entityType: 'Shipment',
         entityId: shipment.id,
-        metadata: { fromStatus: shipment.status, toStatus: internalStatus },
+        metadata: { fromStatus: shipment.canonicalStatus, toStatus: internalStatus },
       });
-
-      // Phase 20: Event-Driven Finance Integration
-      if (internalStatus === 'DELIVERED') {
-        this.eventEmitter.emit('shipment.delivered', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
-      } else if (internalStatus === 'RETURNED') {
-        this.eventEmitter.emit('shipment.returned', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
-      } else if (internalStatus === 'CANCELLED') {
-        this.eventEmitter.emit('shipment.cancelled', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
-      } else if (internalStatus === 'DELIVERY_FAILED') {
-        this.eventEmitter.emit('shipment.failed', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
-      }
+      this.emitShipmentEvent(internalStatus, shipment);
     }
 
     return { status: internalStatus };
@@ -220,41 +241,38 @@ export class ShipmentsService {
     };
   }
 
-  async updateShipmentStatusManually(tenantId: string, userId: string, shipmentId: string, status: string) {
-    const shipment = await this.prisma.shipment.findUnique({ where: { id: shipmentId, tenantId } });
+  async updateShipmentStatusManually(tenantId: string, userId: string, shipmentId: string, status: ShipmentStatus) {
+    if (!Object.values(ShipmentStatus).includes(status)) {
+      throw new BadRequestException('Unsupported canonical shipment status');
+    }
+    const shipment = await this.prisma.shipment.findUnique({
+      where: { id: shipmentId, tenantId },
+      include: { order: { select: { storeId: true } } },
+    });
     if (!shipment) throw new NotFoundException('Shipment not found');
 
-    const updated = await this.prisma.shipment.update({
-      where: { id: shipmentId },
-      data: {
-        status: status as any,
-        history: {
-          create: {
-            status: status as any,
-            source: 'SYSTEM',
-            reason: 'Manual status update from Dashboard'
-          }
-        }
-      }
-    });
-
-    this.auditService.logAction({
+    const changed = shipment.canonicalStatus !== status;
+    const updated = await this.transitions.transitionShipment({
       tenantId,
-      userId,
-      module: 'Shipping',
-      action: 'shipping.update_status',
-      entityType: 'Shipment',
-      entityId: shipmentId,
-      metadata: { fromStatus: shipment.status, toStatus: status },
+      storeId: shipment.order.storeId,
+      actorId: userId,
+      shipmentId,
+      to: status,
+      source: ShipmentSource.MANUAL,
+      reason: 'Manual status update from Dashboard',
     });
 
-    // Phase 20: Event-Driven Finance Integration
-    if (status === 'DELIVERED') {
-      this.eventEmitter.emit('shipment.delivered', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
-    } else if (status === 'RETURNED') {
-      this.eventEmitter.emit('shipment.returned', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
-    } else if (status === 'CANCELLED') {
-      this.eventEmitter.emit('shipment.cancelled', { shipmentId: shipment.id, tenantId, orderId: shipment.orderId });
+    if (changed) {
+      this.auditService.logAction({
+        tenantId,
+        userId,
+        module: 'Shipping',
+        action: 'shipping.update_status',
+        entityType: 'Shipment',
+        entityId: shipmentId,
+        metadata: { fromStatus: shipment.canonicalStatus, toStatus: status },
+      });
+      this.emitShipmentEvent(status, shipment);
     }
 
     return updated;

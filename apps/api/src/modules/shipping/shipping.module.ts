@@ -30,10 +30,12 @@ import { ShippingCompaniesService } from "./shipping-companies.service";
 import { ShippingCompaniesController } from "./shipping-companies.controller";
 import { ShippingRatesService } from "./shipping-rates.service";
 import { ShippingRatesController } from "./shipping-rates.controller";
+import { OperationalStatesModule } from "../operational-states/operational-states.module";
 
 @Module({
   imports: [
     ConfigModule,
+    OperationalStatesModule,
     BullModule.registerQueue({
       name: "shipping-retries",
     }),

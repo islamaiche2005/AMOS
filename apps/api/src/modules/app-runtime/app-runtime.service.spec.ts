@@ -51,6 +51,16 @@ describe('AppRuntimeService', () => {
     h.tx.appInstallation.findFirst.mockResolvedValue({ id: 'active' });
     await expect(h.service.install(scope, 'definition-1', '1.0.0')).rejects.toBeInstanceOf(ConflictException);
     await expect(h.service.install(storeScope, 'definition-1', '1.0.0')).rejects.toBeInstanceOf(ConflictException);
+    expect(h.prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: 'Serializable' },
+    );
+  });
+
+  it('maps a database serialization conflict to deterministic install conflict', async () => {
+    const h = harness();
+    h.prisma.$transaction.mockRejectedValue(Object.assign(new Error('serialization conflict'), { code: 'P2034' }));
+    await expect(h.service.install(scope, 'definition-1', '1.0.0')).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('retains uninstall history and permits reinstall', async () => {
@@ -70,6 +80,33 @@ describe('AppRuntimeService', () => {
     h.tx.appInstallation.findFirst.mockResolvedValue(null);
     await expect(h.service.enable({ tenantId: 'other' }, 'installation-1')).rejects.toBeInstanceOf(NotFoundException);
     await expect(h.service.enable({ tenantId: 'tenant-1', storeId: 'other-store' }, 'installation-1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('treats omitted storeId as tenant-wide null scope rather than all tenant installations', async () => {
+    const h = harness();
+    h.tx.appInstallation.findFirst.mockResolvedValue(null);
+    await expect(h.service.configure(scope, 'store-installation', {})).rejects.toBeInstanceOf(NotFoundException);
+    expect(h.tx.appInstallation.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'store-installation',
+        tenantId: 'tenant-1',
+        storeId: null,
+      },
+    });
+  });
+
+  it('uses exact store scope for installation, permission, and secret access', async () => {
+    const h = harness();
+    h.tx.appInstallation.findFirst.mockResolvedValue(installation({ storeId: 'store-1' }));
+    await h.service.grantPermission(storeScope, 'installation-1', 'orders.read');
+    await h.service.getSecret(storeScope, 'installation-1', 'token');
+    expect(h.tx.appInstallation.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'installation-1',
+        tenantId: 'tenant-1',
+        storeId: 'store-1',
+      },
+    });
   });
 
   it('grants/revokes explicit permissions and manages subscriptions', async () => {
@@ -99,6 +136,40 @@ describe('AppRuntimeService', () => {
     const result = await h.service.resolveEligibleInstallations({ eventId: 'event-1', eventType: 'order.confirmation.changed.v1', eventVersion: 1, occurredAt: new Date().toISOString(), tenantId: 'tenant-1', storeId: 'store-1', aggregateType: 'Order', aggregateId: 'order-1', payload: {} });
     expect(result).toHaveLength(1);
     expect(h.prisma.appInstallation.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ tenantId: 'tenant-1', status: AppInstallationStatus.ENABLED }) }));
+  });
+
+  it('resolves only tenant-wide subscriptions when an event omits storeId', async () => {
+    const h = harness();
+    h.prisma.appInstallation.findMany = jest.fn().mockResolvedValue([
+      { id: 'tenant-installation', tenantId: 'tenant-1', storeId: null },
+    ]);
+    await h.service.resolveEligibleInstallations({
+      eventId: 'event-1', eventType: 'x.v1', eventVersion: 1,
+      occurredAt: new Date().toISOString(), tenantId: 'tenant-1',
+      aggregateType: 'Order', aggregateId: 'order-1', payload: {},
+    });
+    expect(h.prisma.appInstallation.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        tenantId: 'tenant-1',
+        OR: [{ storeId: null }],
+      }),
+    }));
+  });
+
+  it('resolves only tenant-wide plus the exact event store, never another store or tenant', async () => {
+    const h = harness();
+    h.prisma.appInstallation.findMany = jest.fn().mockResolvedValue([]);
+    await h.service.resolveEligibleInstallations({
+      eventId: 'event-1', eventType: 'x.v1', eventVersion: 1,
+      occurredAt: new Date().toISOString(), tenantId: 'tenant-1', storeId: 'store-1',
+      aggregateType: 'Order', aggregateId: 'order-1', payload: {},
+    });
+    expect(h.prisma.appInstallation.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        tenantId: 'tenant-1',
+        OR: [{ storeId: null }, { storeId: 'store-1' }],
+      }),
+    }));
   });
 
   it('propagates transaction failures so failed installs do not report success', async () => {

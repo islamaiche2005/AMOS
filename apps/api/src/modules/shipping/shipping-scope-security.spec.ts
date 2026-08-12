@@ -94,6 +94,7 @@ describe('Shipping scope security', () => {
         {} as any,
         { logAction: jest.fn() } as any,
         { emit: jest.fn() } as any,
+        { transitionShipment: jest.fn() } as any,
       );
     });
 

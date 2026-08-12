@@ -7,6 +7,7 @@ import { ShipmentsService } from './shipments.service';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
+import { ShipmentStatus } from '@prisma/client';
 
 @ApiTags('Shipments')
 @ApiBearerAuth()
@@ -53,7 +54,7 @@ export class ShipmentsController {
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,
     @Param('id') shipmentId: string,
-    @Body('status') status: string,
+    @Body('status') status: ShipmentStatus,
   ) {
     return this.shipmentsService.updateShipmentStatusManually(tenantId, userId, shipmentId, status);
   }

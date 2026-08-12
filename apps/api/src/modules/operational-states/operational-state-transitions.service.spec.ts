@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { OperationalStateTransitionsService } from "./operational-state-transitions.service";
 
 const scope = { tenantId: "tenant-a", storeId: "store-a", actorId: "member-a" };
@@ -26,8 +26,13 @@ describe("OperationalStateTransitionsService", () => {
       },
       orderReturn: { findFirst: jest.fn(), update: jest.fn() },
       codSettlement: { findUnique: jest.fn(), update: jest.fn() },
-      shipment: { findFirst: jest.fn(), update: jest.fn() },
-      shipmentStatusHistory: { findUnique: jest.fn() },
+      shipment: {
+        findFirst: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn(),
+      },
+      shipmentStatusHistory: { findUnique: jest.fn(), create: jest.fn() },
     };
     prisma = { $transaction: jest.fn((callback) => callback(tx)) };
     audit = { logAction: jest.fn().mockResolvedValue(undefined) };
@@ -283,6 +288,11 @@ describe("OperationalStateTransitionsService", () => {
       canonicalStatus: "WAITING_PICKUP",
       status: "WAITING_PICKUP",
     });
+    tx.shipment.findUniqueOrThrow.mockResolvedValue({
+      id: "shipment-a",
+      canonicalStatus: "WAITING_PICKUP",
+      status: "WAITING_PICKUP",
+    });
     await service.transitionShipment({
       ...scope,
       shipmentId: "shipment-a",
@@ -291,16 +301,104 @@ describe("OperationalStateTransitionsService", () => {
       providerRawStatus: "queued",
       eventId: "evt-a",
     });
-    expect(tx.shipment.update).toHaveBeenCalledWith(
+    expect(tx.shipment.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: expect.objectContaining({ canonicalStatus: "CREATED" }),
         data: expect.objectContaining({
           canonicalStatus: "WAITING_PICKUP",
           status: "WAITING_PICKUP",
           providerRawStatus: "queued",
-          history: expect.any(Object),
         }),
       }),
     );
+    expect(tx.shipmentStatusHistory.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        shipmentId: "shipment-a",
+        canonicalStatus: "WAITING_PICKUP",
+        providerRawStatus: "queued",
+      }),
+    });
+  });
+
+  it.each([
+    ["IN_TRANSIT", "WAITING_PICKUP"],
+    ["DELIVERED", "IN_TRANSIT"],
+  ] as const)("rejects invalid shipment transition %s -> %s atomically", async (from, to) => {
+    tx.shipment.findFirst.mockResolvedValue({
+      id: "shipment-a",
+      canonicalStatus: from,
+      status: from,
+    });
+    await expect(service.transitionShipment({
+      ...scope,
+      shipmentId: "shipment-a",
+      to,
+      source: "WEBHOOK",
+      providerRawStatus: "provider-says-active",
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.shipment.updateMany).not.toHaveBeenCalled();
+    expect(tx.shipmentStatusHistory.create).not.toHaveBeenCalled();
+    expect(outbox.write).not.toHaveBeenCalled();
+    expect(audit.logAction).not.toHaveBeenCalled();
+  });
+
+  it("treats a duplicate canonical state as idempotent", async () => {
+    const shipment = { id: "shipment-a", canonicalStatus: "IN_TRANSIT", status: "IN_TRANSIT" };
+    tx.shipment.findFirst.mockResolvedValue(shipment);
+    await expect(service.transitionShipment({
+      ...scope,
+      shipmentId: "shipment-a",
+      to: "IN_TRANSIT",
+      source: "API",
+    })).resolves.toBe(shipment);
+    expect(tx.shipment.updateMany).not.toHaveBeenCalled();
+    expect(outbox.write).not.toHaveBeenCalled();
+    expect(audit.logAction).not.toHaveBeenCalled();
+  });
+
+  it("records duplicate raw provider facts without overriding canonical rules", async () => {
+    tx.shipment.findFirst.mockResolvedValue({
+      id: "shipment-a",
+      canonicalStatus: "DELIVERED",
+      status: "DELIVERED",
+    });
+    tx.shipment.update.mockResolvedValue({
+      id: "shipment-a",
+      canonicalStatus: "DELIVERED",
+      status: "DELIVERED",
+      providerRawStatus: "provider-delivered",
+    });
+    await service.transitionShipment({
+      ...scope,
+      shipmentId: "shipment-a",
+      to: "DELIVERED",
+      source: "WEBHOOK",
+      providerRawStatus: "provider-delivered",
+    });
+    const rawFactData = tx.shipment.update.mock.calls[0][0].data;
+    expect(rawFactData).toEqual(expect.objectContaining({
+      providerRawStatus: "provider-delivered",
+    }));
+    expect(rawFactData).not.toHaveProperty("canonicalStatus");
+    expect(tx.shipment.updateMany).not.toHaveBeenCalled();
+    expect(outbox.write).not.toHaveBeenCalled();
+  });
+
+  it("rejects a concurrently changed shipment state", async () => {
+    tx.shipment.findFirst.mockResolvedValue({
+      id: "shipment-a",
+      canonicalStatus: "CREATED",
+      status: "CREATED",
+    });
+    tx.shipment.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.transitionShipment({
+      ...scope,
+      shipmentId: "shipment-a",
+      to: "WAITING_PICKUP",
+      source: "API",
+    })).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.shipmentStatusHistory.create).not.toHaveBeenCalled();
+    expect(outbox.write).not.toHaveBeenCalled();
   });
 
   it("deduplicates shipment events and rejects unscoped shipments", async () => {

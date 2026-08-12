@@ -4,6 +4,8 @@ import { Job } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ShippingManager } from './shipping.manager';
 import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
+import { ShipmentSource, ShipmentStatus } from '@prisma/client';
+import { OperationalStateTransitionsService } from '../operational-states/operational-state-transitions.service';
 
 @Processor('shipping-retries')
 export class RetryEngineProcessor extends WorkerHost {
@@ -12,6 +14,7 @@ export class RetryEngineProcessor extends WorkerHost {
   constructor(
     private readonly prisma: PrismaService,
     private readonly shippingManager: ShippingManager,
+    private readonly transitions: OperationalStateTransitionsService,
   ) {
     super();
   }
@@ -55,13 +58,19 @@ export class RetryEngineProcessor extends WorkerHost {
         
         // Also update the shipment status in DB if this was tied to a specific shipment ID
         if (retryRecord.entityType === 'Shipment' && retryRecord.entityId) {
-          await this.prisma.shipment.update({
+          const shipment = await this.prisma.shipment.findUnique({
             where: { id: retryRecord.entityId },
+            include: { order: { select: { storeId: true } } },
+          });
+          if (!shipment || shipment.tenantId !== tenantId) {
+            throw new Error('Retry shipment not found in tenant scope');
+          }
+          await this.prisma.shipment.update({
+            where: { id: shipment.id },
             data: {
-              status: 'WAITING_PICKUP', // Or created
               packages: {
                 updateMany: {
-                  where: { shipmentId: retryRecord.entityId },
+                  where: { shipmentId: shipment.id },
                   data: {
                     trackingNumber: result.trackingInfo.trackingNumber,
                     labelUrl: result.trackingInfo.labelUrl
@@ -69,6 +78,16 @@ export class RetryEngineProcessor extends WorkerHost {
                 }
               }
             }
+          });
+          await this.transitions.transitionShipment({
+            tenantId,
+            storeId: shipment.order.storeId,
+            actorId: 'SYSTEM_RETRY',
+            shipmentId: shipment.id,
+            to: ShipmentStatus.WAITING_PICKUP,
+            source: ShipmentSource.SYSTEM,
+            providerRawStatus: result.trackingInfo.status,
+            reason: 'Shipment provider creation retry succeeded',
           });
         }
       } else if (retryRecord.action === 'SYNC_SHIPMENT') {
