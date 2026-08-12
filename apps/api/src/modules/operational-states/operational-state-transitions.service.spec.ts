@@ -166,6 +166,56 @@ describe("OperationalStateTransitionsService", () => {
     expect(tx.inventory).toBeUndefined();
   });
 
+  it("records return receipt without changing inventory", async () => {
+    tx.orderReturn.findFirst.mockResolvedValue({
+      id: "return-a",
+      status: "IN_TRANSIT",
+    });
+    tx.orderReturn.update.mockResolvedValue({
+      id: "return-a",
+      status: "RECEIVED",
+    });
+    await service.transitionReturn({
+      ...scope,
+      returnId: "return-a",
+      to: "RECEIVED",
+    });
+    expect(tx.orderReturn.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: "RECEIVED",
+          receivedAt: expect.any(Date),
+        }),
+      }),
+    );
+    expect(tx.inventory).toBeUndefined();
+  });
+
+  it.each(["DAMAGED", "RESTOCKED"] as const)(
+    "records inspected disposition %s without bypassing the inventory service",
+    async (disposition) => {
+      tx.orderReturn.findFirst.mockResolvedValue({
+        id: "return-a",
+        status: "INSPECTED",
+      });
+      tx.orderReturn.update.mockResolvedValue({
+        id: "return-a",
+        status: disposition,
+      });
+      await service.transitionReturn({
+        ...scope,
+        returnId: "return-a",
+        to: disposition,
+      });
+      expect(tx.orderReturn.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: disposition }),
+        }),
+      );
+      expect(tx.inventory).toBeUndefined();
+    },
+  );
+
   it("rejects invalid return disposition and wrong store access", async () => {
     tx.orderReturn.findFirst.mockResolvedValue({
       id: "return-a",

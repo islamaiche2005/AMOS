@@ -311,14 +311,10 @@ export class OrdersService {
             });
           }
         }
-      } else if (oldStatusWasReserved && (dto.status === OrderStatus.CANCELLED || dto.status === OrderStatus.RETURNED)) {
-        // We are moving from a reserved state to CANCELLED or RETURNED
-        // Need to RELEASE inventory
-        if (dto.status === OrderStatus.CANCELLED) {
-          updateData.cancelledAt = new Date();
-        } else if (dto.status === OrderStatus.RETURNED) {
-          updateData.returnedAt = new Date();
-        }
+      } else if (oldStatusWasReserved && dto.status === OrderStatus.CANCELLED) {
+        // Cancellation releases a reservation because the stock never completed
+        // the physical return receiving/inspection workflow.
+        updateData.cancelledAt = new Date();
 
         for (const item of order.items) {
           if (!item.productVariantId) continue;
@@ -340,6 +336,9 @@ export class OrdersService {
       } else if (dto.status === OrderStatus.CANCELLED) {
         updateData.cancelledAt = new Date();
       } else if (dto.status === OrderStatus.RETURNED) {
+        // Legacy Order.status remains compatible, but status alone must never
+        // make physical returned stock sellable. Receiving, inspection, and an
+        // explicit inventory movement are separate canonical operations.
         updateData.returnedAt = new Date();
       }
 

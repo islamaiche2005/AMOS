@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -128,9 +128,23 @@ export class NotificationsService {
   }
 
   async markAsRead(tenantId: string, userId: string, notificationId: string) {
-    return this.prisma.notification.update({
-      where: { id: notificationId },
-      data: { readAt: new Date() },
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.notification.updateMany({
+        where: { id: notificationId, tenantId, userId },
+        data: { readAt: new Date() },
+      });
+      if (updated.count !== 1) {
+        throw new NotFoundException('Notification not found');
+      }
+
+      const notification = await tx.notification.findFirst({
+        where: { id: notificationId, tenantId, userId },
+        include: { deliveries: true },
+      });
+      if (!notification) {
+        throw new NotFoundException('Notification not found');
+      }
+      return notification;
     });
   }
 

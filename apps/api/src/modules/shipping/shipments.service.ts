@@ -66,14 +66,22 @@ export class ShipmentsService {
       labelUrl: null
     };
 
-    // 4. Save to Prisma
-    // Fetch a warehouse for the shipment
+    // 4. Save to Prisma using the warehouse already assigned to the scoped order.
+    if (!order.warehouseId) {
+      throw new BadRequestException('Order does not have an assigned warehouse');
+    }
     const warehouse = await this.prisma.warehouse.findFirst({
-      where: { tenantId }
+      where: {
+        id: order.warehouseId,
+        tenantId,
+        storeId: order.storeId,
+        isActive: true,
+        deletedAt: null,
+      }
     });
 
     if (!warehouse) {
-      throw new BadRequestException('No warehouse configured for this tenant');
+      throw new BadRequestException('Order warehouse not found in tenant/store scope');
     }
 
     // Ensure the ShipmentProvider exists in DB
@@ -199,7 +207,7 @@ export class ShipmentsService {
     if (!shipment) return null;
 
     // Fetch cost from Order (shipping cost is typically on the order, but we can return 0 if missing)
-    const order = await this.prisma.order.findUnique({ where: { id: orderId }});
+    const order = await this.prisma.order.findUnique({ where: { id: orderId, tenantId }});
 
     return {
       id: shipment.id,

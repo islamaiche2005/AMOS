@@ -5,6 +5,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -12,7 +13,7 @@ describe('OrdersService', () => {
   const mockPrisma: any = {
     $transaction: jest.fn(async (cb) => cb(mockPrisma)),
     coupon: {
-      findFirst: jest.fn(),
+      findUnique: jest.fn(),
     },
     product: {
       findFirst: jest.fn(),
@@ -51,6 +52,7 @@ describe('OrdersService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: PricingService, useValue: mockPricingService },
         { provide: AuditService, useValue: { logAction: jest.fn() } },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 
@@ -96,7 +98,7 @@ describe('OrdersService', () => {
     it('should throw BadRequestException if insufficient inventory', async () => {
       mockPrisma.product.findFirst.mockResolvedValue({ id: 'p1', name: 'Product' });
       mockPrisma.productVariant.findFirst.mockResolvedValue({ id: 'v1', price: new Prisma.Decimal(100) });
-      mockPrisma.inventory.findFirst.mockResolvedValue({ id: 'i1', availableStock: 0 });
+      mockPrisma.inventory.findFirst.mockResolvedValue({ id: 'i1', available: 0 });
       
       await expect(
         service.create('tenant-1', 'user-1', {
@@ -106,10 +108,10 @@ describe('OrdersService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should create order and reserve inventory successfully', async () => {
+    it('should create an order after validating inventory without reserving it', async () => {
       mockPrisma.product.findFirst.mockResolvedValue({ id: 'p1', name: 'Product' });
       mockPrisma.productVariant.findFirst.mockResolvedValue({ id: 'v1', price: new Prisma.Decimal(100) });
-      mockPrisma.inventory.findFirst.mockResolvedValue({ id: 'i1', availableStock: 10 });
+      mockPrisma.inventory.findFirst.mockResolvedValue({ id: 'i1', available: 10 });
       mockPrisma.order.create.mockResolvedValue({ id: 'order-1', status: OrderStatus.PENDING });
       mockPrisma.inventory.update.mockResolvedValue({});
 
@@ -119,13 +121,7 @@ describe('OrdersService', () => {
       });
 
       expect(result).toBeDefined();
-      expect(mockPrisma.inventory.update).toHaveBeenCalledWith({
-        where: { id: 'i1' },
-        data: {
-          reservedStock: { increment: 2 },
-          availableStock: { decrement: 2 },
-        },
-      });
+      expect(mockPrisma.inventory.update).not.toHaveBeenCalled();
       expect(mockPrisma.order.create).toHaveBeenCalled();
     });
   });
@@ -141,7 +137,7 @@ describe('OrdersService', () => {
     it('should release inventory when cancelled', async () => {
       mockPrisma.order.findFirst.mockResolvedValue({
         id: 'o1',
-        status: OrderStatus.PENDING,
+        status: OrderStatus.CONFIRMED,
         items: [{ productVariantId: 'v1', quantity: 2 }]
       });
       mockPrisma.inventory.findFirst.mockResolvedValue({ id: 'i1' });
@@ -152,10 +148,39 @@ describe('OrdersService', () => {
       expect(mockPrisma.inventory.update).toHaveBeenCalledWith({
         where: { id: 'i1' },
         data: {
-          reservedStock: { decrement: 2 },
-          availableStock: { increment: 2 },
+          reserved: { decrement: 2 },
+          available: { increment: 2 },
         },
       });
+    });
+
+    it('does not make inventory sellable when only legacy Order.status becomes RETURNED', async () => {
+      mockPrisma.order.findFirst.mockResolvedValue({
+        id: 'o1',
+        status: OrderStatus.DELIVERED,
+        storeId: 'store-1',
+        items: [{ productVariantId: 'v1', quantity: 2 }],
+      });
+      mockPrisma.order.update.mockResolvedValue({
+        id: 'o1',
+        status: OrderStatus.RETURNED,
+        storeId: 'store-1',
+      });
+
+      await expect(
+        service.updateStatus('t1', 'u1', 'o1', { status: OrderStatus.RETURNED }),
+      ).resolves.toMatchObject({ status: OrderStatus.RETURNED });
+
+      expect(mockPrisma.inventory.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.inventory.update).not.toHaveBeenCalled();
+      expect(mockPrisma.order.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: OrderStatus.RETURNED,
+            returnedAt: expect.any(Date),
+          }),
+        }),
+      );
     });
   });
 });

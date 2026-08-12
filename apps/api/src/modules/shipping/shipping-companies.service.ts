@@ -1,10 +1,13 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { Prisma } from '@prisma/client';
 import { IsString, IsOptional, IsBoolean, IsObject } from 'class-validator';
 
 export class CreateCompanyDto {
+  @IsString()
+  storeId!: string;
+
   @IsString()
   code!: string; // The code of the provider (e.g. YALIDINE)
   
@@ -59,9 +62,13 @@ export class ShippingCompaniesService {
   }
 
   async createCompany(tenantId: string, userId: string, dto: CreateCompanyDto) {
-    // Determine storeId (assume first store for MVP)
-    const store = await this.prisma.store.findFirst({ where: { tenantId } });
-    if (!store) throw new NotFoundException('No store found for tenant');
+    if (!dto.storeId) {
+      throw new BadRequestException('storeId is required');
+    }
+    const store = await this.prisma.store.findFirst({
+      where: { id: dto.storeId, tenantId, deletedAt: null },
+    });
+    if (!store) throw new NotFoundException('Store not found in tenant scope');
 
     // Upsert global ShippingProvider
     const globalProvider = await this.prisma.shippingProvider.upsert({

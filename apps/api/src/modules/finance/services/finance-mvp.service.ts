@@ -37,8 +37,8 @@ export class FinanceMvpService {
     const confirmationCost = Number(settings.confirmationCost || 0);
 
     // Keep advertising cost if it exists
-    const existingFinancial = await this.prisma.orderFinancial.findUnique({
-      where: { orderId }
+    const existingFinancial = await this.prisma.orderFinancial.findFirst({
+      where: { orderId, order: { tenantId } }
     });
     const advertisingCost = Number(existingFinancial?.advertisingCost || 0);
 
@@ -191,26 +191,30 @@ export class FinanceMvpService {
   }
 
   async updateAdvertisingCost(tenantId: string, orderId: string, amount: number) {
-    const financial = await this.prisma.orderFinancial.findUnique({
-      where: { orderId }
-    });
-
-    if (!financial) {
-      throw new NotFoundException('Financial record not found for this order. It must be delivered first.');
-    }
-
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId }
-    });
-
-    const netProfit = Number(financial.netProfit) + Number(financial.advertisingCost) - amount;
-
-    return this.prisma.orderFinancial.update({
-      where: { orderId },
-      data: {
-        advertisingCost: amount,
-        netProfit,
+    return this.prisma.$transaction(async (tx) => {
+      const financial = await tx.orderFinancial.findFirst({
+        where: { orderId, order: { tenantId } },
+      });
+      if (!financial) {
+        throw new NotFoundException('Financial record not found for this order. It must be delivered first.');
       }
+
+      const netProfit = Number(financial.netProfit) + Number(financial.advertisingCost) - amount;
+      const updated = await tx.orderFinancial.updateMany({
+        where: { id: financial.id, orderId, order: { tenantId } },
+        data: { advertisingCost: amount, netProfit },
+      });
+      if (updated.count !== 1) {
+        throw new NotFoundException('Financial record not found for this order. It must be delivered first.');
+      }
+
+      const result = await tx.orderFinancial.findFirst({
+        where: { id: financial.id, orderId, order: { tenantId } },
+      });
+      if (!result) {
+        throw new NotFoundException('Financial record not found for this order. It must be delivered first.');
+      }
+      return result;
     });
   }
 }
