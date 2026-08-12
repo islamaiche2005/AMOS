@@ -544,6 +544,10 @@ model Tenant {
   integrationConnectors  IntegrationConnector[]
   integrationCredentials IntegrationCredential[]
   marketingPixels        MarketingPixel[]
+  marketingCampaigns     MarketingCampaign[]
+  marketingAdSets        MarketingAdSet[]
+  marketingAds           MarketingAd[]
+  marketingSpends        MarketingSpend[]
 
   fiscalYears          FiscalYear[]
   accountingPeriods    AccountingPeriod[]
@@ -2897,8 +2901,10 @@ model IntegrationLog {
 
 model MarketingCampaign {
   id               String   @id @default(uuid())
+  tenantId         String?
+  tenant           Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   provider         String
-  providerEntityId String   @unique
+  providerEntityId String
   name             String
   status           String
   objective        String?
@@ -2912,20 +2918,25 @@ model MarketingCampaign {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([id, tenantId])
+  @@unique([tenantId, provider, providerEntityId])
   @@index([provider])
   @@index([providerEntityId])
+  @@index([tenantId])
   @@map("marketing_campaigns")
 }
 
 model MarketingAdSet {
-  id               String            @id @default(uuid())
+  id               String             @id @default(uuid())
+  tenantId         String?
+  tenant           Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   campaignId       String
-  campaign         MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaign         MarketingCampaign? @relation(fields: [campaignId, tenantId], references: [id, tenantId], onDelete: Cascade)
   provider         String
-  providerEntityId String            @unique
+  providerEntityId String
   name             String
   status           String
-  budget           Decimal?          @db.Decimal(10, 2)
+  budget           Decimal?           @db.Decimal(10, 2)
 
   rawPayloadId String?
 
@@ -2934,17 +2945,22 @@ model MarketingAdSet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([id, tenantId])
+  @@unique([tenantId, provider, providerEntityId])
   @@index([campaignId])
   @@index([providerEntityId])
+  @@index([tenantId])
   @@map("marketing_adsets")
 }
 
 model MarketingAd {
-  id               String         @id @default(uuid())
+  id               String          @id @default(uuid())
+  tenantId         String?
+  tenant           Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   adSetId          String
-  adSet            MarketingAdSet @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  adSet            MarketingAdSet? @relation(fields: [adSetId, tenantId], references: [id, tenantId], onDelete: Cascade)
   provider         String
-  providerEntityId String         @unique
+  providerEntityId String
   name             String
   status           String
 
@@ -2958,8 +2974,11 @@ model MarketingAd {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([id, tenantId])
+  @@unique([tenantId, provider, providerEntityId])
   @@index([adSetId])
   @@index([providerEntityId])
+  @@index([tenantId])
   @@map("marketing_ads")
 }
 
@@ -2983,10 +3002,12 @@ model MarketingCreative {
 }
 
 model MarketingSpend {
-  id   String      @id @default(uuid())
-  adId String
-  ad   MarketingAd @relation(fields: [adId], references: [id], onDelete: Cascade)
-  date DateTime    @db.Date
+  id       String       @id @default(uuid())
+  tenantId String?
+  tenant   Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  adId     String
+  ad       MarketingAd? @relation(fields: [adId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  date     DateTime     @db.Date
 
   spend       Decimal @default(0) @db.Decimal(10, 2)
   impressions Int     @default(0)
@@ -3003,7 +3024,8 @@ model MarketingSpend {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([adId, date])
+  @@unique([tenantId, adId, date])
+  @@index([tenantId])
   @@map("marketing_spends")
 }
 

@@ -14,6 +14,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 @Injectable()
 export class MetaConnector implements IConnector {
   private readonly logger = new Logger(MetaConnector.name);
+  private static readonly PROVIDER = 'meta';
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -66,43 +67,67 @@ export class MetaConnector implements IConnector {
     // fetch from Graph API, and upsert to MarketingCampaign, MarketingSpend, etc.
     // Here we will just create a mock MarketingCampaign and MarketingSpend for E2E tests
 
-    for (const cred of context.credentials) {
+    for (const _credential of context.credentials) {
       const campaign = await this.prisma.marketingCampaign.upsert({
-        where: { providerEntityId: 'meta_camp_123' },
+        where: {
+          tenantId_provider_providerEntityId: {
+            tenantId: context.tenantId,
+            provider: MetaConnector.PROVIDER,
+            providerEntityId: 'meta_camp_123',
+          },
+        },
         create: {
-          provider: 'meta',
+          tenantId: context.tenantId,
+          provider: MetaConnector.PROVIDER,
           providerEntityId: 'meta_camp_123',
           name: 'Summer Sale 2026',
           status: 'ACTIVE',
         },
         update: {},
       });
+      this.assertTenantOwnership(context.tenantId, campaign, 'campaign');
       syncedRecords++;
 
       const adset = await this.prisma.marketingAdSet.upsert({
-        where: { providerEntityId: 'meta_adset_123' },
+        where: {
+          tenantId_provider_providerEntityId: {
+            tenantId: context.tenantId,
+            provider: MetaConnector.PROVIDER,
+            providerEntityId: 'meta_adset_123',
+          },
+        },
         create: {
+          tenantId: context.tenantId,
           campaignId: campaign.id,
-          provider: 'meta',
+          provider: MetaConnector.PROVIDER,
           providerEntityId: 'meta_adset_123',
           name: 'Broad Audience',
           status: 'ACTIVE',
         },
-        update: {},
+        update: { campaignId: campaign.id },
       });
+      this.assertTenantOwnership(context.tenantId, adset, 'ad set');
       syncedRecords++;
 
       const ad = await this.prisma.marketingAd.upsert({
-        where: { providerEntityId: 'meta_ad_123' },
+        where: {
+          tenantId_provider_providerEntityId: {
+            tenantId: context.tenantId,
+            provider: MetaConnector.PROVIDER,
+            providerEntityId: 'meta_ad_123',
+          },
+        },
         create: {
+          tenantId: context.tenantId,
           adSetId: adset.id,
-          provider: 'meta',
+          provider: MetaConnector.PROVIDER,
           providerEntityId: 'meta_ad_123',
           name: 'Video Ad 1',
           status: 'ACTIVE',
         },
-        update: {},
+        update: { adSetId: adset.id },
       });
+      this.assertTenantOwnership(context.tenantId, ad, 'ad');
       syncedRecords++;
 
       // Mock daily spend
@@ -110,8 +135,15 @@ export class MetaConnector implements IConnector {
       today.setUTCHours(0, 0, 0, 0);
 
       await this.prisma.marketingSpend.upsert({
-        where: { adId_date: { adId: ad.id, date: today } },
+        where: {
+          tenantId_adId_date: {
+            tenantId: context.tenantId,
+            adId: ad.id,
+            date: today,
+          },
+        },
         create: {
+          tenantId: context.tenantId,
           adId: ad.id,
           date: today,
           spend: 1500,
@@ -132,6 +164,16 @@ export class MetaConnector implements IConnector {
       success: true,
       syncedRecords,
     };
+  }
+
+  private assertTenantOwnership(
+    expectedTenantId: string,
+    record: { tenantId: string | null },
+    entityName: string,
+  ): void {
+    if (record.tenantId !== expectedTenantId) {
+      throw new Error(`Cross-tenant marketing ${entityName} relation rejected`);
+    }
   }
 
   verifyWebhookSignature(_payload: unknown, _signature: string, _secret?: string): boolean {

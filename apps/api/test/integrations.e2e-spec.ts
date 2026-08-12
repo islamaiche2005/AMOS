@@ -128,10 +128,10 @@ describe('IntegrationsModule (e2e)', () => {
     await prisma.user.deleteMany({ where: { email: 'integration-e2e@amos.com' } });
     
     // Cleanup mock marketing data
-    await prisma.marketingSpend.deleteMany({ where: { ad: { providerEntityId: 'meta_ad_123' } } });
-    await prisma.marketingAd.deleteMany({ where: { providerEntityId: 'meta_ad_123' } });
-    await prisma.marketingAdSet.deleteMany({ where: { providerEntityId: 'meta_adset_123' } });
-    await prisma.marketingCampaign.deleteMany({ where: { providerEntityId: 'meta_camp_123' } });
+    await prisma.marketingSpend.deleteMany({ where: { tenantId } });
+    await prisma.marketingAd.deleteMany({ where: { tenantId } });
+    await prisma.marketingAdSet.deleteMany({ where: { tenantId } });
+    await prisma.marketingCampaign.deleteMany({ where: { tenantId } });
 
     await app.close();
   });
@@ -170,11 +170,11 @@ describe('IntegrationsModule (e2e)', () => {
     // Wait for the async job to finish
     await new Promise((r) => setTimeout(r, 2000));
 
-    const campaigns = await prisma.marketingCampaign.findMany({ where: { providerEntityId: 'meta_camp_123' }});
+    const campaigns = await prisma.marketingCampaign.findMany({ where: { tenantId, providerEntityId: 'meta_camp_123' }});
     expect(campaigns.length).toBe(1);
 
     const spends = await prisma.marketingSpend.findMany({ 
-      where: { ad: { providerEntityId: 'meta_ad_123' } } 
+      where: { tenantId, ad: { tenantId, providerEntityId: 'meta_ad_123' } }
     });
     expect(spends.length).toBeGreaterThan(0);
     expect(spends[0].spend.toNumber()).toBe(1500); // from mock

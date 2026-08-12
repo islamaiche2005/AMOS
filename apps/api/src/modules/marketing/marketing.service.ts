@@ -120,6 +120,7 @@ export class MarketingService {
     ] = await Promise.allSettled([
       this.prisma.marketingSpend.findMany({
         where: {
+          tenantId,
           date: { gte: startDate, lte: endDate },
         },
       }),

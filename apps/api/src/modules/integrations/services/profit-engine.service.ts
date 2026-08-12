@@ -32,10 +32,11 @@ export class ProfitEngineService {
 
       const spendRecord = await this.prisma.marketingSpend.findFirst({
         where: {
+          tenantId: order.tenantId,
           date: orderDate,
           OR: [
             { adId: order.attribution.adId },
-            { ad: { providerEntityId: order.attribution.adId } }
+            { ad: { tenantId: order.tenantId, providerEntityId: order.attribution.adId } }
           ]
         },
       });
