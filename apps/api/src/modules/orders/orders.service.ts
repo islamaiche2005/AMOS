@@ -3,7 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { QueryOrderDto } from './dto/query-order.dto';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { OrderStatus, Prisma, ShippingPricingDeliveryMode } from '@prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../audit/audit.service';
 
@@ -11,6 +11,11 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export interface OrderCreationContext {
   currency?: string;
+  shippingPricing?: {
+    commune?: string;
+    deliveryMode: ShippingPricingDeliveryMode;
+    storeShippingProviderId?: string;
+  };
 }
 
 @Injectable()
@@ -57,6 +62,10 @@ export class OrdersService {
       shippingMethodId: dto.shippingMethodId,
       wilayaId: dto.wilayaId,
       deliveryType: dto.deliveryType,
+      storeShippingPricing: context.shippingPricing ? {
+        ...context.shippingPricing,
+        currency: context.currency ?? 'DZD',
+      } : undefined,
     });
 
     const createdOrder = await this.prisma.$transaction(async (tx) => {
@@ -146,6 +155,7 @@ export class OrdersService {
           tenantId,
           storeId: dto.storeId,
           deliveryType: dto.deliveryType,
+          storeShippingProviderId: context.shippingPricing?.storeShippingProviderId,
           currency: context.currency,
           customerId: finalCustomerId,
           notes: dto.notes ? {

@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingPipeline } from './pipeline/pricing-pipeline';
-import { PricingContext, OrderItemContext } from './pipeline/pricing-context';
+import { PricingContext, OrderItemContext, StoreShippingPricingContext } from './pipeline/pricing-context';
 import { DeliveryType } from '@prisma/client';
 
 export interface CalculateTotalsPayload {
@@ -17,6 +17,7 @@ export interface CalculateTotalsPayload {
   shippingMethodId?: string;
   wilayaId?: string;
   deliveryType?: DeliveryType;
+  storeShippingPricing?: StoreShippingPricingContext;
 }
 
 @Injectable()
@@ -79,6 +80,7 @@ export class PricingService {
       shippingMethodId: payload.shippingMethodId,
       wilayaId: payload.wilayaId,
       deliveryType: payload.deliveryType,
+      storeShippingPricing: payload.storeShippingPricing,
       
       subtotal: 0,
       shippingCost: 0,

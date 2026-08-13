@@ -35,7 +35,6 @@ describe('CheckoutService', () => {
     landmark: '  Grande Poste  ',
     deliveryNotes: '  Call first  ',
     deliveryMode: AlgeriaDeliveryMode.HOME,
-    shippingMethodId: 'wilaya',
     items: [{
       productId: '22222222-2222-4222-8222-222222222222',
       productVariantId: '33333333-3333-4333-8333-333333333333',
@@ -70,10 +69,16 @@ describe('CheckoutService', () => {
         communeId: 'Alger Centre',
         address: '10 Rue Didouche',
         deliveryType: DeliveryType.HOME,
-        shippingMethodId: 'wilaya',
         notes: 'Fragile',
       }),
-      { currency: 'DZD' },
+      {
+        currency: 'DZD',
+        shippingPricing: {
+          commune: 'Alger Centre',
+          deliveryMode: 'HOME',
+          storeShippingProviderId: undefined,
+        },
+      },
     );
   });
 
@@ -126,6 +131,22 @@ describe('CheckoutService', () => {
       deliveryMode: AlgeriaDeliveryMode.STOP_DESK,
     });
     expect(ordersService.create.mock.calls[0][2].deliveryType).toBe(DeliveryType.OFFICE);
+  });
+
+  it('passes only an optional store-scoped provider identifier into server pricing context', async () => {
+    const storeShippingProviderId = '44444444-4444-4444-8444-444444444444';
+    await service.processCheckout('tenant-1', 'user-1', 'idem-provider', {
+      ...validDto(),
+      storeShippingProviderId,
+    });
+    expect(ordersService.create.mock.calls[0][3]).toEqual({
+      currency: 'DZD',
+      shippingPricing: {
+        commune: 'Alger Centre',
+        deliveryMode: 'HOME',
+        storeShippingProviderId,
+      },
+    });
   });
 
   it('rejects legacy OFFICE as checkout-domain input', async () => {
@@ -181,6 +202,8 @@ describe('CheckoutService', () => {
       total: 1,
       status: 'DELIVERED',
       codState: 'SETTLED',
+      shippingPricingRuleId: 'attacker-rule',
+      shippingMethodId: 'attacker-method',
       items: [{ ...validDto().items[0], unitPrice: 1 }],
     } as any;
     await service.processCheckout('tenant-1', 'user-1', 'idem-11', malicious);
@@ -190,6 +213,8 @@ describe('CheckoutService', () => {
     expect(canonical).not.toHaveProperty('total');
     expect(canonical).not.toHaveProperty('status');
     expect(canonical).not.toHaveProperty('codState');
+    expect(canonical).not.toHaveProperty('shippingPricingRuleId');
+    expect(canonical).not.toHaveProperty('shippingMethodId');
     expect(canonical.items[0]).not.toHaveProperty('unitPrice');
   });
 
@@ -220,7 +245,6 @@ describe('CheckoutRequestDto security boundary', () => {
     commune: 'Alger Centre',
     addressLine: '10 Rue Didouche',
     deliveryMode: 'HOME',
-    shippingMethodId: 'wilaya',
     items: [{
       productId: '22222222-2222-4222-8222-222222222222',
       productVariantId: '33333333-3333-4333-8333-333333333333',
@@ -246,11 +270,12 @@ describe('CheckoutRequestDto security boundary', () => {
     const errors = await errorsFor({
       ...plain,
       shippingAmount: 1,
+      shippingMethodId: 'attacker-method',
       total: 1,
       status: 'DELIVERED',
     });
     expect(errors.map((error) => error.property)).toEqual(
-      expect.arrayContaining(['shippingAmount', 'total', 'status']),
+      expect.arrayContaining(['shippingAmount', 'shippingMethodId', 'total', 'status']),
     );
   });
 

@@ -6,6 +6,7 @@ import Redis from 'ioredis';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AlgeriaCommercePackService } from '../algeria-commerce-pack/algeria-commerce-pack.service';
+import { ShippingPricingDeliveryMode } from '@prisma/client';
 
 @Injectable()
 export class CheckoutService {
@@ -112,7 +113,6 @@ export class CheckoutService {
       address: dto.addressLine.trim(),
       deliveryInstructions,
       deliveryType: this.algeriaCommercePack.toLegacyDeliveryType(deliveryMode),
-      shippingMethodId: dto.shippingMethodId.trim(),
       notes: dto.customerNote?.trim(),
       items: dto.items.map((item) => ({
         productId: item.productId,
@@ -126,6 +126,11 @@ export class CheckoutService {
     try {
       const order = await this.ordersService.create(tenantId, userId, canonicalOrderInput, {
         currency: this.algeriaCommercePack.getCurrencyDefault(),
+        shippingPricing: {
+          commune: dto.commune.trim(),
+          deliveryMode: deliveryMode as ShippingPricingDeliveryMode,
+          storeShippingProviderId: dto.storeShippingProviderId,
+        },
       });
       
       // 3. Cache the successful result for 24 hours

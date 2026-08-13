@@ -103,6 +103,11 @@ enum DeliveryType {
   OFFICE
 }
 
+enum ShippingPricingDeliveryMode {
+  HOME
+  STOP_DESK
+}
+
 enum DiscountType {
   FIXED
   PERCENTAGE
@@ -251,16 +256,17 @@ model PlanFeature {
 }
 
 model Wilaya {
-  id                String            @id @default(uuid())
-  code              Int               @unique
-  nameAr            String
-  nameFr            String
-  nameEn            String
-  shippingRates     ShippingRate[]
-  customerAddresses CustomerAddress[]
-  orderAddresses    OrderAddress[]
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id                   String                @id @default(uuid())
+  code                 Int                   @unique
+  nameAr               String
+  nameFr               String
+  nameEn               String
+  shippingRates        ShippingRate[]
+  shippingPricingRules ShippingPricingRule[]
+  customerAddresses    CustomerAddress[]
+  orderAddresses       OrderAddress[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
   @@map("wilayas")
 }
@@ -436,8 +442,9 @@ model StoreShippingProvider {
   isDefault   Boolean @default(false)
   settings    Json? // For non-secret configuration only. Secrets require future credentialReference.
 
-  rates  ShippingRate[]
-  orders Order[]
+  rates                ShippingRate[]
+  pricingRules         ShippingPricingRule[]
+  orders               Order[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -705,6 +712,7 @@ model Store {
   warehouses             Warehouse[]
   storeShippingProviders StoreShippingProvider[]
   shippingRates          ShippingRate[]
+  shippingPricingRules   ShippingPricingRule[]
   coupons                Coupon[]
 
   marketingPixels      MarketingPixel[]
@@ -938,9 +946,10 @@ model Product {
 
   featuredMediaId String?
   featuredMedia   Media?         @relation("ProductFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
-  productMedia    ProductMedia[]
-  images          ProductImage[]
-  orderItems      OrderItem[]
+  productMedia         ProductMedia[]
+  images               ProductImage[]
+  orderItems           OrderItem[]
+  shippingPricingRules ShippingPricingRule[]
 
   deletedAt DateTime?
   createdAt DateTime  @default(now())
@@ -985,12 +994,13 @@ model ProductVariant {
   tenantId  String
   tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
-  attributeValues VariantAttributeValue[]
-  images          ProductImage[]
-  inventory       Inventory[]
-  orderItems      OrderItem[]
-  shipmentItems   ShipmentItem[]
-  returnItems     OrderReturnItem[]
+  attributeValues     VariantAttributeValue[]
+  images              ProductImage[]
+  inventory           Inventory[]
+  orderItems          OrderItem[]
+  shipmentItems       ShipmentItem[]
+  returnItems         OrderReturnItem[]
+  shippingPricingRules ShippingPricingRule[]
 
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -1971,6 +1981,20 @@ model ShippingPricingRule {
   maxWeight         Decimal?   @db.Decimal(10, 3)
   volumetricWeight  Decimal?   @db.Decimal(10, 3)
 
+  // P1-4 provider-neutral commerce pricing dimensions.
+  // Nullable ownership fields preserve legacy tenant-only rules unchanged.
+  storeId                 String?
+  store                   Store?                       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId               String?
+  product                 Product?                     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariantId        String?
+  productVariant          ProductVariant?              @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  wilayaId                String?
+  wilayaRef               Wilaya?                      @relation(fields: [wilayaId], references: [id], onDelete: Restrict)
+  deliveryMode            ShippingPricingDeliveryMode?
+  storeShippingProviderId String?
+  storeShippingProvider   StoreShippingProvider?       @relation(fields: [storeShippingProviderId], references: [id], onDelete: Cascade)
+
   // Pricing
   basePrice     Decimal @default(0) @db.Decimal(10, 2)
   codFee        Decimal @default(0) @db.Decimal(10, 2)
@@ -1978,6 +2002,8 @@ model ShippingPricingRule {
   surcharge     Decimal @default(0) @db.Decimal(10, 2)
   fuelSurcharge Decimal @default(0) @db.Decimal(10, 2)
   remoteAreaFee Decimal @default(0) @db.Decimal(10, 2)
+  currency       String  @default("DZD")
+  isFreeShipping Boolean @default(false)
 
   calculationStrategy PricingCalculationStrategy @default(FLAT)
 
@@ -1986,6 +2012,10 @@ model ShippingPricingRule {
 
   @@index([tenantId])
   @@index([tenantId, enabled])
+  @@index([tenantId, storeId, enabled], map: "spr_scope_enabled_idx")
+  @@index([tenantId, storeId, productId, productVariantId], map: "spr_scope_product_variant_idx")
+  @@index([tenantId, storeId, wilayaId, deliveryMode], map: "spr_scope_wilaya_mode_idx")
+  @@index([tenantId, storeId, storeShippingProviderId], map: "spr_scope_provider_idx")
   @@map("shipping_pricing_rules")
 }
 

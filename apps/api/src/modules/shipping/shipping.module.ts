@@ -31,6 +31,9 @@ import { ShippingCompaniesController } from "./shipping-companies.controller";
 import { ShippingRatesService } from "./shipping-rates.service";
 import { ShippingRatesController } from "./shipping-rates.controller";
 import { OperationalStatesModule } from "../operational-states/operational-states.module";
+import { ShippingPricingEngine } from "./pricing/shipping-pricing.engine";
+import { ShippingPricingRulesService } from "./pricing/shipping-pricing-rules.service";
+import { ShippingPricingRulesController } from "./pricing/shipping-pricing-rules.controller";
 
 @Module({
   imports: [
@@ -44,7 +47,8 @@ import { OperationalStatesModule } from "../operational-states/operational-state
     ShipmentsController, 
     WebhookController,
     ShippingCompaniesController,
-    ShippingRatesController
+    ShippingRatesController,
+    ShippingPricingRulesController,
   ],
   providers: [
     FlatRateCalculator,
@@ -84,6 +88,8 @@ import { OperationalStatesModule } from "../operational-states/operational-state
     RetryEngineProcessor,
     ShippingCompaniesService,
     ShippingRatesService,
+    ShippingPricingEngine,
+    ShippingPricingRulesService,
   ],
   exports: [
     ShippingRateEngine,
@@ -92,6 +98,8 @@ import { OperationalStatesModule } from "../operational-states/operational-state
     RetryEngineService,
     ShippingCompaniesService,
     ShippingRatesService,
+    ShippingPricingEngine,
+    ShippingPricingRulesService,
   ],
 })
 export class ShippingModule {}

@@ -2,6 +2,11 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { ShippingCalculator, ShippingCalculationPayload } from './calculators/shipping-calculator.interface';
 import { FlatRateCalculator } from './calculators/flat-rate.calculator';
 import { WilayaCalculator } from './calculators/wilaya.calculator';
+import { ShippingPricingEngine } from './pricing/shipping-pricing.engine';
+import {
+  ShippingPricingResolution,
+  ShippingPricingResolutionContext,
+} from './pricing/shipping-pricing.types';
 
 @Injectable()
 export class ShippingRateEngine {
@@ -10,6 +15,7 @@ export class ShippingRateEngine {
   constructor(
     private readonly flatRateCalculator: FlatRateCalculator,
     private readonly wilayaCalculator: WilayaCalculator,
+    private readonly pricingEngine: ShippingPricingEngine,
   ) {
     this.register('flat', this.flatRateCalculator);
     this.register('wilaya', this.wilayaCalculator);
@@ -26,5 +32,11 @@ export class ShippingRateEngine {
     }
 
     return await calculator.calculate(payload);
+  }
+
+  resolveStorePricing(
+    context: ShippingPricingResolutionContext,
+  ): Promise<ShippingPricingResolution> {
+    return this.pricingEngine.resolve(context);
   }
 }

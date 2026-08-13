@@ -8,7 +8,14 @@ export interface OrderItemContext {
   finalPrice: number; // After item discounts
 }
 
-import { DeliveryType } from '@prisma/client';
+import { DeliveryType, ShippingPricingDeliveryMode } from '@prisma/client';
+
+export interface StoreShippingPricingContext {
+  commune?: string;
+  deliveryMode: ShippingPricingDeliveryMode;
+  storeShippingProviderId?: string;
+  currency: string;
+}
 
 export interface PricingContext {
   tenantId: string;
@@ -22,6 +29,7 @@ export interface PricingContext {
   shippingMethodId?: string;
   wilayaId?: string;
   deliveryType?: DeliveryType;
+  storeShippingPricing?: StoreShippingPricingContext;
   
   // Computed values
   subtotal: number;

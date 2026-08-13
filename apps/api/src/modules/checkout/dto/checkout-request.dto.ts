@@ -84,10 +84,10 @@ export class CheckoutRequestDto {
   @IsEnum(AlgeriaDeliveryMode)
   deliveryMode!: AlgeriaDeliveryMode;
 
-  @ApiProperty({ description: 'Server-supported shipping calculation method' })
-  @IsString()
-  @IsNotEmpty()
-  shippingMethodId!: string;
+  @ApiPropertyOptional({ description: 'Optional store-scoped shipping provider selection' })
+  @IsUUID()
+  @IsOptional()
+  storeShippingProviderId?: string;
 
   @ApiProperty({ type: [AlgeriaCheckoutLineDto] })
   @IsArray()

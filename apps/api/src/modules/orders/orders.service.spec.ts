@@ -3,7 +3,7 @@ import { OrdersService } from './orders.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { OrderStatus, Prisma, ShippingPricingDeliveryMode } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
@@ -117,12 +117,30 @@ describe('OrdersService', () => {
 
       const result = await service.create('tenant-1', 'user-1', {
         storeId: 'store-1',
+        wilayaId: 'wilaya-16',
         items: [{ productId: 'p1', productVariantId: 'v1', quantity: 2 }],
+      }, {
+        currency: 'DZD',
+        shippingPricing: {
+          commune: 'Alger Centre',
+          deliveryMode: ShippingPricingDeliveryMode.HOME,
+          storeShippingProviderId: 'provider-1',
+        },
       });
 
       expect(result).toBeDefined();
       expect(mockPrisma.inventory.update).not.toHaveBeenCalled();
       expect(mockPrisma.order.create).toHaveBeenCalled();
+      expect(mockPricingService.calculateOrderTotals).toHaveBeenCalledWith(expect.objectContaining({
+        tenantId: 'tenant-1', storeId: 'store-1', wilayaId: 'wilaya-16',
+        storeShippingPricing: {
+          commune: 'Alger Centre', deliveryMode: ShippingPricingDeliveryMode.HOME,
+          storeShippingProviderId: 'provider-1', currency: 'DZD',
+        },
+      }));
+      expect(mockPrisma.order.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ storeShippingProviderId: 'provider-1' }),
+      }));
     });
   });
 
