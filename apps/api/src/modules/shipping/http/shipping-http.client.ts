@@ -7,6 +7,7 @@ import {
   ShippingHttpTimeoutError,
   ShippingHttpUnauthorizedError,
 } from './shipping-http.errors';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 export interface ShippingHttpClientConfig {
   baseUrl: string;
@@ -34,32 +35,6 @@ export class ShippingHttpClient {
   constructor(config: ShippingHttpClientConfig) {
     this.config = config;
   }
-
-  private maskSecrets(data: any): any {
-    if (!data) return data;
-    if (typeof data === 'string') {
-      try {
-        data = JSON.parse(data);
-      } catch {
-        return data;
-      }
-    }
-    const masked = JSON.parse(JSON.stringify(data));
-    const secretKeys = ['token', 'key', 'password', 'authorization', 'secret', 'id'];
-    
-    const mask = (obj: any) => {
-      for (const k in obj) {
-        if (typeof obj[k] === 'object' && obj[k] !== null) {
-          mask(obj[k]);
-        } else if (secretKeys.some(sk => k.toLowerCase().includes(sk))) {
-          obj[k] = '***MASKED***';
-        }
-      }
-    };
-    mask(masked);
-    return masked;
-  }
-
 
   private buildUrl(
     path: string,
@@ -109,15 +84,11 @@ export class ShippingHttpClient {
       headers.set('Content-Type', 'application/json');
     }
 
-    const logPayload = {
-      url,
-      method,
-      headers: this.maskSecrets(Object.fromEntries(headers.entries())),
-      data: this.maskSecrets(data)
-    };
-
     if (this.config.enableRequestLogging) {
-      this.logger.log(`Request: ${method} ${url}`, logPayload);
+      this.logger.log('Shipping provider request', {
+        method,
+        providerHost: new URL(url).host,
+      });
     }
 
     const maxRetries = 3;
@@ -128,6 +99,7 @@ export class ShippingHttpClient {
       const timeoutId = setTimeout(() => controller.abort(), timeout);
 
       try {
+        const startedAt = Date.now();
         const response = await fetch(url, {
           method,
           headers,
@@ -151,9 +123,11 @@ export class ShippingHttpClient {
         }
 
         if (this.config.enableRequestLogging) {
-          this.logger.log(`Response: ${response.status} from ${url}`, {
+          this.logger.log('Shipping provider response', {
+            method,
+            providerHost: new URL(url).host,
             status: response.status,
-            data: this.maskSecrets(responseData),
+            durationMs: Date.now() - startedAt,
           });
         }
 
@@ -197,7 +171,7 @@ export class ShippingHttpClient {
             if (error.name === 'AbortError') {
               throw new ShippingHttpTimeoutError(`Request timeout after ${timeout}ms`);
             }
-            throw new ShippingHttpNetworkError(`Network/Server error: ${error.message}`);
+            throw new ShippingHttpNetworkError(`Network/Server error: ${safePersistedErrorMessage(error)}`);
           }
           attempt++;
           const backoff = Math.pow(2, attempt) * 1000;
@@ -208,7 +182,7 @@ export class ShippingHttpClient {
           if (error instanceof ShippingHttpError) {
             throw error;
           }
-          throw new ShippingHttpNetworkError(`Network error: ${error.message}`);
+          throw new ShippingHttpNetworkError(`Network error: ${safePersistedErrorMessage(error)}`);
         }
       }
     }

@@ -4,6 +4,7 @@ import { NotificationChannel } from '@prisma/client';
 import { ProviderRegistryService } from './provider-registry.service';
 import { createHmac } from 'crypto';
 import { OutboundUrlPolicyService } from '../../../common/security/outbound-url-policy.service';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 @Injectable()
 export class WebhookChannel implements INotificationChannel, OnModuleInit {
@@ -57,8 +58,9 @@ export class WebhookChannel implements INotificationChannel, OnModuleInit {
       return { success: true, providerId: `wh-${Date.now()}` };
     } catch (err) {
       const error = err as Error;
-      this.logger.error(`Outbound webhook delivery failed: ${error.message}`);
-      return { success: false, error: error.message };
+      const safeMessage = safePersistedErrorMessage(error);
+      this.logger.error(`Outbound webhook delivery failed: ${safeMessage}`);
+      return { success: false, error: safeMessage };
     }
   }
 }

@@ -30,7 +30,9 @@ export class CredentialMigrationService {
   ) {}
 
   async run(options: CredentialMigrationOptions): Promise<CredentialMigrationSummary> {
-    this.assertLocalTarget(options.databaseUrl);
+    const configuredDatasourceUrl = this.prisma.getConfiguredDatasourceUrl();
+    this.assertLocalTarget(configuredDatasourceUrl);
+    this.assertMatchingTarget(options.databaseUrl, configuredDatasourceUrl);
     if (!options.dryRun && !options.allowWrite) {
       throw new BadRequestException('Credential migration writes require explicit approval');
     }
@@ -103,16 +105,46 @@ export class CredentialMigrationService {
     return summary;
   }
 
-  private assertLocalTarget(databaseUrl: string): void {
+  private parseTarget(databaseUrl: string | undefined): URL {
+    if (!databaseUrl) {
+      throw new BadRequestException('Configured database URL is unavailable');
+    }
     let target: URL;
     try {
       target = new URL(databaseUrl);
     } catch {
       throw new BadRequestException('Invalid database URL');
     }
+    if (!['postgres:', 'postgresql:'].includes(target.protocol)) {
+      throw new BadRequestException('Invalid database URL');
+    }
+    return target;
+  }
+
+  private assertLocalTarget(databaseUrl: string | undefined): void {
+    const target = this.parseTarget(databaseUrl);
     const database = target.pathname.replace(/^\//, '');
-    if (target.hostname !== 'localhost' || (target.port || '5432') !== '5432' || database !== 'amos_dev') {
+    const schema = target.searchParams.get('schema') || 'public';
+    if (
+      target.hostname !== 'localhost' ||
+      (target.port || '5432') !== '5432' ||
+      database !== 'amos_dev' ||
+      schema !== 'public'
+    ) {
       throw new BadRequestException('Credential migration is restricted to localhost:5432/amos_dev');
+    }
+  }
+
+  private assertMatchingTarget(claimedUrl: string, configuredUrl: string | undefined): void {
+    const claimed = this.parseTarget(claimedUrl);
+    const configured = this.parseTarget(configuredUrl);
+    const sameTarget = claimed.hostname === configured.hostname &&
+      (claimed.port || '5432') === (configured.port || '5432') &&
+      claimed.pathname.replace(/^\//, '') === configured.pathname.replace(/^\//, '') &&
+      (claimed.searchParams.get('schema') || 'public') ===
+        (configured.searchParams.get('schema') || 'public');
+    if (!sameTarget) {
+      throw new BadRequestException('Database target confirmation does not match configured datasource');
     }
   }
 }

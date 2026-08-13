@@ -11,6 +11,7 @@ import {
 } from '@prisma/client';
 import { AmosEventEnvelope } from '../outbox/outbox.types';
 import { EncryptionService } from '../../common/crypto/encryption.service';
+import { containsSensitiveKey } from '../../common/security/sensitive-data-sanitizer';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export type AppScope = { tenantId: string; storeId?: string | null };
@@ -56,8 +57,16 @@ export class AppRuntimeService {
       throw new BadRequestException('App manifest must be a JSON object');
     }
     const manifestText = JSON.stringify(input.manifest);
-    if (/accessToken|refreshToken|password|secret|apiKey|privateKey/i.test(manifestText)) {
+    if (containsSensitiveKey(input.manifest) || /accessToken|refreshToken|password|secret|apiKey|privateKey|signingKey/i.test(manifestText)) {
       throw new BadRequestException('App manifest must not contain secrets');
+    }
+  }
+
+  private assertSafeConfiguration(configuration?: Record<string, unknown>): void {
+    if (configuration && containsSensitiveKey(configuration)) {
+      throw new BadRequestException(
+        'Secret-like app configuration must be stored through AppSecretReference',
+      );
     }
   }
 
@@ -129,6 +138,7 @@ export class AppRuntimeService {
     version: string,
     configuration?: Record<string, unknown>,
   ): Promise<InstallationResult> {
+    this.assertSafeConfiguration(configuration);
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.assertStore(tx, scope);
@@ -163,6 +173,7 @@ export class AppRuntimeService {
   }
 
   async configure(scope: AppScope, installationId: string, configuration: Record<string, unknown>) {
+    this.assertSafeConfiguration(configuration);
     return this.prisma.$transaction(async (tx) => {
       const current = await this.scopedInstallation(tx, scope, installationId);
       if (current.status === AppInstallationStatus.UNINSTALLED) {

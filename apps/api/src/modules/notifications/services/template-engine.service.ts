@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 @Injectable()
 export class TemplateEngineService {
@@ -27,7 +28,7 @@ export class TemplateEngineService {
       return rendered.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
     } catch (err) {
       const error = err as Error;
-      this.logger.error(`Error rendering template: ${error.message}`);
+      this.logger.error(`Error rendering template: ${safePersistedErrorMessage(error)}`);
       return template;
     }
   }

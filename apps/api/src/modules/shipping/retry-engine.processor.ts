@@ -6,6 +6,8 @@ import { ShippingManager } from './shipping.manager';
 import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
 import { ShipmentSource, ShipmentStatus } from '@prisma/client';
 import { OperationalStateTransitionsService } from '../operational-states/operational-state-transitions.service';
+import { sanitizeSensitiveData } from '../../common/security/sensitive-data-sanitizer';
+import { safePersistedErrorMessage } from '../../common/security/safe-persisted-error';
 
 @Processor('shipping-retries')
 export class RetryEngineProcessor extends WorkerHost {
@@ -52,7 +54,7 @@ export class RetryEngineProcessor extends WorkerHost {
           data: {
             status: 'COMPLETED',
             retryCount: retryRecord.retryCount + 1,
-            providerResponse: result as any,
+            providerResponse: sanitizeSensitiveData(result) as any,
           }
         });
         
@@ -103,7 +105,7 @@ export class RetryEngineProcessor extends WorkerHost {
         });
       }
     } catch (error: any) {
-      this.logger.error(`Retry failed for ${retryRecord.action}`, error.stack);
+      this.logger.error(`Retry failed for ${retryRecord.action}: ${safePersistedErrorMessage(error)}`);
       
       const newRetryCount = retryRecord.retryCount + 1;
       const status = newRetryCount >= (job.opts.attempts || 5) ? 'FAILED' : 'PENDING';
@@ -112,7 +114,7 @@ export class RetryEngineProcessor extends WorkerHost {
         where: { id: retryRecord.id },
         data: {
           retryCount: newRetryCount,
-          lastError: error.message,
+          lastError: safePersistedErrorMessage(error),
           lastHttpStatus: error.status || 500,
           status,
         }

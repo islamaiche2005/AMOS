@@ -6,6 +6,7 @@ import { NotificationsService } from './notifications.service';
 import { TemplateEngineService } from './template-engine.service';
 import { NotificationChannel } from '@prisma/client';
 import { sanitizeSensitiveData } from '../../../common/security/sensitive-data-sanitizer';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 @Injectable()
 export class EventBusService {
@@ -90,7 +91,7 @@ export class EventBusService {
       }
     } catch (err) {
       const error = err as Error;
-      this.logger.error(`Error processing event ${event.eventName}: ${error.message}`);
+      this.logger.error(`Error processing event ${event.eventName}: ${safePersistedErrorMessage(error)}`);
     }
   }
 }

@@ -14,6 +14,7 @@ import {
 } from './shipping-operation.exceptions';
 import { ShippingExecutionPipeline } from '../pipeline/shipping-execution.pipeline';
 import { ShippingPipelineContext } from '../pipeline/context/shipping-pipeline.context';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 @Injectable()
 export class ShippingOperationResolver {
@@ -82,7 +83,7 @@ export class ShippingOperationResolver {
       return {
         success: false,
         operation: context.operation,
-        error: error.message,
+        error: safePersistedErrorMessage(error),
         timestamp: new Date().toISOString(),
       };
     }

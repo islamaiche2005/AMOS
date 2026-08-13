@@ -5,6 +5,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { ProviderRegistryService } from '../channels/provider-registry.service';
 import { NotificationChannel, NotificationDeliveryStatus } from '@prisma/client';
 import { OutboundUrlPolicyService } from '../../../common/security/outbound-url-policy.service';
+import { EncryptionService } from '../../../common/crypto/encryption.service';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 @Processor('notifications')
 @Injectable()
@@ -15,6 +17,7 @@ export class NotificationProcessor extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly providerRegistry: ProviderRegistryService,
     private readonly urlPolicy: OutboundUrlPolicyService,
+    private readonly encryption: EncryptionService,
   ) {
     super();
   }
@@ -50,7 +53,7 @@ export class NotificationProcessor extends WorkerHost {
           html: '',
           text: '',
           data: {
-            secret: delivery.webhookEndpoint.secret,
+            secret: this.encryption.decrypt(delivery.webhookEndpoint.secret),
             eventPayload: delivery.event.payload,
             event: delivery.event.eventName,
           },
@@ -80,7 +83,7 @@ export class NotificationProcessor extends WorkerHost {
           where: { id: deliveryId },
           data: {
             status,
-            error: error ? error.substring(0, 255) : null,
+            error: error ? safePersistedErrorMessage(error) : null,
             attempts,
           },
         });
@@ -89,7 +92,7 @@ export class NotificationProcessor extends WorkerHost {
           where: { id: deliveryId },
           data: {
             status,
-            error: error ? error.substring(0, 255) : null,
+            error: error ? safePersistedErrorMessage(error) : null,
             attempts,
             providerId,
             sentAt: status === NotificationDeliveryStatus.SENT ? new Date() : null,
@@ -98,7 +101,7 @@ export class NotificationProcessor extends WorkerHost {
       }
     } catch(err) {
       const e = err as Error;
-      this.logger.error(`Failed to update delivery status for ${deliveryId}: ${e.message}`);
+      this.logger.error(`Failed to update delivery status for ${deliveryId}: ${safePersistedErrorMessage(e)}`);
     }
   }
 }

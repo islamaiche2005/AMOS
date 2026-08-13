@@ -73,8 +73,8 @@ export class EncryptionService {
       decrypted += decipher.final('utf8');
       
       return decrypted;
-    } catch (error) {
-      this.logger.error('Failed to decrypt data', error);
+    } catch {
+      this.logger.error('Failed to decrypt data');
       throw new Error('Decryption failed');
     }
   }

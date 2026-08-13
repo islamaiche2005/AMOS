@@ -145,4 +145,14 @@ describe('OutboxProcessor lease and retry semantics', () => {
       .mockResolvedValueOnce({ count: 0 });
     await expect(h.processor.process('event-1')).resolves.toBe(false);
   });
+
+  it('sanitizes dispatcher errors before persistence', async () => {
+    const h = harness(1, jest.fn().mockRejectedValue(
+      new Error('authorization=Bearer-token phone=0555000000'),
+    ));
+    await expect(h.processor.process('event-1')).resolves.toBe(false);
+    const lastError = h.prisma.outboxEvent.updateMany.mock.calls[1][0].data.lastError;
+    expect(lastError).not.toContain('Bearer-token');
+    expect(lastError).not.toContain('0555000000');
+  });
 });

@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { EncryptionService } from '../../../common/crypto/encryption.service';
 import { sanitizeSensitiveData } from '../../../common/security/sensitive-data-sanitizer';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -78,14 +79,14 @@ export class WebhookService {
     };
 
     const isValid = await provider.verifyWebhookSignature(context, payload, signature);
-    const safePayload = sanitizeSensitiveData(payload);
+    const safePayload = this.toSafeLogPayload(payload);
     if (!isValid) {
       await this.prisma.webhookDeliveryLog.create({
         data: {
           providerId: account.providerId,
           accountId: account.id,
-          externalEventId: payload.id || null,
-          eventType: payload.status || 'unknown',
+          externalEventId: this.safeIdentifier(payload.id),
+          eventType: this.safeIdentifier(payload.status) ?? 'unknown',
           payload: safePayload,
           signature: null,
           correlationId,
@@ -118,8 +119,8 @@ export class WebhookService {
       data: {
         providerId: account.providerId,
         accountId: account.id,
-        externalEventId: payload.id || null,
-        eventType: payload.status || 'unknown',
+        externalEventId: this.safeIdentifier(payload.id),
+        eventType: this.safeIdentifier(payload.status) ?? 'unknown',
         payload: safePayload,
         signature: null,
         correlationId,
@@ -128,5 +129,18 @@ export class WebhookService {
       },
     });
     return { processed: true, idempotent: false };
+  }
+
+  private toSafeLogPayload(payload: Record<string, any>): Prisma.InputJsonObject {
+    return sanitizeSensitiveData({
+      externalEventId: this.safeIdentifier(payload.id ?? payload.webhook_id),
+      eventType: this.safeIdentifier(payload.status ?? payload.event_type) ?? 'unknown',
+    }) as Prisma.InputJsonObject;
+  }
+
+  private safeIdentifier(value: unknown): string | null {
+    return typeof value === 'string' && value.length <= 128 && /^[A-Za-z0-9._:-]+$/.test(value)
+      ? value
+      : null;
   }
 }

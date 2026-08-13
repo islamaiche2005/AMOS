@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { InventoryDomainException } from '../../modules/inventory/domain/exceptions/inventory.exceptions';
+import { safePersistedErrorMessage } from '../security/safe-persisted-error';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -32,15 +33,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = HttpStatus.BAD_REQUEST;
       message = exception.message;
       error = 'Bad Request';
-      this.logger.error(`Domain error: ${exception.message}`, exception.stack);
+      this.logger.error(`Domain error: ${safePersistedErrorMessage(exception)}`);
     } else {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
       message = 'Internal server error';
       error = 'Internal Server Error';
-      this.logger.error(
-        `Unexpected error: ${exception instanceof Error ? exception.message : 'Unknown'}`,
-        exception instanceof Error ? exception.stack : undefined,
-      );
+      this.logger.error(`Unexpected error: ${safePersistedErrorMessage(exception)}`);
     }
 
     response.status(status).json({

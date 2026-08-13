@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GetAuditLogsDto } from './dto/get-audit-logs.dto';
 import { sanitizeSensitiveData } from '../../common/security/sensitive-data-sanitizer';
+import { safePersistedErrorMessage } from '../../common/security/safe-persisted-error';
 
 interface AuditLogData {
   tenantId: string;
@@ -53,7 +54,7 @@ export class AuditService {
           metadata: sanitizedMetadata,
           requestId: data.requestId,
           success: data.success ?? true,
-          errorMessage: data.errorMessage,
+          errorMessage: data.errorMessage ? safePersistedErrorMessage(data.errorMessage) : undefined,
           ipAddress: data.ipAddress,
           userAgent: data.userAgent,
         },
@@ -61,7 +62,9 @@ export class AuditService {
     } catch (error: any) {
       // We explicitly catch and swallow all errors here to prevent them from
       // interrupting the primary business operation. We only log it to standard error/logger.
-      this.logger.error(`Failed to create audit log for ${data.module}.${data.action} on ${data.entityType} ${data.entityId}: ${error?.message || 'Unknown error'}`);
+      this.logger.error(
+        `Failed to create audit log for ${data.module}.${data.action} on ${data.entityType} ${data.entityId}: ${safePersistedErrorMessage(error, 'Unknown error')}`,
+      );
     }
   }
 

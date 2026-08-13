@@ -130,6 +130,48 @@ describe('AppRuntimeService', () => {
     expect(h.encryption.decrypt).toHaveBeenCalledWith('v1:cipher');
   });
 
+  it('persists ordinary configuration and allows opaque secret reference identifiers', async () => {
+    const h = harness();
+    h.tx.appInstallation.findFirst.mockResolvedValue(installation());
+    const configuration = { retries: 3, region: 'dz', apiKeyReferenceId: 'secret-ref-1' };
+    await expect(h.service.configure(scope, 'installation-1', configuration)).resolves.toBeDefined();
+    expect(h.tx.appInstallation.update).toHaveBeenCalledWith({
+      where: { id: 'installation-1' },
+      data: { configuration },
+    });
+  });
+
+  it.each([
+    { nested: { private_key: 'plaintext' } },
+    { WebhookSecret: 'plaintext' },
+    { providerSecretConfig: 'plaintext' },
+    { credentials: [{ clientSecret: 'plaintext' }] },
+    { databasePassword: 'plaintext' },
+  ])('rejects recursively detected secret-like configuration before Prisma persistence', async (configuration) => {
+    const h = harness();
+    await expect(
+      h.service.install(scope, 'definition-1', '1.0.0', configuration as any),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      h.service.configure(scope, 'installation-1', configuration as any),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(h.prisma.$transaction).not.toHaveBeenCalled();
+    expect(h.tx.appInstallation.create).not.toHaveBeenCalled();
+    expect(h.tx.appInstallation.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps AppSecretReference as the only plaintext secret write boundary', async () => {
+    const h = harness();
+    h.tx.appInstallation.findFirst.mockResolvedValue(installation());
+    await h.service.setSecret(scope, 'installation-1', 'signingKey', 'plain-signing-key');
+    expect(h.encryption.encrypt).toHaveBeenCalledWith('plain-signing-key');
+    expect(h.tx.appSecretReference.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ encryptedValue: 'v1:cipher' }),
+    }));
+    expect(JSON.stringify(h.tx.appInstallation.create.mock.calls)).not.toContain('plain-signing-key');
+    expect(JSON.stringify(h.tx.appInstallation.update.mock.calls)).not.toContain('plain-signing-key');
+  });
+
   it('resolves only enabled, subscribed, tenant/store-eligible installations', async () => {
     const h = harness();
     h.prisma.appInstallation.findMany = jest.fn().mockResolvedValue([{ id: 'installation-1', tenantId: 'tenant-1', storeId: null }]);

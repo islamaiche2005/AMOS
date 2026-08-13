@@ -4,8 +4,9 @@ import { CredentialValueClassification as C } from './credential-crypto.service'
 describe('CredentialMigrationService', () => {
   const localUrl = 'postgresql://user:password@localhost:5432/amos_dev?schema=public';
 
-  function harness(rows: any[]) {
+  function harness(rows: any[], actualDatasource: string | null = localUrl) {
     const prisma: any = {
+      getConfiguredDatasourceUrl: jest.fn().mockReturnValue(actualDatasource ?? undefined),
       integrationCredential: {
         findMany: jest.fn().mockResolvedValueOnce(rows).mockResolvedValueOnce([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -26,6 +27,55 @@ describe('CredentialMigrationService', () => {
     expect(h.prisma.integrationCredential.updateMany).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain('legacy-secret');
   });
+
+  it('accepts the authoritative local Prisma datasource', async () => {
+    const h = harness([]);
+    await expect(h.service.run({ databaseUrl: localUrl, dryRun: true })).resolves.toMatchObject({ rowsScanned: 0 });
+    expect(h.prisma.getConfiguredDatasourceUrl).toHaveBeenCalled();
+  });
+
+  it('rejects a remote authoritative Prisma datasource even when the caller claims local', async () => {
+    const h = harness([], 'postgresql://user:password@db.example.com:5432/amos_dev');
+    await expect(h.service.run({ databaseUrl: localUrl, dryRun: true })).rejects.toThrow(
+      'Credential migration is restricted to localhost:5432/amos_dev',
+    );
+    expect(h.prisma.integrationCredential.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-public authoritative local schema', async () => {
+    const h = harness([], 'postgresql://user:password@localhost:5432/amos_dev?schema=other');
+    await expect(h.service.run({ databaseUrl: localUrl, dryRun: true })).rejects.toThrow(
+      'Credential migration is restricted to localhost:5432/amos_dev',
+    );
+    expect(h.prisma.integrationCredential.findMany).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when claimed and configured database targets differ', async () => {
+    const h = harness([]);
+    await expect(h.service.run({
+      databaseUrl: 'postgresql://user:password@localhost:5432/not_amos_dev',
+      dryRun: true,
+    })).rejects.toThrow('Database target confirmation does not match configured datasource');
+    expect(h.prisma.integrationCredential.findMany).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when claimed and configured schemas differ', async () => {
+    const h = harness([]);
+    await expect(h.service.run({
+      databaseUrl: 'postgresql://user:password@localhost:5432/amos_dev?schema=other',
+      dryRun: true,
+    })).rejects.toThrow('Database target confirmation does not match configured datasource');
+    expect(h.prisma.integrationCredential.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([null, 'not-a-url', 'mysql://localhost:5432/amos_dev'])(
+    'rejects missing or malformed configured datasource %p',
+    async (actualDatasource) => {
+      const h = harness([], actualDatasource as any);
+      await expect(h.service.run({ databaseUrl: localUrl, dryRun: true })).rejects.toBeInstanceOf(Error);
+      expect(h.prisma.integrationCredential.findMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('classifies malformed ciphertext safely and skips it', async () => {
     const h = harness([{ id: '1', tenantId: 't1', accessToken: 'v1:bad', refreshToken: null }]);

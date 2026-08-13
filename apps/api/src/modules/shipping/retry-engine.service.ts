@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sanitizeSensitiveData } from '../../common/security/sensitive-data-sanitizer';
+import { safePersistedErrorMessage } from '../../common/security/safe-persisted-error';
 
 @Injectable()
 export class RetryEngineService {
@@ -21,9 +23,9 @@ export class RetryEngineService {
         entityType,
         entityId,
         action,
-        payload,
+        payload: sanitizeSensitiveData(payload),
         nextRetryAt: new Date(Date.now() + 5 * 60000), // First retry in 5 minutes
-        lastError: error.message,
+        lastError: safePersistedErrorMessage(error),
         correlationId,
       }
     });

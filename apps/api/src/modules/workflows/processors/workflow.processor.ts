@@ -8,6 +8,8 @@ import { ActionEngineService } from '../services/action-engine.service';
 import { WorkflowExecutionContext, WorkflowDAG } from '../interfaces/workflow.interface';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { sanitizeSensitiveData } from '../../../common/security/sensitive-data-sanitizer';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 @Processor('workflows')
 export class WorkflowProcessor extends WorkerHost {
@@ -36,8 +38,8 @@ export class WorkflowProcessor extends WorkerHost {
           workflowId,
           versionId,
           status: WorkflowExecutionStatus.RUNNING,
-          context: payload,
-          state: state,
+          context: sanitizeSensitiveData(payload),
+          state: sanitizeSensitiveData(state),
           startedAt: new Date(),
         }
       });
@@ -164,14 +166,14 @@ export class WorkflowProcessor extends WorkerHost {
               ...job.data,
               executionId,
               currentNodeId: nextId,
-              state: context.state,
+              state: sanitizeSensitiveData(context.state),
             }, { delay: delayMs });
           }
           
           // Update execution to PAUSED
           await this.prisma.workflowExecution.update({
             where: { id: executionId },
-            data: { status: WorkflowExecutionStatus.PAUSED, state: context.state }
+            data: { status: WorkflowExecutionStatus.PAUSED, state: sanitizeSensitiveData(context.state) }
           });
           
           return; // Exit current job!
@@ -187,7 +189,7 @@ export class WorkflowProcessor extends WorkerHost {
         }
       } catch (err: any) {
         stepStatus = WorkflowExecutionStatus.FAILED;
-        stepError = err.message || 'Unknown error';
+        stepError = safePersistedErrorMessage(err, 'Unknown error');
         
         const actionEntity = actions.find(a => a.id === node.entityId);
         if (actionEntity && !actionEntity.continueOnError) {
@@ -224,7 +226,7 @@ export class WorkflowProcessor extends WorkerHost {
           nodeId: node.id,
           type: node.type,
           status: stepStatus,
-          output: stepOutput,
+          output: sanitizeSensitiveData(stepOutput),
           error: stepError,
           startedAt: stepStart,
           completedAt: new Date(),
@@ -240,7 +242,7 @@ export class WorkflowProcessor extends WorkerHost {
     // If we finished processing all nodes and didn't PAUSE
     await this.prisma.workflowExecution.update({
       where: { id: executionId },
-      data: { status: WorkflowExecutionStatus.COMPLETED, state: context.state, completedAt: new Date() }
+      data: { status: WorkflowExecutionStatus.COMPLETED, state: sanitizeSensitiveData(context.state), completedAt: new Date() }
     });
 
     return { status: 'COMPLETED', executionId };

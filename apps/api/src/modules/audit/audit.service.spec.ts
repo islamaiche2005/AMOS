@@ -114,5 +114,17 @@ describe('AuditService', () => {
       // Handled silently
       expect(prisma.auditLog.create).toHaveBeenCalled();
     });
+
+    it('sanitizes persisted error messages', async () => {
+      (prisma.auditLog.create as jest.Mock).mockResolvedValue({ id: 'log-3' });
+      await service.logAction({
+        tenantId: 'tenant-1', module: 'Shipping', action: 'provider.failed',
+        entityType: 'Shipment', entityId: 'shipment-1',
+        errorMessage: 'authorization=Bearer-token phone=0555000000',
+      });
+      const errorMessage = (prisma.auditLog.create as jest.Mock).mock.calls[0][0].data.errorMessage;
+      expect(errorMessage).not.toContain('Bearer-token');
+      expect(errorMessage).not.toContain('0555000000');
+    });
   });
 });

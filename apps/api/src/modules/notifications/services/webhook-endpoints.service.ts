@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { User, WebhookEndpoint } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { OutboundUrlPolicyService } from '../../../common/security/outbound-url-policy.service';
+import { EncryptionService } from '../../../common/crypto/encryption.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
 import { CreateWebhookDto, UpdateWebhookDto } from '../dto/webhook.dto';
@@ -14,6 +15,7 @@ export class WebhookEndpointsService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly urlPolicy: OutboundUrlPolicyService,
+    private readonly encryption: EncryptionService,
   ) {}
 
   async create(tenantId: string, dto: CreateWebhookDto, currentUser: User): Promise<SafeWebhookEndpoint> {
@@ -22,7 +24,7 @@ export class WebhookEndpointsService {
         tenantId,
         url: this.urlPolicy.assertSafe(dto.url),
         description: dto.description,
-        secret: dto.secret || randomBytes(24).toString('hex'),
+        secret: this.encryption.encrypt(dto.secret || randomBytes(24).toString('hex')),
         events: dto.events,
         isActive: dto.isActive ?? true,
       },
@@ -59,7 +61,7 @@ export class WebhookEndpointsService {
       data: {
         url: dto.url ? this.urlPolicy.assertSafe(dto.url) : undefined,
         description: dto.description,
-        secret: dto.secret,
+        secret: dto.secret === undefined ? undefined : this.encryption.encrypt(dto.secret),
         events: dto.events,
         isActive: dto.isActive,
       },

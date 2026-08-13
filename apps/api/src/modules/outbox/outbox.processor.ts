@@ -6,6 +6,7 @@ import {
   OUTBOX_DISPATCHER,
   OutboxDispatcher,
 } from "./outbox.types";
+import { safePersistedErrorMessage } from "../../common/security/safe-persisted-error";
 
 @Injectable()
 export class OutboxProcessor {
@@ -107,7 +108,7 @@ export class OutboxProcessor {
             ? OutboxEventStatus.DEAD_LETTER
             : OutboxEventStatus.PENDING,
           availableAt: dead ? undefined : new Date(Date.now() + delay),
-          lastError: error?.message ?? "Unknown delivery error",
+          lastError: safePersistedErrorMessage(error, "Unknown delivery error"),
         },
       });
       this.logger.warn(`Outbox event ${event.id} delivery failed`);

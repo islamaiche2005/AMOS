@@ -4,6 +4,7 @@ import { Logger } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import { JobEnvelope } from '../types/job-envelope.interface';
 import { ContextService } from '../../context/context.service';
+import { safePersistedErrorMessage } from '../../security/safe-persisted-error';
 
 
 export abstract class BaseProcessor<T> extends WorkerHost {
@@ -58,10 +59,9 @@ export abstract class BaseProcessor<T> extends WorkerHost {
 
   @OnWorkerEvent('failed')
   protected onFailed(job: Job<JobEnvelope<T>> | undefined, error: Error, _prev: string): void {
-    const message = error instanceof Error ? error.message : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
+    const message = safePersistedErrorMessage(error);
     const durationMs = job && job.finishedOn && job.processedOn ? job.finishedOn - job.processedOn : 'N/A';
-    this.logger.error(`${this.getTracePrefix(job)} Job failed: ${message}. Duration: ${durationMs}ms`, stack);
+    this.logger.error(`${this.getTracePrefix(job)} Job failed: ${message}. Duration: ${durationMs}ms`);
   }
 
   @OnWorkerEvent('stalled')

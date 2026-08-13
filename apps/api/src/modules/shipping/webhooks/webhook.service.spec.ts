@@ -5,7 +5,7 @@ describe('Shipping WebhookService security', () => {
   function harness(validSignature = false) {
     const account = {
       id: 'account-1', tenantId: 'tenant-1', providerId: 'provider-db-1', enabled: true,
-      apiCredentials: JSON.stringify({ apiKey: 'key' }), provider: { id: 'provider-db-1', code: 'MAYSTRO' },
+      apiCredentials: 'v1:encrypted-courier-credentials', provider: { id: 'provider-db-1', code: 'MAYSTRO' },
     };
     const prisma: any = {
       courierAccount: { findFirst: jest.fn().mockResolvedValue(account) },
@@ -15,8 +15,8 @@ describe('Shipping WebhookService security', () => {
     const provider: any = { verifyWebhookSignature: jest.fn().mockResolvedValue(validSignature) };
     const registry: any = { getProvider: jest.fn().mockReturnValue(provider) };
     const shipments: any = { syncShipmentStatus: jest.fn().mockResolvedValue(undefined) };
-    const encryption: any = { decrypt: jest.fn((value: string) => value) };
-    return { service: new WebhookService(prisma, registry, shipments, encryption), prisma, provider, shipments };
+    const encryption: any = { decrypt: jest.fn(() => JSON.stringify({ apiKey: 'key' })) };
+    return { service: new WebhookService(prisma, registry, shipments, encryption), prisma, provider, shipments, encryption };
   }
 
   it('fails closed when the exact account or signature cannot be resolved', async () => {
@@ -24,6 +24,49 @@ describe('Shipping WebhookService security', () => {
     await expect(h.service.processWebhook('MAYSTRO', '', {}, 'sig')).rejects.toBeInstanceOf(BadRequestException);
     h.prisma.courierAccount.findFirst.mockResolvedValue(null);
     await expect(h.service.processWebhook('MAYSTRO', 'unknown', {}, 'sig')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('decrypts courier credentials only at provider-use and fails closed for malformed encrypted storage', async () => {
+    const h = harness(true);
+    await h.service.processWebhook('MAYSTRO', 'account-1', { id: 'event-1' }, 'valid');
+    expect(h.encryption.decrypt).toHaveBeenCalledWith('v1:encrypted-courier-credentials');
+    expect(JSON.stringify(h.prisma.webhookDeliveryLog.create.mock.calls)).not.toContain('key');
+
+    const malformed = harness(true);
+    malformed.encryption.decrypt.mockImplementation(() => { throw new Error('Decryption failed'); });
+    await expect(
+      malformed.service.processWebhook('MAYSTRO', 'account-1', { id: 'event-1' }, 'valid'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(malformed.provider.verifyWebhookSignature).not.toHaveBeenCalled();
+  });
+
+  it('persists only an allowlisted webhook log shape without customer PII or credentials', async () => {
+    const h = harness(true);
+    await h.service.processWebhook('MAYSTRO', 'account-1', {
+      id: 'event-1', status: 'delivered', tracking_number: 'TRACK-1',
+      customer: { name: 'Sensitive Name', phone: '0555000000', address: 'Sensitive Street' },
+      authorization: 'Bearer sensitive-token',
+    }, 'valid');
+    const persisted = h.prisma.webhookDeliveryLog.create.mock.calls.at(-1)[0].data.payload;
+    expect(persisted).toEqual({ externalEventId: 'event-1', eventType: 'delivered' });
+    expect(JSON.stringify(persisted)).not.toContain('TRACK-1');
+    expect(JSON.stringify(persisted)).not.toContain('Sensitive Name');
+    expect(JSON.stringify(persisted)).not.toContain('0555000000');
+    expect(JSON.stringify(persisted)).not.toContain('Sensitive Street');
+    expect(JSON.stringify(persisted)).not.toContain('sensitive-token');
+  });
+
+  it('rejects untrusted webhook identifiers from persisted indexed fields', async () => {
+    const h = harness(true);
+    await h.service.processWebhook('MAYSTRO', 'account-1', {
+      id: 'phone=0555000000 customer_name=Sensitive Name',
+      status: 'address=Sensitive Street',
+    }, 'valid');
+    const data = h.prisma.webhookDeliveryLog.create.mock.calls.at(-1)[0].data;
+    expect(data.externalEventId).toBeNull();
+    expect(data.eventType).toBe('unknown');
+    expect(JSON.stringify(data.payload)).not.toContain('0555000000');
+    expect(JSON.stringify(data.payload)).not.toContain('Sensitive');
   });
 
   it('rejects invalid signatures and never persists the signature value', async () => {

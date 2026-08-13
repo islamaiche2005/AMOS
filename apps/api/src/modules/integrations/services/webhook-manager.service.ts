@@ -1,5 +1,6 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConnectorRegistry } from '../registries/connector.registry';
+import { safePersistedErrorMessage } from '../../../common/security/safe-persisted-error';
 
 @Injectable()
 export class WebhookManager {
@@ -32,7 +33,7 @@ export class WebhookManager {
     // For now, we await it directly or fire-and-forget
     setImmediate(() => {
       connector.handleWebhook(payload).catch((err) => {
-        this.logger.error(`Error processing webhook for ${provider}: ${err.message}`, err.stack);
+        this.logger.error(`Error processing webhook for ${provider}: ${safePersistedErrorMessage(err)}`);
       });
     });
   }
