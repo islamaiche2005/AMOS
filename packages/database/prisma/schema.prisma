@@ -571,6 +571,7 @@ model Tenant {
   confirmations        OrderConfirmation[]
   confirmationAttempts ConfirmationAttempt[]
   fulfillments         OrderFulfillment[]
+  fulfillmentItems     FulfillmentItem[]
   returns              OrderReturn[]
   codSettlements       CodSettlement[]
   outboxEvents         OutboxEvent[]
@@ -719,6 +720,7 @@ model Store {
   confirmations        OrderConfirmation[]
   confirmationAttempts ConfirmationAttempt[]
   fulfillments         OrderFulfillment[]
+  fulfillmentItems     FulfillmentItem[]
   returns              OrderReturn[]
   codSettlements       CodSettlement[]
   outboxEvents         OutboxEvent[]
@@ -1269,8 +1271,9 @@ model OrderItem {
   totalPrice  Decimal  @db.Decimal(10, 2)
   currency    String   @default("DZD")
 
-  shipmentItems ShipmentItem[]
-  returnItems   OrderReturnItem[]
+  shipmentItems    ShipmentItem[]
+  returnItems      OrderReturnItem[]
+  fulfillmentItems FulfillmentItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1517,9 +1520,10 @@ model Inventory {
   lastMovementAt DateTime?
   lastCountAt    DateTime?
 
-  movements    InventoryMovement[]
-  reservations InventoryReservation[]
-  adjustments  InventoryAdjustment[]
+  movements        InventoryMovement[]
+  reservations     InventoryReservation[]
+  adjustments      InventoryAdjustment[]
+  fulfillmentItems FulfillmentItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1645,6 +1649,8 @@ model InventoryReservation {
 
   actorId String?
   actor   TenantMembership? @relation("ReservationCreator", fields: [actorId], references: [id])
+
+  fulfillmentItem FulfillmentItem?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3801,9 +3807,53 @@ model OrderFulfillment {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
+  items FulfillmentItem[]
+
   @@index([tenantId, storeId, status])
   @@index([warehouseId, status])
   @@map("order_fulfillments")
+}
+
+model FulfillmentItem {
+  id String @id @default(uuid())
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  fulfillmentId String
+  fulfillment   OrderFulfillment @relation(fields: [fulfillmentId], references: [id], onDelete: Cascade)
+
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  inventoryId String?
+  inventory   Inventory? @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+
+  inventoryReservationId String?               @unique
+  inventoryReservation   InventoryReservation? @relation(fields: [inventoryReservationId], references: [id], onDelete: Restrict)
+
+  pickedQuantity   Int @default(0)
+  packedQuantity   Int @default(0)
+  shortageQuantity Int @default(0)
+
+  shortageReason  String?
+  operationalNote String?
+
+  pickedAt           DateTime?
+  packedAt           DateTime?
+  shortageReportedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([fulfillmentId, orderItemId])
+  @@index([tenantId, storeId, fulfillmentId])
+  @@index([fulfillmentId, shortageQuantity])
+  @@index([inventoryId])
+  @@map("fulfillment_items")
 }
 
 model OrderReturn {

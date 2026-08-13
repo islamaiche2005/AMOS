@@ -63,6 +63,7 @@ import { OutboxModule } from './modules/outbox/outbox.module';
 import { AppRuntimeModule } from './modules/app-runtime/app-runtime.module';
 import { AlgeriaCommercePackModule } from './modules/algeria-commerce-pack/algeria-commerce-pack.module';
 import { ConfirmationCenterModule } from './modules/confirmation-center/confirmation-center.module';
+import { FulfillmentCenterModule } from './modules/fulfillment-center/fulfillment-center.module';
 
 @Module({
   imports: [
@@ -125,6 +126,7 @@ import { ConfirmationCenterModule } from './modules/confirmation-center/confirma
     AppRuntimeModule,
     AlgeriaCommercePackModule,
     ConfirmationCenterModule,
+    FulfillmentCenterModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,

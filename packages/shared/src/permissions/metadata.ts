@@ -28,6 +28,14 @@ export const PermissionsMetadata: Record<PermissionType, PermissionMetadata> = {
   [Permissions.CONFIRMATION_TRANSITION]: { id: Permissions.CONFIRMATION_TRANSITION, name: 'Transition Confirmation', module: 'Confirmation Center', description: 'Apply canonical confirmation transitions' },
   [Permissions.CONFIRMATION_ASSIGN]: { id: Permissions.CONFIRMATION_ASSIGN, name: 'Assign Confirmation Work', module: 'Confirmation Center', description: 'Assign confirmation work to eligible users' },
 
+  // Fulfillment Center
+  [Permissions.FULFILLMENT_QUEUE_READ]: { id: Permissions.FULFILLMENT_QUEUE_READ, name: 'View Fulfillment Queue', module: 'Fulfillment Center', description: 'View bounded fulfillment work' },
+  [Permissions.FULFILLMENT_DETAIL_READ]: { id: Permissions.FULFILLMENT_DETAIL_READ, name: 'View Fulfillment Detail', module: 'Fulfillment Center', description: 'View fulfillment item and reservation evidence' },
+  [Permissions.FULFILLMENT_PICK]: { id: Permissions.FULFILLMENT_PICK, name: 'Pick Fulfillment Items', module: 'Fulfillment Center', description: 'Record absolute picked quantities' },
+  [Permissions.FULFILLMENT_PACK]: { id: Permissions.FULFILLMENT_PACK, name: 'Pack Fulfillment Items', module: 'Fulfillment Center', description: 'Record absolute packed quantities' },
+  [Permissions.FULFILLMENT_SHORTAGE]: { id: Permissions.FULFILLMENT_SHORTAGE, name: 'Report Fulfillment Shortage', module: 'Fulfillment Center', description: 'Report or clear item-level shortages' },
+  [Permissions.FULFILLMENT_TRANSITION]: { id: Permissions.FULFILLMENT_TRANSITION, name: 'Transition Fulfillment', module: 'Fulfillment Center', description: 'Apply canonical fulfillment transitions and shipment handoff' },
+
   // Inventory & Warehouses
   [Permissions.INVENTORY_READ]: { id: Permissions.INVENTORY_READ, name: 'Read Inventory', module: 'Inventory', description: 'View inventory and warehouses' },
   [Permissions.INVENTORY_MANAGE]: { id: Permissions.INVENTORY_MANAGE, name: 'Manage Inventory', module: 'Inventory', description: 'Manage inventory and warehouses' },

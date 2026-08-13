@@ -19,6 +19,14 @@ export const Permissions = {
   CONFIRMATION_TRANSITION: 'confirmation.transition',
   CONFIRMATION_ASSIGN: 'confirmation.assign',
 
+  // Fulfillment Center
+  FULFILLMENT_QUEUE_READ: 'fulfillment.queue.read',
+  FULFILLMENT_DETAIL_READ: 'fulfillment.detail.read',
+  FULFILLMENT_PICK: 'fulfillment.pick',
+  FULFILLMENT_PACK: 'fulfillment.pack',
+  FULFILLMENT_SHORTAGE: 'fulfillment.shortage',
+  FULFILLMENT_TRANSITION: 'fulfillment.transition',
+
   // Inventory & Warehouses
   INVENTORY_READ: 'inventory.read',
   INVENTORY_MANAGE: 'inventory.manage',

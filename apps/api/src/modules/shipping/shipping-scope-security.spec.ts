@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { FulfillmentStatus } from '@prisma/client';
 import { ShipmentsService } from './shipments.service';
 import { ShippingCompaniesService } from './shipping-companies.service';
 
@@ -77,6 +78,13 @@ describe('Shipping scope security', () => {
         communeId: '1601',
       },
       items: [],
+      fulfillment: {
+        id: 'fulfillment-a',
+        tenantId: 'tenant-a',
+        storeId: 'store-a',
+        warehouseId: 'warehouse-b',
+        status: FulfillmentStatus.READY,
+      },
     };
 
     beforeEach(() => {
@@ -126,11 +134,39 @@ describe('Shipping scope security', () => {
     });
 
     it('fails closed when the scoped order has no warehouse assignment', async () => {
-      prisma.order.findUnique.mockResolvedValue({ ...order, warehouseId: null });
+      prisma.order.findUnique.mockResolvedValue({
+        ...order,
+        warehouseId: null,
+        fulfillment: { ...order.fulfillment, warehouseId: null },
+      });
       await expect(
         service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.warehouse.findFirst).not.toHaveBeenCalled();
+      expect(prisma.shipmentProvider.upsert).not.toHaveBeenCalled();
+    });
+
+    it('rejects shipment creation before canonical fulfillment READY', async () => {
+      prisma.order.findUnique.mockResolvedValue({
+        ...order,
+        fulfillment: { ...order.fulfillment, status: FulfillmentStatus.PACKED },
+      });
+      await expect(
+        service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.shipment.findFirst).not.toHaveBeenCalled();
+      expect(prisma.shipmentProvider.upsert).not.toHaveBeenCalled();
+    });
+
+    it('rejects fulfillment warehouse mismatch before provider or shipment writes', async () => {
+      prisma.order.findUnique.mockResolvedValue({
+        ...order,
+        fulfillment: { ...order.fulfillment, warehouseId: 'warehouse-foreign' },
+      });
+      await expect(
+        service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.shipment.findFirst).not.toHaveBeenCalled();
       expect(prisma.shipmentProvider.upsert).not.toHaveBeenCalled();
     });
 

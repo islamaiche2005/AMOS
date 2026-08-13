@@ -4,7 +4,7 @@ import { ShippingManager } from './shipping.manager';
 import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
 import { AuditService } from '../audit/audit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ShipmentSource, ShipmentStatus } from '@prisma/client';
+import { FulfillmentStatus, ShipmentSource, ShipmentStatus } from '@prisma/client';
 import { OperationalStateTransitionsService } from '../operational-states/operational-state-transitions.service';
 
 @Injectable()
@@ -55,6 +55,7 @@ export class ShipmentsService {
       include: {
         address: true,
         items: true,
+        fulfillment: true,
       }
     });
 
@@ -64,6 +65,18 @@ export class ShipmentsService {
 
     if (!order.address) {
       throw new BadRequestException('Order does not have a shipping address');
+    }
+
+    if (!order.fulfillment || order.fulfillment.status !== FulfillmentStatus.READY) {
+      throw new BadRequestException('Order fulfillment must be READY before shipment creation');
+    }
+    if (
+      order.fulfillment.tenantId !== tenantId ||
+      order.fulfillment.storeId !== order.storeId ||
+      !order.warehouseId ||
+      order.fulfillment.warehouseId !== order.warehouseId
+    ) {
+      throw new BadRequestException('Fulfillment scope or warehouse does not match the order');
     }
 
     // Check if order already has an active shipment
