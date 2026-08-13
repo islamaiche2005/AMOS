@@ -61,6 +61,7 @@ import { MarketingModule } from './modules/marketing/marketing.module';
 import { OperationalStatesModule } from './modules/operational-states/operational-states.module';
 import { OutboxModule } from './modules/outbox/outbox.module';
 import { AppRuntimeModule } from './modules/app-runtime/app-runtime.module';
+import { AlgeriaCommercePackModule } from './modules/algeria-commerce-pack/algeria-commerce-pack.module';
 
 @Module({
   imports: [
@@ -121,6 +122,7 @@ import { AppRuntimeModule } from './modules/app-runtime/app-runtime.module';
     OperationalStatesModule,
     OutboxModule,
     AppRuntimeModule,
+    AlgeriaCommercePackModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,
