@@ -21,6 +21,13 @@ export const PermissionsMetadata: Record<PermissionType, PermissionMetadata> = {
   [Permissions.ORDERS_DELETE]: { id: Permissions.ORDERS_DELETE, name: 'Delete Orders', module: 'Orders', description: 'Delete orders' },
   [Permissions.ORDERS_EXPORT]: { id: Permissions.ORDERS_EXPORT, name: 'Export Orders', module: 'Orders', description: 'Export orders data' },
 
+  // Confirmation Center
+  [Permissions.CONFIRMATION_QUEUE_READ]: { id: Permissions.CONFIRMATION_QUEUE_READ, name: 'View Confirmation Queue', module: 'Confirmation Center', description: 'View paginated confirmation work' },
+  [Permissions.CONFIRMATION_DETAIL_READ]: { id: Permissions.CONFIRMATION_DETAIL_READ, name: 'View Confirmation Detail', module: 'Confirmation Center', description: 'View a confirmation work item' },
+  [Permissions.CONFIRMATION_ATTEMPT_CREATE]: { id: Permissions.CONFIRMATION_ATTEMPT_CREATE, name: 'Record Confirmation Attempts', module: 'Confirmation Center', description: 'Record attempts and operational notes' },
+  [Permissions.CONFIRMATION_TRANSITION]: { id: Permissions.CONFIRMATION_TRANSITION, name: 'Transition Confirmation', module: 'Confirmation Center', description: 'Apply canonical confirmation transitions' },
+  [Permissions.CONFIRMATION_ASSIGN]: { id: Permissions.CONFIRMATION_ASSIGN, name: 'Assign Confirmation Work', module: 'Confirmation Center', description: 'Assign confirmation work to eligible users' },
+
   // Inventory & Warehouses
   [Permissions.INVENTORY_READ]: { id: Permissions.INVENTORY_READ, name: 'Read Inventory', module: 'Inventory', description: 'View inventory and warehouses' },
   [Permissions.INVENTORY_MANAGE]: { id: Permissions.INVENTORY_MANAGE, name: 'Manage Inventory', module: 'Inventory', description: 'Manage inventory and warehouses' },

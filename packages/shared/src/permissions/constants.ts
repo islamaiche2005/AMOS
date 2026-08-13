@@ -12,6 +12,13 @@ export const Permissions = {
   ORDERS_DELETE: 'orders.delete',
   ORDERS_EXPORT: 'orders.export',
 
+  // Confirmation Center
+  CONFIRMATION_QUEUE_READ: 'confirmation.queue.read',
+  CONFIRMATION_DETAIL_READ: 'confirmation.detail.read',
+  CONFIRMATION_ATTEMPT_CREATE: 'confirmation.attempt.create',
+  CONFIRMATION_TRANSITION: 'confirmation.transition',
+  CONFIRMATION_ASSIGN: 'confirmation.assign',
+
   // Inventory & Warehouses
   INVENTORY_READ: 'inventory.read',
   INVENTORY_MANAGE: 'inventory.manage',
