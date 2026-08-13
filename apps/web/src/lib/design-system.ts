@@ -1,23 +1,27 @@
 import {
-  Package,
-  Boxes,
-  ShoppingCart,
-  Truck,
-  Users,
-  CreditCard,
+  Blocks,
+  Bot,
+  Box,
+  ChartNoAxesCombined,
+  CircleDollarSign,
+  LayoutDashboard,
   Megaphone,
+  PackageCheck,
+  PhoneCall,
   Settings,
-  Puzzle,
-  LineChart,
-  Bot
+  ShoppingBag,
+  Truck,
+  UserRound,
+  UsersRound,
 } from 'lucide-react';
 
 export const DESIGN_SYSTEM = {
   layout: {
-    sidebarWidth: '256px',
-    topNavHeight: '64px',
-    contentPadding: 'p-6 md:p-8',
-    containerMaxWidth: 'max-w-7xl',
+    sidebarWidth: '272px',
+    sidebarCollapsedWidth: '80px',
+    topNavHeight: '68px',
+    contentPadding: 'p-4 md:p-6',
+    containerMaxWidth: 'max-w-[1600px]',
   },
   spacing: {
     sectionGap: 'gap-6',
@@ -43,33 +47,39 @@ export const DESIGN_SYSTEM = {
 } as const;
 
 export const ROUTE_ICONS = {
-  Dashboard: LineChart,
-  Products: Package,
-  Inventory: Boxes,
-  Orders: ShoppingCart,
+  Dashboard: LayoutDashboard,
+  Orders: ShoppingBag,
+  Confirmation: PhoneCall,
+  Fulfillment: PackageCheck,
   Shipping: Truck,
-  Customers: Users,
-  Finance: CreditCard,
+  Products: Box,
+  Customers: UserRound,
+  Finance: CircleDollarSign,
   Marketing: Megaphone,
-  Users: Users, // Can use a different icon if needed
-  Settings: Settings,
-  Plugins: Puzzle,
-  Analytics: LineChart,
+  Analytics: ChartNoAxesCombined,
+  Users: UsersRound,
+  Plugins: Blocks,
   AI: Bot,
+  Settings,
 } as const;
 
 export const NAVIGATION_LINKS = [
-  { name: 'Dashboard', href: '/dashboard', icon: ROUTE_ICONS.Dashboard },
-  { name: 'Products', href: '/dashboard/products', icon: ROUTE_ICONS.Products },
-  { name: 'Inventory', href: '/dashboard/inventory', icon: ROUTE_ICONS.Inventory },
-  { name: 'Orders', href: '/dashboard/orders', icon: ROUTE_ICONS.Orders },
-  { name: 'Shipping', href: '/dashboard/shipping', icon: ROUTE_ICONS.Shipping },
-  { name: 'Customers', href: '/dashboard/customers', icon: ROUTE_ICONS.Customers },
-  { name: 'Finance', href: '/dashboard/finance', icon: ROUTE_ICONS.Finance },
-  { name: 'Marketing', href: '/dashboard/marketing', icon: ROUTE_ICONS.Marketing },
-  { name: 'Users', href: '/dashboard/users', icon: ROUTE_ICONS.Users },
-  { name: 'Settings', href: '/dashboard/settings', icon: ROUTE_ICONS.Settings },
-  { name: 'Plugins', href: '/dashboard/plugins', icon: ROUTE_ICONS.Plugins },
-  { name: 'Analytics', href: '/dashboard/analytics', icon: ROUTE_ICONS.Analytics },
-  { name: 'AI', href: '/dashboard/ai', icon: ROUTE_ICONS.AI },
+  { name: 'لوحة التشغيل', shortName: 'الرئيسية', href: '/dashboard', icon: ROUTE_ICONS.Dashboard },
+  { name: 'الطلبات', shortName: 'الطلبات', href: '/dashboard/orders', icon: ROUTE_ICONS.Orders },
+  { name: 'مركز التأكيد', shortName: 'التأكيد', href: '/dashboard/confirmation', icon: ROUTE_ICONS.Confirmation },
+  { name: 'المخزون والتجهيز', shortName: 'التجهيز', href: '/dashboard/fulfillment', icon: ROUTE_ICONS.Fulfillment },
+  { name: 'الشحن', shortName: 'الشحن', href: '/dashboard/shipping', icon: ROUTE_ICONS.Shipping },
+  { name: 'المنتجات', shortName: 'المنتجات', href: '/dashboard/products', icon: ROUTE_ICONS.Products },
+  { name: 'العملاء', shortName: 'العملاء', href: '/dashboard/customers', icon: ROUTE_ICONS.Customers },
+  { name: 'المالية', shortName: 'المالية', href: '/dashboard/finance', icon: ROUTE_ICONS.Finance },
+  { name: 'التسويق', shortName: 'التسويق', href: '/dashboard/marketing', icon: ROUTE_ICONS.Marketing },
+  { name: 'التحليلات', shortName: 'التحليلات', href: '/dashboard/analytics', icon: ROUTE_ICONS.Analytics },
+  { name: 'الفريق', shortName: 'الفريق', href: '/dashboard/users', icon: ROUTE_ICONS.Users },
+  { name: 'التطبيقات', shortName: 'التطبيقات', href: '/dashboard/plugins', icon: ROUTE_ICONS.Plugins },
+  { name: 'AMOS AI', shortName: 'AI', href: '/dashboard/ai', icon: ROUTE_ICONS.AI },
+  { name: 'الإعدادات', shortName: 'الإعدادات', href: '/dashboard/settings', icon: ROUTE_ICONS.Settings },
 ] as const;
+
+export const DASHBOARD_ROUTE_LABELS = Object.fromEntries(
+  NAVIGATION_LINKS.map((link) => [link.href, link.name]),
+) as Record<string, string>;

@@ -42,7 +42,7 @@ export default async function RootLayout({
   const { user, tenant, role } = await getServerSession();
 
   return (
-    <html lang="ar" dir="rtl" className={`${inter.variable} ${cairo.variable}`}>
+    <html lang="ar" dir="rtl" className={`${inter.variable} ${cairo.variable} dark`}>
       <body className="min-h-screen bg-surface-50 font-sans antialiased dark:bg-surface-950">
         <AuthProvider initialUser={user} initialTenant={tenant} initialRole={role}>
           {children}

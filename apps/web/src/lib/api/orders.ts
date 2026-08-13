@@ -8,6 +8,17 @@ export const getOrdersApi = (client = defaultClient) => ({
     return response.data;
   },
 
+  getStoreOrders: async (
+    storeId: string,
+    params?: Omit<OrderQueryParams, 'storeId'>,
+  ): Promise<PaginatedData<OrderResponseDto>> => {
+    const response = await client.get<PaginatedData<OrderResponseDto>>(
+      `/orders/stores/${encodeURIComponent(storeId)}`,
+      { params },
+    );
+    return response.data;
+  },
+
   getOrderById: async (id: string): Promise<OrderResponseDto> => {
     const response = await client.get<OrderResponseDto>(`/orders/${id}`);
     return response.data;

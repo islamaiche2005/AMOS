@@ -1,20 +1,44 @@
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { CSSProperties, createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { DESIGN_SYSTEM } from '@/lib/design-system';
 
 interface SidebarContextType {
-  isOpen: boolean;
-  toggle: () => void;
-  close: () => void;
+  isMobileOpen: boolean;
+  isCollapsed: boolean;
+  toggleMobile: () => void;
+  closeMobile: () => void;
+  toggleCollapsed: () => void;
 }
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false);
-  
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  useEffect(() => {
+    setIsCollapsed(localStorage.getItem('amos:dashboard-sidebar-collapsed') === 'true');
+  }, []);
+
+  const toggleCollapsed = () => {
+    setIsCollapsed((current) => {
+      const next = !current;
+      localStorage.setItem('amos:dashboard-sidebar-collapsed', String(next));
+      return next;
+    });
+  };
+
   return (
-    <SidebarContext.Provider value={{ isOpen, toggle: () => setIsOpen(!isOpen), close: () => setIsOpen(false) }}>
+    <SidebarContext.Provider
+      value={{
+        isMobileOpen,
+        isCollapsed,
+        toggleMobile: () => setIsMobileOpen((current) => !current),
+        closeMobile: () => setIsMobileOpen(false),
+        toggleCollapsed,
+      }}
+    >
       {children}
     </SidebarContext.Provider>
   );
@@ -27,23 +51,40 @@ export function useSidebar() {
 }
 
 export function MobileOverlay() {
-  const { isOpen, close } = useSidebar();
+  const { isMobileOpen, closeMobile } = useSidebar();
   return (
-    <div
-      className={`fixed inset-0 z-30 bg-gray-900/50 lg:hidden ${isOpen ? 'block' : 'hidden'}`}
-      onClick={close}
+    <button
+      type="button"
+      aria-label="إغلاق قائمة التنقل"
+      className={`fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden ${isMobileOpen ? 'block' : 'hidden'}`}
+      onClick={closeMobile}
     />
   );
 }
 
 export function SidebarWrapper({ children }: { children: ReactNode }) {
-  const { isOpen } = useSidebar();
+  const { isMobileOpen, isCollapsed } = useSidebar();
   return (
     <div
-      className={`fixed top-0 left-0 z-40 transition-transform ${
-        isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-      }`}
+      className="amos-sidebar-wrapper"
+      data-open={isMobileOpen}
+      data-collapsed={isCollapsed}
     >
+      {children}
+    </div>
+  );
+}
+
+export function DashboardWorkspace({ children }: { children: ReactNode }) {
+  const { isCollapsed } = useSidebar();
+  const style = {
+    '--amos-sidebar-offset': isCollapsed
+      ? DESIGN_SYSTEM.layout.sidebarCollapsedWidth
+      : DESIGN_SYSTEM.layout.sidebarWidth,
+  } as CSSProperties;
+
+  return (
+    <div className="amos-dashboard-workspace" style={style}>
       {children}
     </div>
   );

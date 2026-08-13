@@ -243,7 +243,13 @@ export class OrdersService {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        include: { items: true, address: true, customer: true },
+        include: {
+          items: true,
+          address: { include: { wilaya: { select: { id: true, code: true, nameAr: true, nameFr: true } } } },
+          customer: true,
+          confirmation: { select: { status: true } },
+          fulfillment: { select: { status: true } },
+        },
       }),
       this.prisma.order.count({ where }),
     ]);

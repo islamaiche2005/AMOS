@@ -23,18 +23,28 @@ export interface OrderAddressResponseDto {
   wilayaId?: string;
   communeId?: string;
   deliveryInstructions?: string;
+  wilaya?: {
+    id: string;
+    code: string;
+    nameAr: string;
+    nameFr: string;
+  } | null;
 }
 
 export interface OrderCustomerResponseDto {
   id: string;
   firstName: string;
   lastName: string;
-  email: string;
-  phone?: string;
+  email?: string | null;
+  /** Legacy frontend alias retained for older detail components. */
+  phone?: string | null;
+  phonePrimary?: string | null;
+  phoneSecondary?: string | null;
 }
 
 export interface OrderResponseDto {
   id: string;
+  storeId: string;
   orderNumber: string;
   status: OrderStatus;
   paymentStatus: string;
@@ -51,6 +61,8 @@ export interface OrderResponseDto {
   items: OrderItemResponseDto[];
   address?: OrderAddressResponseDto;
   customer?: OrderCustomerResponseDto;
+  confirmation?: { status: string } | null;
+  fulfillment?: { status: string } | null;
 }
 
 export interface OrderQueryParams {
@@ -58,4 +70,5 @@ export interface OrderQueryParams {
   limit?: number;
   search?: string;
   status?: string;
+  storeId?: string;
 }

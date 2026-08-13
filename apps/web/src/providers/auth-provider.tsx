@@ -37,7 +37,7 @@ export function AuthProvider({
     if (!localStorage.getItem('csrf_token')) {
       apiClient.get('/auth/csrf')
         .then(res => localStorage.setItem('csrf_token', res.data.csrfToken))
-        .catch(console.error);
+        .catch(() => undefined);
     }
   }, []);
 
@@ -63,6 +63,7 @@ export function AuthProvider({
   const switchTenant = async (tenantId: string) => {
     await apiClient.post('/auth/switch-tenant', { tenantId });
     document.cookie = `amos-tenant-id=${tenantId}; path=/`;
+    document.cookie = 'amos-store-id=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax';
     window.location.reload();
   };
 
@@ -72,6 +73,7 @@ export function AuthProvider({
     setTenant(null);
     setRole(null);
     document.cookie = 'amos-tenant-id=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
+    document.cookie = 'amos-store-id=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax';
     window.location.href = '/login';
   };
 

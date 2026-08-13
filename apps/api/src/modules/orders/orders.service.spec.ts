@@ -144,6 +144,28 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('findAll', () => {
+    it('keeps the explicit store scope and returns operational state projections', async () => {
+      mockPrisma.order.findMany.mockResolvedValue([]);
+      mockPrisma.order.count.mockResolvedValue(0);
+
+      await service.findAll('tenant-1', { storeId: 'store-1', page: 1, limit: 20 });
+
+      expect(mockPrisma.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ tenantId: 'tenant-1', storeId: 'store-1', deletedAt: null }),
+        take: 20,
+        include: expect.objectContaining({
+          confirmation: { select: { status: true } },
+          fulfillment: { select: { status: true } },
+          address: expect.objectContaining({ include: expect.any(Object) }),
+        }),
+      }));
+      expect(mockPrisma.order.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({ tenantId: 'tenant-1', storeId: 'store-1', deletedAt: null }),
+      });
+    });
+  });
+
   describe('updateStatus', () => {
     it('should throw NotFoundException if order not found', async () => {
       mockPrisma.order.findFirst.mockResolvedValue(null);

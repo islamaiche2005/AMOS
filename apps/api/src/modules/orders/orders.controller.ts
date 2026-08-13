@@ -40,6 +40,18 @@ export class OrdersController {
     return this.ordersService.findAll(tenantId, query);
   }
 
+  @Get('stores/:storeId')
+  @ApiOperation({ summary: 'Get orders for an explicitly scoped store' })
+  @ApiResponse({ status: 200, description: 'Store-scoped list of orders.' })
+  @RequirePermissions(Permissions.ORDERS_READ)
+  findAllForStore(
+    @CurrentTenant() tenantId: string,
+    @Param('storeId') storeId: string,
+    @Query() query: QueryOrderDto,
+  ) {
+    return this.ordersService.findAll(tenantId, { ...query, storeId });
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a specific order by ID' })
   @ApiResponse({ status: 200, description: 'The order details.' })

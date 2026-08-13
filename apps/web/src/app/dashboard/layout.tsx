@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { DashboardLayout as GlobalDashboardLayout } from '@/components/layout/DashboardLayout';
 
 export const metadata: Metadata = {
-  title: 'AMOS Admin Dashboard',
-  description: 'AMOS Admin Dashboard Foundation',
+  title: 'مساحة التشغيل | AMOS',
+  description: 'مساحة AMOS لإدارة عمليات التجارة والطلبات والتجهيز والشحن.',
 };
 
 export default function DashboardLayout({
