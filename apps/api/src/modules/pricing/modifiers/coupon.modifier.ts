@@ -68,8 +68,8 @@ export class CouponModifier implements PricingModifier {
     } else if (coupon.type === 'FIXED') {
       discountAmount = couponValue;
     } else if (coupon.type === 'FREE_SHIPPING') {
-      // Typically free shipping makes shippingCost 0
       context.shippingCost = 0;
+      context.freeShippingApplied = true;
     }
 
     context.couponDiscount = discountAmount;

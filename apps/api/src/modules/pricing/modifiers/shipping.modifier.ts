@@ -11,8 +11,7 @@ export class ShippingModifier implements PricingModifier {
   constructor(private readonly shippingEngine: ShippingRateEngine) {}
 
   async apply(context: PricingContext): Promise<PricingContext> {
-    // If shipping is already set to 0 (e.g. by FREE_SHIPPING coupon), or no method provided
-    if (context.shippingCost === 0 || !context.shippingMethodId) {
+    if (!context.shippingMethodId || context.freeShippingApplied) {
       return context;
     }
 
@@ -25,6 +24,7 @@ export class ShippingModifier implements PricingModifier {
       tenantId: context.tenantId,
       storeId: context.storeId,
       wilayaId: context.wilayaId,
+      deliveryType: context.deliveryType,
       subtotal: context.subtotal,
     });
 

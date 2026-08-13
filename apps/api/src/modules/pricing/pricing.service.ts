@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingPipeline } from './pipeline/pricing-pipeline';
 import { PricingContext, OrderItemContext } from './pipeline/pricing-context';
+import { DeliveryType } from '@prisma/client';
 
 export interface CalculateTotalsPayload {
   tenantId: string;
@@ -15,6 +16,7 @@ export interface CalculateTotalsPayload {
   couponId?: string;
   shippingMethodId?: string;
   wilayaId?: string;
+  deliveryType?: DeliveryType;
 }
 
 @Injectable()
@@ -33,8 +35,21 @@ export class PricingService {
     const itemContexts: OrderItemContext[] = [];
 
     for (const item of payload.items) {
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+        throw new BadRequestException('Quantity must be a positive integer');
+      }
       const variant = await this.prisma.productVariant.findFirst({
-        where: { id: item.productVariantId, tenantId: payload.tenantId },
+        where: {
+          id: item.productVariantId,
+          tenantId: payload.tenantId,
+          productId: item.productId,
+          isActive: true,
+          product: {
+            tenantId: payload.tenantId,
+            storeId: payload.storeId,
+            deletedAt: null,
+          },
+        },
       });
 
       if (!variant) {
@@ -63,6 +78,7 @@ export class PricingService {
       couponId: payload.couponId,
       shippingMethodId: payload.shippingMethodId,
       wilayaId: payload.wilayaId,
+      deliveryType: payload.deliveryType,
       
       subtotal: 0,
       shippingCost: 0,
@@ -70,6 +86,7 @@ export class PricingService {
       couponDiscount: 0,
       taxTotal: 0,
       grandTotal: 0,
+      freeShippingApplied: false,
       
       appliedPromotionIds: [],
     };

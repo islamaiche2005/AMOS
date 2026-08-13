@@ -1,10 +1,103 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
-import { CreateOrderDto } from '../../orders/dto/create-order.dto';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { AlgeriaDeliveryMode } from '../../algeria-commerce-pack/algeria-commerce-pack.types';
 
-export class CheckoutRequestDto extends CreateOrderDto {
-  @ApiPropertyOptional({ description: 'Payment method identifier' })
+export class AlgeriaCheckoutLineDto {
+  @ApiProperty({ description: 'Product ID from the target store' })
+  @IsUUID()
+  productId!: string;
+
+  @ApiProperty({ description: 'Variant ID belonging to the selected product' })
+  @IsUUID()
+  productVariantId!: string;
+
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+}
+
+export class CheckoutRequestDto {
+  @ApiProperty({ description: 'Explicit target store ID' })
+  @IsUUID()
+  storeId!: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  fullName!: string;
+
+  @ApiProperty({ description: 'Algerian mobile number' })
+  @IsString()
+  @IsNotEmpty()
+  phone!: string;
+
+  @ApiPropertyOptional({ description: 'Optional second Algerian mobile number' })
   @IsString()
   @IsOptional()
-  paymentMethodId?: string;
+  secondaryPhone?: string;
+
+  @ApiPropertyOptional()
+  @IsEmail()
+  @IsOptional()
+  email?: string;
+
+  @ApiProperty({ description: 'Algeria Commerce Pack Wilaya ID or code' })
+  @IsString()
+  @IsNotEmpty()
+  wilaya!: string;
+
+  @ApiProperty({ description: 'Typed commune value pending an authoritative commune dataset' })
+  @IsString()
+  @IsNotEmpty()
+  commune!: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  addressLine!: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  landmark?: string;
+
+  @ApiPropertyOptional({ description: 'Delivery instructions, excluding internal state' })
+  @IsString()
+  @IsOptional()
+  deliveryNotes?: string;
+
+  @ApiProperty({ enum: AlgeriaDeliveryMode })
+  @IsEnum(AlgeriaDeliveryMode)
+  deliveryMode!: AlgeriaDeliveryMode;
+
+  @ApiProperty({ description: 'Server-supported shipping calculation method' })
+  @IsString()
+  @IsNotEmpty()
+  shippingMethodId!: string;
+
+  @ApiProperty({ type: [AlgeriaCheckoutLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => AlgeriaCheckoutLineDto)
+  items!: AlgeriaCheckoutLineDto[];
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  customerNote?: string;
 }

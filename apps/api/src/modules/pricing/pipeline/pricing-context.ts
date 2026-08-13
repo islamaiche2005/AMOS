@@ -8,6 +8,8 @@ export interface OrderItemContext {
   finalPrice: number; // After item discounts
 }
 
+import { DeliveryType } from '@prisma/client';
+
 export interface PricingContext {
   tenantId: string;
   customerId?: string;
@@ -19,6 +21,7 @@ export interface PricingContext {
   couponId?: string;
   shippingMethodId?: string;
   wilayaId?: string;
+  deliveryType?: DeliveryType;
   
   // Computed values
   subtotal: number;
@@ -27,6 +30,7 @@ export interface PricingContext {
   couponDiscount: number;
   taxTotal: number;
   grandTotal: number;
+  freeShippingApplied?: boolean;
 
   // Track applied rules/coupons
   appliedCouponId?: string;

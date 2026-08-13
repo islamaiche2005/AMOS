@@ -9,6 +9,10 @@ import { AuditService } from '../audit/audit.service';
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
+export interface OrderCreationContext {
+  currency?: string;
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -22,7 +26,12 @@ export class OrdersService {
     return `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   }
 
-  async create(tenantId: string, userId: string, dto: CreateOrderDto) {
+  async create(
+    tenantId: string,
+    userId: string,
+    dto: CreateOrderDto,
+    context: OrderCreationContext = {},
+  ) {
     // 1. Calculate totals using Pricing Engine pipeline OUTSIDE the transaction
     let couponId: string | undefined = undefined;
     if (dto.couponCode) {
@@ -47,6 +56,7 @@ export class OrdersService {
       couponId,
       shippingMethodId: dto.shippingMethodId,
       wilayaId: dto.wilayaId,
+      deliveryType: dto.deliveryType,
     });
 
     const createdOrder = await this.prisma.$transaction(async (tx) => {
@@ -60,14 +70,20 @@ export class OrdersService {
         }
 
         const product = await tx.product.findFirst({
-          where: { id: item.productId, tenantId, deletedAt: null },
+          where: { id: item.productId, tenantId, storeId: dto.storeId, deletedAt: null },
         });
         if (!product) {
           throw new NotFoundException(`Product ${item.productId} not found`);
         }
 
         const variant = await tx.productVariant.findFirst({
-          where: { id: item.productVariantId, tenantId, productId: item.productId },
+          where: {
+            id: item.productVariantId,
+            tenantId,
+            productId: item.productId,
+            isActive: true,
+            product: { storeId: dto.storeId, tenantId, deletedAt: null },
+          },
         });
         if (!variant) {
           throw new NotFoundException(`Variant ${item.productVariantId} not found or invalid`);
@@ -100,6 +116,7 @@ export class OrdersService {
           quantity: item.quantity,
           unitPrice: new Prisma.Decimal(unitPrice),
           totalPrice: new Prisma.Decimal(totalPrice),
+          currency: context.currency,
         });
       }
 
@@ -114,7 +131,9 @@ export class OrdersService {
             data: {
               tenantId,
               firstName: dto.customerName || 'Guest',
-              phonePrimary: dto.customerPhone
+              phonePrimary: dto.customerPhone,
+              phoneSecondary: dto.customerPhone2,
+              email: dto.customerEmail,
             }
           });
         }
@@ -126,6 +145,8 @@ export class OrdersService {
         data: {
           tenantId,
           storeId: dto.storeId,
+          deliveryType: dto.deliveryType,
+          currency: context.currency,
           customerId: finalCustomerId,
           notes: dto.notes ? {
             create: [
@@ -159,6 +180,7 @@ export class OrdersService {
               customerName: dto.customerName,
               customerPhone: dto.customerPhone,
               customerPhoneRaw: dto.customerPhone,
+              customerPhone2: dto.customerPhone2,
               address: dto.address,
               wilayaId: dto.wilayaId,
               communeId: dto.communeId,

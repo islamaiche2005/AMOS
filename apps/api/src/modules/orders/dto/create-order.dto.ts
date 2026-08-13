@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsEmail, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
+import { DeliveryType } from '@prisma/client';
 
 export class CreateOrderItemDto {
   @ApiProperty({ description: 'The ID of the product' })
@@ -70,6 +71,21 @@ export class CreateOrderDto {
   @IsString()
   @IsOptional()
   customerPhone?: string;
+
+  @ApiPropertyOptional({ description: 'Secondary customer phone' })
+  @IsString()
+  @IsOptional()
+  customerPhone2?: string;
+
+  @ApiPropertyOptional({ description: 'Customer email' })
+  @IsEmail()
+  @IsOptional()
+  customerEmail?: string;
+
+  @ApiPropertyOptional({ enum: DeliveryType })
+  @IsEnum(DeliveryType)
+  @IsOptional()
+  deliveryType?: DeliveryType;
 
   @ApiPropertyOptional({ description: 'Commune ID' })
   @IsString()

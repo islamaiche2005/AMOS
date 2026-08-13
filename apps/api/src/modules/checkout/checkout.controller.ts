@@ -26,10 +26,10 @@ export class CheckoutController {
   @ApiResponse({ status: 409, description: 'Idempotency key reused with different payload.' })
   processCheckout(
     @CurrentTenant() tenantId: string,
-    @CurrentUser() user: any,
+    @CurrentUser('userId') userId: string,
     @Headers('idempotency-key') idempotencyKey: string,
     @Body() dto: CheckoutRequestDto,
   ) {
-    return this.checkoutService.processCheckout(tenantId, user.id, idempotencyKey, dto);
+    return this.checkoutService.processCheckout(tenantId, userId, idempotencyKey, dto);
   }
 }
