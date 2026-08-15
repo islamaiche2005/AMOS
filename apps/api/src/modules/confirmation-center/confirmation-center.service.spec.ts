@@ -14,6 +14,7 @@ describe('ConfirmationCenterService', () => {
   const prisma: any = {
     $transaction: jest.fn(async (callback) => callback(tx)),
     order: { findMany: jest.fn(), count: jest.fn(), findFirst: jest.fn() },
+    tenantMembership: { findMany: jest.fn() },
     orderNote: { create: jest.fn() },
   };
   const transitions = { transitionConfirmation: jest.fn() };
@@ -45,6 +46,9 @@ describe('ConfirmationCenterService', () => {
     prisma.order.findMany.mockResolvedValue([order]);
     prisma.order.count.mockResolvedValue(1);
     prisma.order.findFirst.mockResolvedValue(order);
+    prisma.tenantMembership.findMany.mockResolvedValue([
+      { id: 'assignee-1', user: { id: 'user-2', firstName: 'Agent', lastName: 'One' } },
+    ]);
     tx.order.findFirst.mockResolvedValue({ id: 'order-1', assigneeId: null });
     tx.tenantMembership.findFirst.mockResolvedValue({ id: 'assignee-1', user: { id: 'user-2', firstName: 'Agent', lastName: 'One' } });
     tx.order.update.mockResolvedValue({ id: 'order-1', assigneeId: 'assignee-1' });
@@ -117,17 +121,52 @@ describe('ConfirmationCenterService', () => {
         id: 'assignee-1', tenantId: 'tenant-1', isActive: true,
         OR: expect.arrayContaining([
           expect.objectContaining({
+            roles: {
+              some: {
+                role: expect.objectContaining({ tenantId: null, isSystem: true }),
+              },
+            },
+          }),
+          expect.objectContaining({
             AND: expect.arrayContaining([
               { storeAccess: { some: { storeId: 'store-1' } } },
-              { roles: { some: { role: { permissions: { some: { permissionId: 'confirmation.detail.read' } } } } } },
-              { roles: { some: { role: { permissions: { some: { permissionId: 'confirmation.attempt.create' } } } } } },
             ]),
           }),
         ]),
       }),
     }));
+    const assigneeWhere = tx.tenantMembership.findFirst.mock.calls[0][0].where;
+    const permissionRoles = assigneeWhere.OR[1].AND.slice(1).map(
+      (condition: any) => condition.roles.some.role,
+    );
+    for (const role of permissionRoles) {
+      expect(role.OR).toEqual([
+        { tenantId: 'tenant-1' },
+        { tenantId: null, isSystem: true },
+      ]);
+    }
     expect(tx.order.update).toHaveBeenCalledWith({ where: { id: 'order-1' }, data: { assigneeId: 'assignee-1' }, select: { id: true, assigneeId: true } });
     expect(audit.logAction).toHaveBeenCalledWith(expect.objectContaining({ action: 'confirmation.assign', membershipId: 'membership-1' }));
+  });
+
+  it('lists only bounded eligible assignees in tenant/store scope', async () => {
+    await expect(service.listAssignees(scope)).resolves.toEqual([
+      { membershipId: 'assignee-1', userId: 'user-2', name: 'Agent One' },
+    ]);
+    expect(prisma.tenantMembership.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        tenantId: 'tenant-1', isActive: true,
+        OR: expect.arrayContaining([
+          expect.objectContaining({
+            AND: expect.arrayContaining([
+              { storeAccess: { some: { storeId: 'store-1' } } },
+            ]),
+          }),
+        ]),
+      }),
+      take: 100,
+      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+    }));
   });
 
   it('rejects a cross-tenant or store-ineligible assignee', async () => {

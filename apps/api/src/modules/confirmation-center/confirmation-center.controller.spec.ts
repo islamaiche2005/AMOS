@@ -15,6 +15,7 @@ describe('ConfirmationCenterController RBAC', () => {
 
   it('uses distinct explicit permissions for queue, detail, attempt, transition, and assignment', () => {
     expect(permissionsFor('list')).toEqual([Permissions.CONFIRMATION_QUEUE_READ]);
+    expect(permissionsFor('listAssignees')).toEqual([Permissions.CONFIRMATION_ASSIGN]);
     expect(permissionsFor('detail')).toEqual([Permissions.CONFIRMATION_DETAIL_READ]);
     expect(permissionsFor('recordAttempt')).toEqual([Permissions.CONFIRMATION_ATTEMPT_CREATE]);
     expect(permissionsFor('transition')).toEqual([Permissions.CONFIRMATION_TRANSITION]);

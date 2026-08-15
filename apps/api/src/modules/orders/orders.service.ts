@@ -3,7 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { QueryOrderDto } from './dto/query-order.dto';
-import { OrderStatus, Prisma, ShippingPricingDeliveryMode } from '@prisma/client';
+import { DeliveryType, OrderStatus, Prisma, ShippingPricingDeliveryMode } from '@prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../audit/audit.service';
 
@@ -242,11 +242,40 @@ export class OrdersService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          items: true,
-          address: { include: { wilaya: { select: { id: true, code: true, nameAr: true, nameFr: true } } } },
-          customer: true,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          storeId: true,
+          orderNumber: true,
+          status: true,
+          paymentStatus: true,
+          subtotal: true,
+          discountTotal: true,
+          shippingCost: true,
+          total: true,
+          currency: true,
+          createdAt: true,
+          updatedAt: true,
+          items: {
+            select: {
+              id: true, orderId: true, productId: true, productVariantId: true,
+              productName: true, variantName: true, sku: true, barcode: true,
+              quantity: true, unitPrice: true, totalPrice: true, currency: true,
+            },
+          },
+          address: {
+            select: {
+              id: true, customerName: true, customerPhone: true, address: true,
+              wilayaId: true, communeId: true, deliveryInstructions: true,
+              wilaya: { select: { id: true, code: true, nameAr: true, nameFr: true } },
+            },
+          },
+          customer: {
+            select: {
+              id: true, firstName: true, lastName: true,
+              phonePrimary: true, phoneSecondary: true,
+            },
+          },
           confirmation: { select: { status: true } },
           fulfillment: { select: { status: true } },
         },
@@ -262,6 +291,148 @@ export class OrdersService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
+    };
+  }
+
+  async findOperationalDetail(tenantId: string, storeId: string, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id, tenantId, storeId, deletedAt: null },
+      select: {
+        id: true,
+        storeId: true,
+        orderNumber: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        deliveryType: true,
+        subtotal: true,
+        shippingCost: true,
+        total: true,
+        currency: true,
+        customer: {
+          select: {
+            firstName: true,
+            lastName: true,
+            phonePrimary: true,
+            phoneSecondary: true,
+          },
+        },
+        address: {
+          select: {
+            customerName: true,
+            customerPhone: true,
+            customerPhone2: true,
+            address: true,
+            communeId: true,
+            wilaya: { select: { id: true, code: true, nameAr: true, nameFr: true } },
+          },
+        },
+        items: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            productId: true,
+            productVariantId: true,
+            productName: true,
+            variantName: true,
+            sku: true,
+            quantity: true,
+            unitPrice: true,
+            totalPrice: true,
+            currency: true,
+          },
+        },
+        confirmation: { select: { status: true } },
+        fulfillment: {
+          select: {
+            status: true,
+            warehouse: { select: { id: true, name: true, code: true } },
+          },
+        },
+        warehouse: { select: { id: true, name: true, code: true } },
+        shipments: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+          select: {
+            id: true,
+            canonicalStatus: true,
+            createdAt: true,
+            updatedAt: true,
+            provider: { select: { id: true, code: true, name: true } },
+            packages: {
+              orderBy: { packageNumber: 'asc' },
+              take: 1,
+              select: { trackingNumber: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found in tenant/store scope');
+    }
+
+    const address = order.address;
+    const customerName = address?.customerName ||
+      [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' ') ||
+      null;
+    const shipment = order.shipments[0] ?? null;
+    return {
+      order: {
+        id: order.id,
+        storeId: order.storeId,
+        reference: order.orderNumber,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+        currency: order.currency,
+        subtotal: Number(order.subtotal),
+        shipping: Number(order.shippingCost),
+        total: Number(order.total),
+      },
+      customer: {
+        name: customerName,
+        phone: address?.customerPhone || order.customer?.phonePrimary || null,
+        secondaryPhone: address?.customerPhone2 || order.customer?.phoneSecondary || null,
+      },
+      delivery: {
+        wilaya: address?.wilaya ?? null,
+        commune: address?.communeId ?? null,
+        address: address?.address ?? null,
+        mode: order.deliveryType === DeliveryType.OFFICE
+          ? ShippingPricingDeliveryMode.STOP_DESK
+          : order.deliveryType === DeliveryType.HOME
+            ? ShippingPricingDeliveryMode.HOME
+            : null,
+      },
+      items: order.items.map((item) => ({
+        id: item.id,
+        productId: item.productId,
+        productVariantId: item.productVariantId,
+        productName: item.productName,
+        variantName: item.variantName,
+        sku: item.sku,
+        quantity: item.quantity,
+        unitPrice: Number(item.unitPrice),
+        lineTotal: Number(item.totalPrice),
+        currency: item.currency,
+      })),
+      operational: {
+        commerceState: order.status,
+        confirmationState: order.confirmation?.status ?? null,
+        fulfillmentState: order.fulfillment?.status ?? null,
+        warehouse: order.fulfillment?.warehouse ?? order.warehouse ?? null,
+      },
+      shipment: shipment
+        ? {
+            id: shipment.id,
+            state: shipment.canonicalStatus,
+            provider: shipment.provider,
+            trackingNumber: shipment.packages[0]?.trackingNumber ?? null,
+            createdAt: shipment.createdAt,
+            updatedAt: shipment.updatedAt,
+          }
+        : null,
     };
   }
 

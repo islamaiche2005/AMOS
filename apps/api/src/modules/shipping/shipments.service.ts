@@ -4,8 +4,9 @@ import { ShippingManager } from './shipping.manager';
 import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
 import { AuditService } from '../audit/audit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { FulfillmentStatus, ShipmentSource, ShipmentStatus } from '@prisma/client';
+import { FulfillmentStatus, Prisma, ShipmentSource, ShipmentStatus } from '@prisma/client';
 import { OperationalStateTransitionsService } from '../operational-states/operational-state-transitions.service';
+import { ShipmentOperationsQueryDto } from './dto/shipment-operations.dto';
 
 @Injectable()
 export class ShipmentsService {
@@ -46,6 +47,122 @@ export class ShipmentsService {
     } else if (status === ShipmentStatus.DELIVERY_FAILED) {
       this.eventEmitter.emit('shipment.failed', { shipmentId: shipment.id, tenantId: shipment.tenantId, orderId: shipment.orderId });
     }
+  }
+
+  async listForStore(
+    tenantId: string,
+    storeId: string,
+    query: ShipmentOperationsQueryDto,
+  ) {
+    const page = query.page || 1;
+    const limit = Math.min(query.limit || 20, 100);
+    const orderScope: Prisma.OrderWhereInput = {
+      tenantId,
+      storeId,
+      deletedAt: null,
+      ...(query.orderReference?.trim()
+        ? {
+            orderNumber: {
+              contains: query.orderReference.trim(),
+              mode: Prisma.QueryMode.insensitive,
+            },
+          }
+        : {}),
+    };
+    const where: Prisma.ShipmentWhereInput = {
+      tenantId,
+      order: orderScope,
+      ...(query.status ? { canonicalStatus: query.status } : {}),
+      ...(query.provider?.trim()
+        ? {
+            provider: {
+              is: {
+                code: {
+                  equals: query.provider.trim(),
+                  mode: Prisma.QueryMode.insensitive,
+                },
+              },
+            },
+          }
+        : {}),
+      ...(query.tracking?.trim()
+        ? {
+            packages: {
+              some: {
+                trackingNumber: {
+                  contains: query.tracking.trim(),
+                  mode: Prisma.QueryMode.insensitive,
+                },
+              },
+            },
+          }
+        : {}),
+      ...(query.createdFrom || query.createdTo
+        ? {
+            createdAt: {
+              ...(query.createdFrom ? { gte: new Date(query.createdFrom) } : {}),
+              ...(query.createdTo ? { lte: new Date(query.createdTo) } : {}),
+            },
+          }
+        : {}),
+    };
+
+    const [shipments, total] = await Promise.all([
+      this.prisma.shipment.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          canonicalStatus: true,
+          createdAt: true,
+          updatedAt: true,
+          provider: { select: { id: true, code: true, name: true } },
+          warehouse: { select: { id: true, name: true, code: true } },
+          packages: {
+            orderBy: { packageNumber: 'asc' },
+            take: 1,
+            select: { trackingNumber: true },
+          },
+          order: {
+            select: {
+              id: true,
+              orderNumber: true,
+              fulfillment: { select: { status: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.shipment.count({ where }),
+    ]);
+
+    return {
+      items: shipments.map((shipment) => ({
+        id: shipment.id,
+        reference: shipment.id,
+        state: shipment.canonicalStatus,
+        provider: shipment.provider,
+        trackingNumber: shipment.packages[0]?.trackingNumber ?? null,
+        order: {
+          id: shipment.order.id,
+          reference: shipment.order.orderNumber,
+        },
+        fulfillment: {
+          state: shipment.order.fulfillment?.status ?? null,
+          readyForShipment: shipment.order.fulfillment?.status === FulfillmentStatus.READY,
+        },
+        warehouse: shipment.warehouse,
+        createdAt: shipment.createdAt,
+        updatedAt: shipment.updatedAt,
+      })),
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async createShipmentForOrder(tenantId: string, userId: string, orderId: string, requestedProviderId?: string) {

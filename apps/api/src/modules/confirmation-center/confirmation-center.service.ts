@@ -120,6 +120,80 @@ export class ConfirmationCenterService {
     return { id: orderId, tenantId: scope.tenantId, storeId: scope.storeId, deletedAt: null };
   }
 
+  private eligibleAssigneeWhere(scope: Scope, assigneeId?: string): any {
+    return {
+      ...(assigneeId ? { id: assigneeId } : {}),
+      tenantId: scope.tenantId,
+      isActive: true,
+      user: { isActive: true, deletedAt: null },
+      OR: [
+        {
+          roles: {
+            some: {
+              role: {
+                name: { equals: 'Owner', mode: 'insensitive' },
+                tenantId: null,
+                isSystem: true,
+              },
+            },
+          },
+        },
+        {
+          AND: [
+            { storeAccess: { some: { storeId: scope.storeId } } },
+            {
+              roles: {
+                some: {
+                  role: {
+                    OR: [
+                      { tenantId: scope.tenantId },
+                      { tenantId: null, isSystem: true },
+                    ],
+                    permissions: {
+                      some: { permissionId: Permissions.CONFIRMATION_DETAIL_READ },
+                    },
+                  },
+                },
+              },
+            },
+            {
+              roles: {
+                some: {
+                  role: {
+                    OR: [
+                      { tenantId: scope.tenantId },
+                      { tenantId: null, isSystem: true },
+                    ],
+                    permissions: {
+                      some: { permissionId: Permissions.CONFIRMATION_ATTEMPT_CREATE },
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  async listAssignees(scope: Scope) {
+    const memberships = await this.prisma.tenantMembership.findMany({
+      where: this.eligibleAssigneeWhere(scope),
+      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+      take: 100,
+      select: {
+        id: true,
+        user: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+    return memberships.map((membership) => ({
+      membershipId: membership.id,
+      userId: membership.user.id,
+      name: `${membership.user.firstName} ${membership.user.lastName}`.trim(),
+    }));
+  }
+
   async list(scope: Scope, query: ConfirmationQueueQueryDto) {
     const page = query.page || 1;
     const limit = Math.min(query.limit || 20, 100);
@@ -183,20 +257,7 @@ export class ConfirmationCenterService {
       const order = await tx.order.findFirst({ where: this.scopedWhere(scope, orderId), select: { id: true, assigneeId: true } });
       if (!order) throw new NotFoundException('Confirmation work item not found');
       const assignee = await tx.tenantMembership.findFirst({
-        where: {
-          id: dto.assigneeId, tenantId: scope.tenantId, isActive: true,
-          user: { isActive: true, deletedAt: null },
-          OR: [
-            { roles: { some: { role: { name: 'OWNER', tenantId: scope.tenantId } } } },
-            {
-              AND: [
-                { storeAccess: { some: { storeId: scope.storeId } } },
-                { roles: { some: { role: { permissions: { some: { permissionId: Permissions.CONFIRMATION_DETAIL_READ } } } } } },
-                { roles: { some: { role: { permissions: { some: { permissionId: Permissions.CONFIRMATION_ATTEMPT_CREATE } } } } } },
-              ],
-            },
-          ],
-        },
+        where: this.eligibleAssigneeWhere(scope, dto.assigneeId),
         select: { id: true, user: { select: { id: true, firstName: true, lastName: true } } },
       });
       if (!assignee) throw new BadRequestException('Assignee is not eligible for this store');

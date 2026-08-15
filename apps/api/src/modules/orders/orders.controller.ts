@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -46,10 +46,23 @@ export class OrdersController {
   @RequirePermissions(Permissions.ORDERS_READ)
   findAllForStore(
     @CurrentTenant() tenantId: string,
-    @Param('storeId') storeId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Query() query: QueryOrderDto,
   ) {
     return this.ordersService.findAll(tenantId, { ...query, storeId });
+  }
+
+  @Get('stores/:storeId/:id')
+  @ApiOperation({ summary: 'Get safe operational order detail for an explicit store' })
+  @ApiResponse({ status: 200, description: 'Store-scoped operational order detail.' })
+  @ApiResponse({ status: 404, description: 'Order not found in store scope.' })
+  @RequirePermissions(Permissions.ORDERS_READ)
+  findOperationalDetail(
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.ordersService.findOperationalDetail(tenantId, storeId, id);
   }
 
   @Get(':id')

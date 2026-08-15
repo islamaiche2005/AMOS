@@ -34,6 +34,7 @@ import { OperationalStatesModule } from "../operational-states/operational-state
 import { ShippingPricingEngine } from "./pricing/shipping-pricing.engine";
 import { ShippingPricingRulesService } from "./pricing/shipping-pricing-rules.service";
 import { ShippingPricingRulesController } from "./pricing/shipping-pricing-rules.controller";
+import { ShipmentOperationsController } from "./shipment-operations.controller";
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { ShippingPricingRulesController } from "./pricing/shipping-pricing-rules
   ],
   controllers: [
     ShipmentsController, 
+    ShipmentOperationsController,
     WebhookController,
     ShippingCompaniesController,
     ShippingRatesController,

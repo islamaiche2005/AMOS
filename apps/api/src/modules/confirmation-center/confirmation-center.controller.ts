@@ -40,6 +40,17 @@ export class ConfirmationCenterController {
     return this.service.list(this.scope(tenantId, storeId, user), query);
   }
 
+  @Get('assignees')
+  @RequirePermissions(Permissions.CONFIRMATION_ASSIGN)
+  @ApiOperation({ summary: 'List eligible confirmation assignees for the store' })
+  listAssignees(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: any,
+    @Param('storeId') storeId: string,
+  ) {
+    return this.service.listAssignees(this.scope(tenantId, storeId, user));
+  }
+
   @Get(':orderId')
   @RequirePermissions(Permissions.CONFIRMATION_DETAIL_READ)
   detail(

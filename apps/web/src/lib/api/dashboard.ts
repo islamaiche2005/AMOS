@@ -52,4 +52,34 @@ export const DashboardApi = {
     const res = await apiClient.get('/dashboard/overview');
     return res.data;
   },
+  getStoreOperationalOverview: async (storeId: string): Promise<StoreOperationalOverview> => {
+    const res = await apiClient.get(`/dashboard/stores/${encodeURIComponent(storeId)}/overview`);
+    return res.data;
+  },
 };
+
+export interface StoreOperationalOverview {
+  scope: { storeId: string };
+  metrics: {
+    totalOrders: number;
+    ordersToday: number;
+    awaitingConfirmation: number;
+    confirmed: number;
+    fulfillmentPending: number;
+    fulfillmentReady: number;
+    shipmentsCreated: number;
+    delivered: number;
+    shortageItems: number;
+  };
+  latestOrders: Array<{
+    id: string;
+    reference: string;
+    commerceState: string;
+    confirmationState: string | null;
+    fulfillmentState: string | null;
+    total: number;
+    currency: string;
+    customerName: string | null;
+    createdAt: string;
+  }>;
+}

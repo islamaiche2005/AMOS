@@ -120,7 +120,7 @@ export function ConfirmDialog({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-0"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-0"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"

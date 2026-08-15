@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { OrderStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Min, IsString } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 export class QueryOrderDto {
   @ApiPropertyOptional({ description: 'Page number', minimum: 1, default: 1 })
@@ -14,21 +15,22 @@ export class QueryOrderDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   @IsOptional()
   limit?: number = 10;
 
   @ApiPropertyOptional({ description: 'Filter by store ID' })
-  @IsString()
+  @IsUUID()
   @IsOptional()
   storeId?: string;
 
   @ApiPropertyOptional({ description: 'Filter by customer ID' })
-  @IsString()
+  @IsUUID()
   @IsOptional()
   customerId?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by order status' })
-  @IsString()
+  @ApiPropertyOptional({ description: 'Filter by order status', enum: OrderStatus })
+  @IsEnum(OrderStatus)
   @IsOptional()
   status?: string;
 }

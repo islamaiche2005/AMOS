@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
@@ -18,5 +18,14 @@ export class DashboardController {
   @RequirePermissions(Permissions.ANALYTICS_READ)
   async getOverview(@CurrentUser('tenantId') tenantId: string) {
     return this.dashboardService.getOverview(tenantId);
+  }
+
+  @Get('stores/:storeId/overview')
+  @RequirePermissions(Permissions.ANALYTICS_READ)
+  async getStoreOperationalOverview(
+    @CurrentUser('tenantId') tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+  ) {
+    return this.dashboardService.getStoreOperationalOverview(tenantId, storeId);
   }
 }

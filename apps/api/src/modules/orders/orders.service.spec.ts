@@ -154,15 +154,71 @@ describe('OrdersService', () => {
       expect(mockPrisma.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
         where: expect.objectContaining({ tenantId: 'tenant-1', storeId: 'store-1', deletedAt: null }),
         take: 20,
-        include: expect.objectContaining({
+        select: expect.objectContaining({
           confirmation: { select: { status: true } },
           fulfillment: { select: { status: true } },
-          address: expect.objectContaining({ include: expect.any(Object) }),
+          address: expect.objectContaining({ select: expect.any(Object) }),
         }),
       }));
       expect(mockPrisma.order.count).toHaveBeenCalledWith({
         where: expect.objectContaining({ tenantId: 'tenant-1', storeId: 'store-1', deletedAt: null }),
       });
+    });
+  });
+
+  describe('findOperationalDetail', () => {
+    it('returns a safe operational projection for the exact tenant/store order', async () => {
+      mockPrisma.order.findFirst.mockResolvedValue({
+        id: 'order-1', storeId: 'store-1', orderNumber: 'ORD-1', status: OrderStatus.CONFIRMED,
+        createdAt: new Date('2026-08-15'), updatedAt: new Date('2026-08-15'),
+        deliveryType: 'OFFICE', subtotal: new Prisma.Decimal(2000),
+        shippingCost: new Prisma.Decimal(500), total: new Prisma.Decimal(2500), currency: 'DZD',
+        customer: { firstName: 'Amina', lastName: 'Test', phonePrimary: '+213555000000', phoneSecondary: null },
+        address: {
+          customerName: 'Amina Test', customerPhone: '+213555000000', customerPhone2: '+213666000000',
+          address: '10 Rue', communeId: 'Alger Centre',
+          wilaya: { id: 'wilaya-16', code: 16, nameAr: 'Alger', nameFr: 'Alger' },
+          customerPhoneRaw: '0555000000',
+        },
+        items: [{
+          id: 'item-1', productId: 'product-1', productVariantId: 'variant-1', productName: 'Product',
+          variantName: 'Blue', sku: 'SKU-1', quantity: 2, unitPrice: new Prisma.Decimal(1000),
+          totalPrice: new Prisma.Decimal(2000), currency: 'DZD', costPrice: new Prisma.Decimal(400),
+        }],
+        confirmation: { status: 'CONFIRMED' },
+        fulfillment: { status: 'PICKING', warehouse: { id: 'warehouse-1', name: 'Main', code: 'WH-1' } },
+        warehouse: null,
+        shipments: [{
+          id: 'shipment-1', canonicalStatus: 'WAITING_PICKUP',
+          provider: { id: 'provider-1', code: 'MOCK', name: 'Mock' },
+          packages: [{ trackingNumber: 'TRK-1', labelUrl: 'private' }],
+          createdAt: new Date('2026-08-15'), updatedAt: new Date('2026-08-15'),
+          providerRawStatus: 'private-provider-value',
+        }],
+      });
+
+      const result = await service.findOperationalDetail('tenant-1', 'store-1', 'order-1');
+
+      expect(mockPrisma.order.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'order-1', tenantId: 'tenant-1', storeId: 'store-1', deletedAt: null },
+      }));
+      expect(result.delivery.mode).toBe('STOP_DESK');
+      expect(result.items[0]).toMatchObject({ unitPrice: 1000, lineTotal: 2000 });
+      expect(result.shipment).toMatchObject({ state: 'WAITING_PICKUP', trackingNumber: 'TRK-1' });
+      expect(result.items[0]).not.toHaveProperty('costPrice');
+      expect(result.shipment).not.toHaveProperty('providerRawStatus');
+      expect(result.customer).not.toHaveProperty('email');
+    });
+
+    it('rejects cross-store or cross-tenant order detail through one scoped query', async () => {
+      mockPrisma.order.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.findOperationalDetail('tenant-1', 'store-1', 'foreign-order'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.order.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'foreign-order', tenantId: 'tenant-1', storeId: 'store-1', deletedAt: null },
+      }));
     });
   });
 

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfirmationStatus, FulfillmentStatus, ShipmentStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -6,6 +7,147 @@ export class DashboardService {
   private readonly logger = new Logger(DashboardService.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  async getStoreOperationalOverview(tenantId: string, storeId: string) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const orderScope = { tenantId, storeId, deletedAt: null };
+    const pendingFulfillmentStates = [
+      FulfillmentStatus.UNALLOCATED,
+      FulfillmentStatus.RESERVED,
+      FulfillmentStatus.PICKING,
+      FulfillmentStatus.PACKED,
+    ];
+
+    const [
+      totalOrders,
+      ordersToday,
+      awaitingConfirmation,
+      confirmed,
+      fulfillmentPending,
+      fulfillmentReady,
+      shipmentsCreated,
+      delivered,
+      shortageItems,
+      latestOrders,
+    ] = await Promise.all([
+      this.prisma.order.count({ where: orderScope }),
+      this.prisma.order.count({ where: { ...orderScope, createdAt: { gte: today } } }),
+      this.prisma.order.count({
+        where: {
+          ...orderScope,
+          OR: [
+            { confirmation: { is: null } },
+            {
+              confirmation: {
+                is: {
+                  status: {
+                    in: [ConfirmationStatus.PENDING, ConfirmationStatus.ATTEMPTING],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      }),
+      this.prisma.orderConfirmation.count({
+        where: {
+          tenantId,
+          storeId,
+          status: ConfirmationStatus.CONFIRMED,
+          order: orderScope,
+        },
+      }),
+      this.prisma.order.count({
+        where: {
+          ...orderScope,
+          confirmation: {
+            is: {
+              status: {
+                in: [ConfirmationStatus.CONFIRMED, ConfirmationStatus.NOT_REQUIRED],
+              },
+            },
+          },
+          OR: [
+            { fulfillment: { is: null } },
+            {
+              fulfillment: {
+                is: { status: { in: pendingFulfillmentStates } },
+              },
+            },
+          ],
+        },
+      }),
+      this.prisma.orderFulfillment.count({
+        where: {
+          tenantId,
+          storeId,
+          status: FulfillmentStatus.READY,
+          order: orderScope,
+        },
+      }),
+      this.prisma.shipment.count({
+        where: { tenantId, order: { storeId, deletedAt: null } },
+      }),
+      this.prisma.shipment.count({
+        where: {
+          tenantId,
+          canonicalStatus: ShipmentStatus.DELIVERED,
+          order: { storeId, deletedAt: null },
+        },
+      }),
+      this.prisma.fulfillmentItem.count({
+        where: {
+          tenantId,
+          storeId,
+          shortageQuantity: { gt: 0 },
+          fulfillment: { order: orderScope },
+        },
+      }),
+      this.prisma.order.findMany({
+        where: orderScope,
+        take: 10,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          total: true,
+          currency: true,
+          createdAt: true,
+          address: { select: { customerName: true } },
+          confirmation: { select: { status: true } },
+          fulfillment: { select: { status: true } },
+        },
+      }),
+    ]);
+
+    return {
+      scope: { storeId },
+      metrics: {
+        totalOrders,
+        ordersToday,
+        awaitingConfirmation,
+        confirmed,
+        fulfillmentPending,
+        fulfillmentReady,
+        shipmentsCreated,
+        delivered,
+        shortageItems,
+      },
+      latestOrders: latestOrders.map((order) => ({
+        id: order.id,
+        reference: order.orderNumber,
+        commerceState: order.status,
+        confirmationState: order.confirmation?.status ?? null,
+        fulfillmentState: order.fulfillment?.status ?? null,
+        total: Number(order.total),
+        currency: order.currency,
+        customerName: order.address?.customerName ?? null,
+        createdAt: order.createdAt,
+      })),
+    };
+  }
 
   async getOverview(tenantId: string) {
     const today = new Date();

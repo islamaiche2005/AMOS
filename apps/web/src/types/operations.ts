@@ -58,6 +58,21 @@ export interface ConfirmationWorkItem {
   notes?: Array<{ id: string; content: string; createdAt: string }>;
 }
 
+export interface ConfirmationAssignee {
+  membershipId: string;
+  userId: string;
+  name: string;
+}
+
+export type ConfirmationAttemptOutcome =
+  | 'ANSWERED'
+  | 'NO_ANSWER'
+  | 'BUSY'
+  | 'UNREACHABLE'
+  | 'CALLBACK_REQUESTED';
+
+export type ConfirmationAttemptChannel = 'PHONE' | 'MANUAL';
+
 export interface FulfillmentWorkItemLine {
   orderItemId: string;
   productId?: string | null;
@@ -135,4 +150,28 @@ export interface FulfillmentQueueParams {
   search?: string;
   shortage?: boolean;
   ready?: boolean;
+}
+
+export interface ShipmentOperationsItem {
+  id: string;
+  reference: string;
+  state: string;
+  provider: { id: string; code: string; name: string } | null;
+  trackingNumber: string | null;
+  order: { id: string; reference: string };
+  fulfillment: { state: string | null; readyForShipment: boolean };
+  warehouse: { id: string; name: string; code: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShipmentQueueParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  provider?: string;
+  orderReference?: string;
+  tracking?: string;
+  createdFrom?: string;
+  createdTo?: string;
 }
