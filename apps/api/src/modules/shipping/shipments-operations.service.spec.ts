@@ -68,6 +68,7 @@ describe('ShipmentsService operations list', () => {
     prisma.shipment.findMany.mockResolvedValue([{
       id: 'shipment-a',
       canonicalStatus: ShipmentStatus.WAITING_PICKUP,
+      providerShipmentId: 'MOCK-REF-1',
       providerRawStatus: 'secret-provider-payload',
       createdAt: new Date('2026-08-15T08:00:00.000Z'),
       updatedAt: new Date('2026-08-15T09:00:00.000Z'),
@@ -89,6 +90,7 @@ describe('ShipmentsService operations list', () => {
       id: 'shipment-a',
       state: ShipmentStatus.WAITING_PICKUP,
       trackingNumber: 'TRK-1',
+      providerShipmentId: 'MOCK-REF-1',
       fulfillment: { state: FulfillmentStatus.READY, readyForShipment: true },
     }));
     expect(result.items[0]).not.toHaveProperty('providerRawStatus');

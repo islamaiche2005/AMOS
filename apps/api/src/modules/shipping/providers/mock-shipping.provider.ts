@@ -8,7 +8,8 @@ import {
   ProviderHealthCheck,
   ProviderMetadata,
   ShippingProviderContext,
-  ProviderStatus
+  ProviderStatus,
+  NormalizedCourierShipmentRequest,
 } from '../interfaces/shipping-provider.interface';
 import * as crypto from 'crypto';
 
@@ -50,14 +51,18 @@ export class MockShippingProvider implements ShippingProvider {
     };
   }
 
-  async createShipment(_context: ShippingProviderContext, _payload: CreateShipmentPayload): Promise<ShipmentTrackingInfo> {
-    // Generate a mock tracking number
-    const uniqueId = crypto.randomBytes(4).toString('hex').toUpperCase();
-    const trackingNumber = `TRK-MOCK-${uniqueId}`;
+  async createShipment(_context: ShippingProviderContext, payload: CreateShipmentPayload): Promise<ShipmentTrackingInfo> {
+    const normalized = payload as Partial<NormalizedCourierShipmentRequest>;
+    if (!normalized.idempotencyKey || !normalized.shipmentId) {
+      throw new Error('Mock courier requires an AMOS idempotency key');
+    }
+    const digest = crypto.createHash('sha256').update(normalized.idempotencyKey).digest('hex').toUpperCase();
+    const providerShipmentId = `MOCK-${digest.slice(0, 16)}`;
+    const trackingNumber = `MOCK-TRACK-${digest.slice(0, 12)}`;
     
     return {
+      providerShipmentId,
       trackingNumber,
-      labelUrl: `https://mock-provider.com/labels/${trackingNumber}.pdf`,
       status: 'WAITING_PICKUP'
     };
   }
@@ -90,6 +95,24 @@ export class MockShippingProvider implements ShippingProvider {
     _trackingNumber: string,
   ): Promise<string> {
     return 'DELIVERED';
+  }
+
+  normalizeStatus(rawStatus: string): string | null {
+    const normalized = rawStatus.trim().toUpperCase().replace(/[\s-]+/g, '_');
+    const allowed = new Set([
+      'CREATED',
+      'WAITING_PICKUP',
+      'PICKED_UP',
+      'IN_TRANSIT',
+      'OUT_FOR_DELIVERY',
+      'DELIVERED',
+      'DELIVERY_FAILED',
+      'RETURNING',
+      'RETURNED',
+      'CANCELLED',
+      'FAILED',
+    ]);
+    return allowed.has(normalized) ? normalized : null;
   }
 
   async getShipment(_context: ShippingProviderContext, trackingNumber: string): Promise<any> {

@@ -7,9 +7,13 @@ import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { fulfillmentCenterApi } from '@/lib/api/operations';
+import { fulfillmentCenterApi, shipmentOperationsApi } from '@/lib/api/operations';
 import { SafeApiError, toSafeApiError } from '@/lib/safe-api-error';
-import { FulfillmentWorkItem } from '@/types/operations';
+import {
+  EligibleCourierAccount,
+  FulfillmentWorkItem,
+  ShipmentHandoffResult,
+} from '@/types/operations';
 import {
   InlineNotice,
   OperationalErrorState,
@@ -30,7 +34,7 @@ const nextFulfillmentStates: Record<string, string[]> = {
   READY: ['RELEASED', 'CANCELLED'],
 };
 
-type FulfillmentMutation = 'initialize' | 'pick' | 'pack' | 'shortage' | 'transition';
+type FulfillmentMutation = 'initialize' | 'pick' | 'pack' | 'shortage' | 'transition' | 'handoff';
 
 export function FulfillmentOperations() {
   const { selectedStore, selectedStoreId, isLoading: isStoreLoading, isPermissionDenied, error: storeError, retry: retryStores } = useStoreContext();
@@ -63,7 +67,12 @@ export function FulfillmentOperations() {
   const [mutation, setMutation] = useState<FulfillmentMutation | null>(null);
   const [mutationError, setMutationError] = useState<SafeApiError | null>(null);
   const [mutationSuccess, setMutationSuccess] = useState<string | null>(null);
-  const [pendingConfirm, setPendingConfirm] = useState<'initialize' | 'transition' | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<'initialize' | 'transition' | 'handoff' | null>(null);
+  const [courierAccounts, setCourierAccounts] = useState<EligibleCourierAccount[]>([]);
+  const [courierAccountId, setCourierAccountId] = useState('');
+  const [courierAccountsLoading, setCourierAccountsLoading] = useState(false);
+  const [courierAccountsError, setCourierAccountsError] = useState<SafeApiError | null>(null);
+  const [handoffResult, setHandoffResult] = useState<ShipmentHandoffResult | null>(null);
   const items = listStoreId === selectedStoreId ? loadedItems : [];
   const detail = detailStoreId === selectedStoreId ? loadedDetail : null;
 
@@ -84,6 +93,10 @@ export function FulfillmentOperations() {
     setMutationError(null);
     setMutationSuccess(null);
     setPendingConfirm(null);
+    setCourierAccounts([]);
+    setCourierAccountId('');
+    setCourierAccountsError(null);
+    setHandoffResult(null);
   }, [selectedStoreId]);
 
   useEffect(() => {
@@ -118,6 +131,11 @@ export function FulfillmentOperations() {
       return;
     }
     let active = true;
+    setDetail(null);
+    setDetailStoreId(null);
+    setCourierAccounts([]);
+    setCourierAccountId('');
+    setHandoffResult(null);
     setDetailLoading(true);
     setDetailError(null);
     fulfillmentCenterApi.detail(selectedStoreId, detailId)
@@ -147,6 +165,33 @@ export function FulfillmentOperations() {
     setShortageReason(line.shortageReason ?? '');
     setShortageNote(line.operationalNote ?? '');
   }, [detail, shortageOrderItemId]);
+
+  useEffect(() => {
+    if (!selectedStoreId || !detail?.warehouse?.id || !detail.operational.readyForShipment) {
+      setCourierAccounts([]);
+      setCourierAccountId('');
+      setCourierAccountsError(null);
+      return;
+    }
+    let active = true;
+    setCourierAccountsLoading(true);
+    setCourierAccountsError(null);
+    shipmentOperationsApi.eligibleAccounts(selectedStoreId, detail.warehouse.id)
+      .then((accounts) => {
+        if (!active) return;
+        setCourierAccounts(accounts);
+        setCourierAccountId((current) => accounts.some((account) => account.id === current) ? current : accounts[0]?.id ?? '');
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setCourierAccounts([]);
+          setCourierAccountId('');
+          setCourierAccountsError(toSafeApiError(requestError));
+        }
+      })
+      .finally(() => { if (active) setCourierAccountsLoading(false); });
+    return () => { active = false; };
+  }, [detail?.operational.readyForShipment, detail?.warehouse?.id, selectedStoreId]);
 
   const columns = useMemo<ColumnDef<FulfillmentWorkItem>[]>(() => [
     { id: 'order', header: 'الطلب', cell: (item) => <span className="font-data font-black text-brand-300">#{item.order.reference}</span>, minWidth: '130px' },
@@ -251,6 +296,24 @@ export function FulfillmentOperations() {
       await runMutation('initialize', 'تم تهيئة بنود التجهيز من أدلة الحجز الحالية.', (storeId, orderId) => fulfillmentCenterApi.initialize(storeId, orderId));
     } else if (pendingConfirm === 'transition' && transitionTo) {
       await runMutation('transition', 'تم تطبيق انتقال التجهيز القانوني.', (storeId, orderId) => fulfillmentCenterApi.transition(storeId, orderId, transitionTo));
+    } else if (pendingConfirm === 'handoff' && courierAccountId && selectedStoreId && detailId) {
+      const storeAtStart = selectedStoreId;
+      setMutation('handoff');
+      setMutationError(null);
+      setMutationSuccess(null);
+      try {
+        const result = await shipmentOperationsApi.handoff(storeAtStart, detailId, courierAccountId);
+        if (currentStoreRef.current === storeAtStart) {
+          setHandoffResult(result);
+          setMutationSuccess(result.reused ? 'تم استرجاع نتيجة التسليم السابقة دون إرسال مكرر.' : 'تم تسليم الشحنة إلى محول شركة التوصيل بنجاح.');
+          setRefreshKey((current) => current + 1);
+          setDetailRefreshKey((current) => current + 1);
+        }
+      } catch (requestError: unknown) {
+        if (currentStoreRef.current === storeAtStart) setMutationError(toSafeApiError(requestError));
+      } finally {
+        if (currentStoreRef.current === storeAtStart) setMutation(null);
+      }
     }
     setPendingConfirm(null);
   };
@@ -324,6 +387,13 @@ export function FulfillmentOperations() {
                 onPack={submitPack}
                 onShortage={submitShortage}
                 onTransition={() => setPendingConfirm('transition')}
+                courierAccounts={courierAccounts}
+                courierAccountId={courierAccountId}
+                setCourierAccountId={setCourierAccountId}
+                courierAccountsLoading={courierAccountsLoading}
+                courierAccountsError={courierAccountsError}
+                handoffResult={handoffResult}
+                onHandoff={() => setPendingConfirm('handoff')}
               />
             </div>
           ) : null}
@@ -332,8 +402,8 @@ export function FulfillmentOperations() {
 
       <ConfirmDialog
         isOpen={pendingConfirm !== null}
-        title={pendingConfirm === 'initialize' ? 'تأكيد تهيئة التجهيز' : 'تأكيد انتقال حالة التجهيز'}
-        description={pendingConfirm === 'initialize' ? 'سيطابق الخادم بنود الطلب مع أدلة المخزون والحجز الحالية، وسيفشل مغلقًا عند غياب الدليل.' : `سيطلب من الخادم نقل حالة التجهيز إلى ${transitionTo}.`}
+        title={pendingConfirm === 'initialize' ? 'تأكيد تهيئة التجهيز' : pendingConfirm === 'handoff' ? 'تأكيد تسليم الشحنة' : 'تأكيد انتقال حالة التجهيز'}
+        description={pendingConfirm === 'initialize' ? 'سيطابق الخادم بنود الطلب مع أدلة المخزون والحجز الحالية، وسيفشل مغلقًا عند غياب الدليل.' : pendingConfirm === 'handoff' ? 'سيستخدم الخادم الحساب المحدد صراحةً ويرسل طلبًا موحدًا دون كشف بيانات الاعتماد.' : `سيطلب من الخادم نقل حالة التجهيز إلى ${transitionTo}.`}
         confirmLabel="متابعة"
         loading={mutation !== null}
         onConfirm={() => void confirmPendingAction()}
@@ -367,6 +437,13 @@ function FulfillmentActions(props: {
   onPack: (event: FormEvent) => void;
   onShortage: (event: FormEvent) => void;
   onTransition: () => void;
+  courierAccounts: EligibleCourierAccount[];
+  courierAccountId: string;
+  setCourierAccountId: (value: string) => void;
+  courierAccountsLoading: boolean;
+  courierAccountsError: SafeApiError | null;
+  handoffResult: ShipmentHandoffResult | null;
+  onHandoff: () => void;
 }) {
   const disabled = props.mutation !== null;
   const state = props.item.order.fulfillmentState;
@@ -413,6 +490,32 @@ function FulfillmentActions(props: {
           </select>
           <p className="text-[11px] leading-5 text-surface-500">الانتقال إلى READY يمر حصريًا عبر خدمة الانتقالات القانونية، والخادم يرفضه عند وجود نقص أو تعبئة غير مكتملة.</p>
           <ActionButton onClick={props.onTransition} disabled={disabled || !props.transitionTo || !props.item.operational.initialized} loading={props.mutation === 'transition'}>تطبيق الانتقال القانوني</ActionButton>
+        </div>
+      )}
+
+      {state === 'READY' && (
+        <div className="amos-panel space-y-3 p-4">
+          <label className="text-xs font-bold text-surface-300">حساب شركة التوصيل</label>
+          {props.courierAccountsError && <ActionNotice tone="error">{props.courierAccountsError.message}</ActionNotice>}
+          <select
+            value={props.courierAccountId}
+            onChange={(event) => props.setCourierAccountId(event.target.value)}
+            className="amos-field w-full"
+            disabled={disabled || props.courierAccountsLoading || props.courierAccounts.length === 0}
+          >
+            {props.courierAccounts.length === 0 ? <option value="">لا يوجد حساب مؤهل لهذا المستودع</option> : props.courierAccounts.map((account) => (
+              <option key={account.id} value={account.id}>{account.provider.name} — {account.name}</option>
+            ))}
+          </select>
+          <p className="text-[11px] leading-5 text-surface-500">لا يوجد اختيار تلقائي. الحساب يجب أن يكون مفعّلًا ومربوطًا بهذا المتجر والمستودع.</p>
+          <ActionButton onClick={props.onHandoff} disabled={disabled || !props.courierAccountId} loading={props.mutation === 'handoff'}>تسليم إلى شركة التوصيل</ActionButton>
+          {props.handoffResult && (
+            <div className="border border-emerald-500/20 bg-emerald-500/5 p-3 text-[11px] text-emerald-100">
+              <p>الحالة: <span className="font-data">{props.handoffResult.state}</span></p>
+              <p>مرجع المزود: <span className="font-data" dir="ltr">{props.handoffResult.providerShipmentId || '—'}</span></p>
+              <p>التتبع: <span className="font-data" dir="ltr">{props.handoffResult.trackingNumber || '—'}</span></p>
+            </div>
+          )}
         </div>
       )}
     </section>

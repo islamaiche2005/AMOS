@@ -9,6 +9,7 @@ import {
   RecordFulfillmentQuantitiesDto,
   ReportFulfillmentShortageDto,
 } from './dto/fulfillment-center.dto';
+import { FulfillmentShipmentHandoffDto } from '../shipping/dto/shipment-handoff.dto';
 
 describe('FulfillmentCenterController RBAC', () => {
   const permissionsFor = (method: keyof FulfillmentCenterController) =>
@@ -90,5 +91,14 @@ describe('Fulfillment Center DTO safety', () => {
     expect(extraFields.map((error) => error.property)).toEqual(
       expect.arrayContaining(['actorId', 'shortageReportedAt']),
     );
+  });
+
+  it('requires an explicit courier account for shipment handoff', async () => {
+    const missing = await validate(plainToInstance(FulfillmentShipmentHandoffDto, {}));
+    const valid = await validate(plainToInstance(FulfillmentShipmentHandoffDto, {
+      courierAccountId: 'c184c42f-6af3-4cb6-9b9a-9c0a6bce7f0d',
+    }));
+    expect(missing.map((error) => error.property)).toContain('courierAccountId');
+    expect(valid).toHaveLength(0);
   });
 });

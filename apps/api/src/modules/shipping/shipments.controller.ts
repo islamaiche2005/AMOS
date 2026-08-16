@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Patch, Param, Body, Headers, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Body, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
@@ -15,29 +15,6 @@ import { ShipmentStatus } from '@prisma/client';
 @Controller({ version: '1', path: 'shipments' })
 export class ShipmentsController {
   constructor(private readonly shipmentsService: ShipmentsService) {}
-
-  @Post('order/:orderId')
-  @RequirePermissions(Permissions.SHIPMENTS_CREATE)
-  async createShipment(
-    @CurrentUser('tenantId') tenantId: string,
-    @CurrentUser('userId') userId: string,
-    @Param('orderId') orderId: string,
-    @Body('providerId') providerId?: string,
-  ) {
-    const shipment = await this.shipmentsService.createShipmentForOrder(tenantId, userId, orderId, providerId);
-    return shipment;
-  }
-
-  @Post(':id/sync')
-  @RequirePermissions(Permissions.SHIPMENTS_UPDATE)
-  async syncShipment(
-    @CurrentUser('tenantId') tenantId: string,
-    @CurrentUser('userId') userId: string,
-    @Param('id') shipmentId: string,
-  ) {
-    const result = await this.shipmentsService.syncShipmentStatus(tenantId, userId, shipmentId);
-    return result;
-  }
 
   @Get('order/:orderId')
   @RequirePermissions(Permissions.SHIPMENTS_READ)

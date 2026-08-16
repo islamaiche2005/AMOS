@@ -1,5 +1,4 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { FulfillmentStatus } from '@prisma/client';
 import { ShipmentsService } from './shipments.service';
 import { ShippingCompaniesService } from './shipping-companies.service';
 
@@ -61,130 +60,19 @@ describe('Shipping scope security', () => {
     });
   });
 
-  describe('shipment warehouse resolution', () => {
-    let prisma: any;
-    let service: ShipmentsService;
-    const order = {
-      id: 'order-a',
-      tenantId: 'tenant-a',
-      storeId: 'store-a',
-      warehouseId: 'warehouse-b',
-      total: 100,
-      address: {
-        customerName: 'Customer',
-        customerPhone: '0550000000',
-        address: 'Address',
-        wilayaId: '16',
-        communeId: '1601',
-      },
-      items: [],
-      fulfillment: {
-        id: 'fulfillment-a',
-        tenantId: 'tenant-a',
-        storeId: 'store-a',
-        warehouseId: 'warehouse-b',
-        status: FulfillmentStatus.READY,
-      },
-    };
-
-    beforeEach(() => {
-      prisma = {
-        order: { findUnique: jest.fn().mockResolvedValue(order) },
-        shipment: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          create: jest.fn().mockResolvedValue({ id: 'shipment-a', warehouseId: 'warehouse-b' }),
-        },
-        warehouse: { findFirst: jest.fn().mockResolvedValue({ id: 'warehouse-b' }) },
-        shipmentProvider: { upsert: jest.fn().mockResolvedValue({ id: 'provider-a' }) },
-      };
-      service = new ShipmentsService(
-        prisma,
+  describe('legacy shipment creation entrypoint', () => {
+    it('fails closed instead of selecting a warehouse, provider, or account implicitly', async () => {
+      const service = new ShipmentsService(
+        {} as any,
         {} as any,
         { logAction: jest.fn() } as any,
         { emit: jest.fn() } as any,
         { transitionShipment: jest.fn() } as any,
       );
-    });
 
-    it('selects the exact warehouse assigned to the already-scoped order', async () => {
-      await expect(
-        service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
-      ).resolves.toMatchObject({ warehouseId: 'warehouse-b' });
-      expect(prisma.order.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'order-a', tenantId: 'tenant-a' } }),
+      await expect(service.createShipmentForOrder()).rejects.toThrow(
+        'explicit store-scoped shipment handoff endpoint',
       );
-      expect(prisma.warehouse.findFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'warehouse-b',
-          tenantId: 'tenant-a',
-          storeId: 'store-a',
-          isActive: true,
-          deletedAt: null,
-        },
-      });
-      expect(prisma.shipment.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            tenantId: 'tenant-a',
-            orderId: 'order-a',
-            warehouseId: 'warehouse-b',
-          }),
-        }),
-      );
-    });
-
-    it('fails closed when the scoped order has no warehouse assignment', async () => {
-      prisma.order.findUnique.mockResolvedValue({
-        ...order,
-        warehouseId: null,
-        fulfillment: { ...order.fulfillment, warehouseId: null },
-      });
-      await expect(
-        service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.warehouse.findFirst).not.toHaveBeenCalled();
-      expect(prisma.shipmentProvider.upsert).not.toHaveBeenCalled();
-    });
-
-    it('rejects shipment creation before canonical fulfillment READY', async () => {
-      prisma.order.findUnique.mockResolvedValue({
-        ...order,
-        fulfillment: { ...order.fulfillment, status: FulfillmentStatus.PACKED },
-      });
-      await expect(
-        service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.shipment.findFirst).not.toHaveBeenCalled();
-      expect(prisma.shipmentProvider.upsert).not.toHaveBeenCalled();
-    });
-
-    it('rejects fulfillment warehouse mismatch before provider or shipment writes', async () => {
-      prisma.order.findUnique.mockResolvedValue({
-        ...order,
-        fulfillment: { ...order.fulfillment, warehouseId: 'warehouse-foreign' },
-      });
-      await expect(
-        service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.shipment.findFirst).not.toHaveBeenCalled();
-      expect(prisma.shipmentProvider.upsert).not.toHaveBeenCalled();
-    });
-
-    it('rejects an assigned warehouse outside the order tenant/store scope', async () => {
-      prisma.warehouse.findFirst.mockResolvedValue(null);
-      await expect(
-        service.createShipmentForOrder('tenant-a', 'user-a', 'order-a'),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.warehouse.findFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'warehouse-b',
-          tenantId: 'tenant-a',
-          storeId: 'store-a',
-          isActive: true,
-          deletedAt: null,
-        },
-      });
-      expect(prisma.shipmentProvider.upsert).not.toHaveBeenCalled();
     });
   });
 });

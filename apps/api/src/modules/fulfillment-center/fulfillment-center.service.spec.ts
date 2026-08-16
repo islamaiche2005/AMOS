@@ -172,7 +172,7 @@ describe('FulfillmentCenterService', () => {
       }),
     };
     shipments = {
-      createShipmentForOrder: jest.fn().mockResolvedValue({
+      handoff: jest.fn().mockResolvedValue({
         id: 'shipment-1',
         status: 'WAITING_PICKUP',
       }),
@@ -592,10 +592,10 @@ describe('FulfillmentCenterService', () => {
 
   describe('shipment handoff and warehouse isolation', () => {
     it('rejects shipment handoff before canonical READY', async () => {
-      await expect(service.createShipment(scope, 'order-1')).rejects.toThrow(
+      await expect(service.createShipment(scope, 'order-1', 'account-1')).rejects.toThrow(
         'Only READY fulfillment',
       );
-      expect(shipments.createShipmentForOrder).not.toHaveBeenCalled();
+      expect(shipments.handoff).not.toHaveBeenCalled();
     });
 
     it('hands a fully packed READY fulfillment to provider-neutral shipment creation', async () => {
@@ -603,13 +603,13 @@ describe('FulfillmentCenterService', () => {
       prisma.orderFulfillment.findFirst.mockResolvedValue(
         writeFulfillment({ status: FulfillmentStatus.READY, items: [item] }),
       );
-      await expect(service.createShipment(scope, 'order-1')).resolves.toMatchObject({
+      await expect(service.createShipment(scope, 'order-1', 'account-1')).resolves.toMatchObject({
         id: 'shipment-1',
       });
-      expect(shipments.createShipmentForOrder).toHaveBeenCalledWith(
-        'tenant-1',
-        'user-1',
+      expect(shipments.handoff).toHaveBeenCalledWith(
+        { tenantId: 'tenant-1', storeId: 'store-1', actorId: 'user-1' },
         'order-1',
+        'account-1',
       );
       expect(audit.logAction).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'fulfillment.shipment_handoff' }),
@@ -629,10 +629,10 @@ describe('FulfillmentCenterService', () => {
           },
         }),
       );
-      await expect(service.createShipment(scope, 'order-1')).rejects.toThrow(
+      await expect(service.createShipment(scope, 'order-1', 'account-1')).rejects.toThrow(
         'warehouse scope is invalid',
       );
-      expect(shipments.createShipmentForOrder).not.toHaveBeenCalled();
+      expect(shipments.handoff).not.toHaveBeenCalled();
     });
   });
 });

@@ -14,7 +14,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { OperationalStateTransitionsService } from '../operational-states/operational-state-transitions.service';
-import { ShipmentsService } from '../shipping/shipments.service';
+import { ShipmentHandoffService } from '../shipping/shipment-handoff.service';
 import {
   FulfillmentQueueQueryDto,
   RecordFulfillmentQuantitiesDto,
@@ -31,7 +31,7 @@ export class FulfillmentCenterService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly transitions: OperationalStateTransitionsService,
-    private readonly shipments: ShipmentsService,
+    private readonly shipmentHandoff: ShipmentHandoffService,
     private readonly audit: AuditService,
   ) {}
 
@@ -726,16 +726,24 @@ export class FulfillmentCenterService {
     });
   }
 
-  async createShipment(scope: FulfillmentCenterScope, orderId: string) {
+  async createShipment(
+    scope: FulfillmentCenterScope,
+    orderId: string,
+    courierAccountId: string,
+  ) {
     const fulfillment = await this.loadForWrite(this.prisma, scope, orderId);
     if (fulfillment.status !== FulfillmentStatus.READY) {
       throw new BadRequestException('Only READY fulfillment can be handed to shipment');
     }
     this.assertReady(fulfillment);
-    const shipment = await this.shipments.createShipmentForOrder(
-      scope.tenantId,
-      scope.userId,
+    const shipment = await this.shipmentHandoff.handoff(
+      {
+        tenantId: scope.tenantId,
+        storeId: scope.storeId,
+        actorId: scope.userId,
+      },
       orderId,
+      courierAccountId,
     );
     void this.audit.logAction({
       tenantId: scope.tenantId,
@@ -746,7 +754,7 @@ export class FulfillmentCenterService {
       action: 'fulfillment.shipment_handoff',
       entityType: 'OrderFulfillment',
       entityId: fulfillment.id,
-      metadata: { orderId, shipmentId: shipment.id },
+        metadata: { orderId, shipmentId: shipment.id, courierAccountId },
     });
     return shipment;
   }

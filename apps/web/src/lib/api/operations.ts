@@ -10,6 +10,8 @@ import {
   QueueResponse,
   ShipmentOperationsItem,
   ShipmentQueueParams,
+  EligibleCourierAccount,
+  ShipmentHandoffResult,
 } from '@/types/operations';
 
 export const confirmationCenterApi = {
@@ -135,6 +137,26 @@ export const shipmentOperationsApi = {
     const response = await apiClient.get<QueueResponse<ShipmentOperationsItem>>(
       `/stores/${encodeURIComponent(storeId)}/shipments`,
       { params },
+    );
+    return response.data;
+  },
+  eligibleAccounts: async (storeId: string, warehouseId: string) => {
+    const response = await apiClient.get<EligibleCourierAccount[]>(
+      `/stores/${encodeURIComponent(storeId)}/shipments/courier-accounts`,
+      { params: { warehouseId } },
+    );
+    return response.data;
+  },
+  handoff: async (storeId: string, orderId: string, courierAccountId: string) => {
+    const response = await apiClient.post<ShipmentHandoffResult>(
+      `/stores/${encodeURIComponent(storeId)}/shipments/handoff`,
+      { orderId, courierAccountId },
+    );
+    return response.data;
+  },
+  sync: async (storeId: string, shipmentId: string) => {
+    const response = await apiClient.post<ShipmentHandoffResult>(
+      `/stores/${encodeURIComponent(storeId)}/shipments/${encodeURIComponent(shipmentId)}/sync`,
     );
     return response.data;
   },

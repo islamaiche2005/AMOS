@@ -116,6 +116,12 @@ export function ShippingOperations() {
       minWidth: '150px',
     },
     {
+      id: 'providerReference',
+      header: 'مرجع المزود',
+      cell: (shipment) => <span dir="ltr" className="font-data inline-block">{shipment.providerShipmentId || '—'}</span>,
+      minWidth: '170px',
+    },
+    {
       id: 'warehouse',
       header: 'المستودع',
       cell: (shipment) => (

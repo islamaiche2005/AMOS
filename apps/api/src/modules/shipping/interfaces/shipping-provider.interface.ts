@@ -1,4 +1,5 @@
 export interface ShipmentTrackingInfo {
+  providerShipmentId?: string;
   trackingNumber: string;
   labelUrl?: string;
   status: string;
@@ -20,6 +21,21 @@ export interface CreateShipmentPayload {
   isCod: boolean;
   codAmount: number;
   packages: Array<{ weight?: number; length?: number; width?: number; height?: number }>;
+}
+
+export type CourierDeliveryMode = 'HOME' | 'STOP_DESK';
+
+export interface NormalizedCourierShipmentRequest extends CreateShipmentPayload {
+  tenantId: string;
+  storeId: string;
+  shipmentId: string;
+  idempotencyKey: string;
+  currency: string;
+  deliveryMode: CourierDeliveryMode;
+  secondaryPhone?: string;
+  warehouse: { id: string; code: string; name: string };
+  courierAccountId: string;
+  items: Array<{ sku?: string; name: string; quantity: number }>;
 }
 
 export interface ProviderCapabilities {
@@ -173,5 +189,8 @@ export interface ShippingProvider {
    * Fetches the latest status string
    */
   syncShipment(context: ShippingProviderContext, trackingNumber: string): Promise<string>;
+
+  /** Explicit provider-owned raw-status mapping. Unknown values return null. */
+  normalizeStatus?(rawStatus: string): string | null;
 }
 

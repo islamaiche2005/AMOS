@@ -69,6 +69,10 @@ describe('ShippingManager', () => {
 
   it('should create a shipment using the mock provider', async () => {
     const payload = {
+      tenantId: 'tenant-1',
+      storeId: 'store-1',
+      shipmentId: 'shipment-1',
+      idempotencyKey: 'shipment-1',
       orderId: '123',
       recipientName: 'Test',
       phone: '1234',
@@ -77,13 +81,22 @@ describe('ShippingManager', () => {
       commune: 'Algiers',
       isCod: false,
       codAmount: 0,
+      currency: 'DZD',
+      deliveryMode: 'HOME' as const,
+      warehouse: { id: 'warehouse-1', code: 'WH-1', name: 'Main' },
+      courierAccountId: 'account-1',
+      items: [],
       packages: [],
     };
 
-    const result = await manager.createShipment('tenant-1', undefined, payload);
-    expect(result.providerId).toBe('MOCK');
-    expect(result.trackingInfo).toBeDefined();
-    expect(result.trackingInfo.trackingNumber).toMatch(/^TRK-MOCK-/);
+    const result = await manager.createShipmentWithContext('MOCK', {
+      tenantId: 'tenant-1',
+      environment: 'SANDBOX',
+      configuration: { isProduction: false, apiKey: '' },
+      credentials: {},
+    }, payload);
+    expect(result.providerShipmentId).toMatch(/^MOCK-/);
+    expect(result.trackingNumber).toMatch(/^MOCK-TRACK-/);
   });
 
   it('should throw BadRequestException if tracking is unsupported', async () => {
@@ -96,6 +109,18 @@ describe('ShippingManager', () => {
 
     // Restore
     mockProvider.capabilities.tracking = originalTracking;
+  });
+
+  it('fails closed when adapter configuration validation rejects', async () => {
+    const mockProvider = registry.getProvider('MOCK') as any;
+    const validation = jest.spyOn(mockProvider, 'validateCredentials').mockResolvedValueOnce(false);
+    await expect(manager.validateConfiguration('MOCK', {
+      tenantId: 'tenant-1',
+      environment: 'SANDBOX',
+      configuration: { isProduction: false, apiKey: '' },
+      credentials: {},
+    })).rejects.toThrow('configuration is invalid');
+    validation.mockRestore();
   });
 
   it('should successfully get provider health', async () => {

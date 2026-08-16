@@ -1786,6 +1786,7 @@ model Shipment {
   provider         ShipmentProvider? @relation(fields: [providerId], references: [id])
   courierAccountId String?
   courierAccount   CourierAccount?   @relation(fields: [courierAccountId], references: [id])
+  providerShipmentId String?
 
   status              ShipmentStatus @default(CREATED)
   canonicalStatus     ShipmentStatus @default(CREATED)
@@ -1828,6 +1829,7 @@ model Shipment {
   @@index([warehouseId])
   @@index([status])
   @@index([tenantId, canonicalStatus])
+  @@index([courierAccountId, providerShipmentId], map: "shipments_account_provider_reference_idx")
   @@map("shipments")
 }
 

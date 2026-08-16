@@ -35,6 +35,7 @@ import { ShippingPricingEngine } from "./pricing/shipping-pricing.engine";
 import { ShippingPricingRulesService } from "./pricing/shipping-pricing-rules.service";
 import { ShippingPricingRulesController } from "./pricing/shipping-pricing-rules.controller";
 import { ShipmentOperationsController } from "./shipment-operations.controller";
+import { ShipmentHandoffService } from "./shipment-handoff.service";
 
 @Module({
   imports: [
@@ -85,6 +86,7 @@ import { ShipmentOperationsController } from "./shipment-operations.controller";
     ProviderConfigurationResolver,
     ShippingManager,
     ShipmentsService,
+    ShipmentHandoffService,
     WebhookService,
     RetryEngineService,
     RetryEngineProcessor,
@@ -96,6 +98,7 @@ import { ShipmentOperationsController } from "./shipment-operations.controller";
   exports: [
     ShippingRateEngine,
     ShipmentsService,
+    ShipmentHandoffService,
     ShippingManager,
     RetryEngineService,
     ShippingCompaniesService,

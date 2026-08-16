@@ -157,12 +157,37 @@ export interface ShipmentOperationsItem {
   reference: string;
   state: string;
   provider: { id: string; code: string; name: string } | null;
+  providerShipmentId: string | null;
   trackingNumber: string | null;
   order: { id: string; reference: string };
   fulfillment: { state: string | null; readyForShipment: boolean };
   warehouse: { id: string; name: string; code: string };
   createdAt: string;
   updatedAt: string;
+}
+
+export interface EligibleCourierAccount {
+  id: string;
+  name: string;
+  warehouseId: string;
+  provider: { id: string; code: string; name: string };
+}
+
+export interface ShipmentHandoffResult {
+  id: string;
+  order: { id: string; reference: string };
+  provider: { id: string; code: string; name: string } | null;
+  courierAccount: { id: string; name: string } | null;
+  providerShipmentId: string | null;
+  trackingNumber: string | null;
+  state: string;
+  submission: {
+    status: string;
+    attempts: number;
+    maxAttempts: number;
+    nextRetryAt: string | null;
+  } | null;
+  reused: boolean;
 }
 
 export interface ShipmentQueueParams {

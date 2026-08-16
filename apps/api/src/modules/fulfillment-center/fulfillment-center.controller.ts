@@ -24,6 +24,7 @@ import {
   ReportFulfillmentShortageDto,
   TransitionFulfillmentDto,
 } from './dto/fulfillment-center.dto';
+import { FulfillmentShipmentHandoffDto } from '../shipping/dto/shipment-handoff.dto';
 
 @ApiTags('Fulfillment Center')
 @ApiBearerAuth()
@@ -130,7 +131,12 @@ export class FulfillmentCenterController {
     @CurrentUser() user: any,
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() dto: FulfillmentShipmentHandoffDto,
   ) {
-    return this.service.createShipment(this.scope(tenantId, storeId, user), orderId);
+    return this.service.createShipment(
+      this.scope(tenantId, storeId, user),
+      orderId,
+      dto.courierAccountId,
+    );
   }
 }

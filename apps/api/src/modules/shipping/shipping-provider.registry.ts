@@ -29,6 +29,10 @@ export class ShippingProviderRegistry {
     return provider;
   }
 
+  hasProvider(providerId: string): boolean {
+    return this.providers.has(providerId);
+  }
+
   getProvidersMetadata(): ProviderMetadata[] {
     const metadata: ProviderMetadata[] = [];
     for (const provider of this.providers.values()) {

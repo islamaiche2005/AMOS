@@ -1,7 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ShippingManager } from './shipping.manager';
-import { CreateShipmentPayload } from './interfaces/shipping-provider.interface';
 import { AuditService } from '../audit/audit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FulfillmentStatus, Prisma, ShipmentSource, ShipmentStatus } from '@prisma/client';
@@ -115,6 +114,7 @@ export class ShipmentsService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
+          providerShipmentId: true,
           canonicalStatus: true,
           createdAt: true,
           updatedAt: true,
@@ -143,6 +143,7 @@ export class ShipmentsService {
         reference: shipment.id,
         state: shipment.canonicalStatus,
         provider: shipment.provider,
+        providerShipmentId: shipment.providerShipmentId,
         trackingNumber: shipment.packages[0]?.trackingNumber ?? null,
         order: {
           id: shipment.order.id,
@@ -165,136 +166,10 @@ export class ShipmentsService {
     };
   }
 
-  async createShipmentForOrder(tenantId: string, userId: string, orderId: string, requestedProviderId?: string) {
-    // 1. Fetch Order details
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId, tenantId },
-      include: {
-        address: true,
-        items: true,
-        fulfillment: true,
-      }
-    });
-
-    if (!order) {
-      throw new NotFoundException(`Order ${orderId} not found`);
-    }
-
-    if (!order.address) {
-      throw new BadRequestException('Order does not have a shipping address');
-    }
-
-    if (!order.fulfillment || order.fulfillment.status !== FulfillmentStatus.READY) {
-      throw new BadRequestException('Order fulfillment must be READY before shipment creation');
-    }
-    if (
-      order.fulfillment.tenantId !== tenantId ||
-      order.fulfillment.storeId !== order.storeId ||
-      !order.warehouseId ||
-      order.fulfillment.warehouseId !== order.warehouseId
-    ) {
-      throw new BadRequestException('Fulfillment scope or warehouse does not match the order');
-    }
-
-    // Check if order already has an active shipment
-    const existingShipment = await this.prisma.shipment.findFirst({
-      where: { orderId, tenantId, status: { not: 'CANCELLED' } }
-    });
-
-    if (existingShipment) {
-      throw new BadRequestException('Order already has an active shipment');
-    }
-
-    // 2. Prepare Payload for Provider
-    const payload: CreateShipmentPayload = {
-      orderId: order.id,
-      recipientName: order.address.customerName,
-      phone: order.address.customerPhone,
-      address: order.address.address,
-      wilaya: order.address.wilayaId,
-      commune: order.address.communeId || '',
-      isCod: Number(order.total) > 0, // Simplified assumption
-      codAmount: Number(order.total),
-      packages: [
-        { weight: 1 } // Simplified default package
-      ]
-    };
-
-    // 3. Dispatch to Provider via Manager (Bypassed for MVP to use DB providers)
-    // const { providerId, trackingInfo } = await this.manager.createShipment(tenantId, requestedProviderId, payload);
-    const providerId = requestedProviderId || 'MOCK';
-    const trackingInfo = {
-      trackingNumber: `TRK-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      labelUrl: null
-    };
-
-    // 4. Save to Prisma using the warehouse already assigned to the scoped order.
-    if (!order.warehouseId) {
-      throw new BadRequestException('Order does not have an assigned warehouse');
-    }
-    const warehouse = await this.prisma.warehouse.findFirst({
-      where: {
-        id: order.warehouseId,
-        tenantId,
-        storeId: order.storeId,
-        isActive: true,
-        deletedAt: null,
-      }
-    });
-
-    if (!warehouse) {
-      throw new BadRequestException('Order warehouse not found in tenant/store scope');
-    }
-
-    // Ensure the ShipmentProvider exists in DB
-    const dbProvider = await this.prisma.shipmentProvider.upsert({
-      where: { code: providerId },
-      update: {},
-      create: {
-        code: providerId,
-        name: providerId,
-        country: 'DZ',
-      }
-    });
-
-    const shipment = await this.prisma.shipment.create({
-      data: {
-        tenantId,
-        orderId,
-        warehouseId: warehouse.id,
-        providerId: dbProvider.id,
-        status: ShipmentStatus.WAITING_PICKUP,
-        canonicalStatus: ShipmentStatus.WAITING_PICKUP,
-        packages: {
-          create: {
-            packageNumber: 1,
-            trackingNumber: trackingInfo.trackingNumber,
-            labelUrl: trackingInfo.labelUrl,
-          }
-        },
-        history: {
-          create: {
-            status: ShipmentStatus.WAITING_PICKUP,
-            canonicalStatus: ShipmentStatus.WAITING_PICKUP,
-            source: 'SYSTEM',
-            reason: 'Shipment created and dispatched to provider'
-          }
-        }
-      },
-      include: { packages: true, history: true }
-    });
-    
-    this.auditService.logAction({
-      tenantId,
-      userId,
-      module: 'Shipping',
-      action: 'shipping.dispatch',
-      entityType: 'Shipment',
-      entityId: shipment.id,
-      after: shipment,
-    });
-
-    return shipment;
+  async createShipmentForOrder() {
+    throw new BadRequestException(
+      'Use the explicit store-scoped shipment handoff endpoint with a courier account',
+    );
   }
 
   async syncShipmentStatus(tenantId: string, userId: string, shipmentId: string) {
