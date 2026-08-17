@@ -9,6 +9,7 @@ export interface OrderItemContext {
 }
 
 import { DeliveryType, ShippingPricingDeliveryMode } from '@prisma/client';
+import { ShippingPricingResolution } from '../../shipping/pricing/shipping-pricing.types';
 
 export interface StoreShippingPricingContext {
   commune?: string;
@@ -39,6 +40,7 @@ export interface PricingContext {
   taxTotal: number;
   grandTotal: number;
   freeShippingApplied?: boolean;
+  shippingResolution?: ShippingPricingResolution;
 
   // Track applied rules/coupons
   appliedCouponId?: string;

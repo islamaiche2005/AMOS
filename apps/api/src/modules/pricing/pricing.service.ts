@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingPipeline } from './pipeline/pricing-pipeline';
 import { PricingContext, OrderItemContext, StoreShippingPricingContext } from './pipeline/pricing-context';
-import { DeliveryType } from '@prisma/client';
+import { DeliveryType, Prisma } from '@prisma/client';
 
 export interface CalculateTotalsPayload {
   tenantId: string;
@@ -27,7 +27,10 @@ export class PricingService {
     private readonly pipeline: PricingPipeline,
   ) {}
 
-  async calculateOrderTotals(payload: CalculateTotalsPayload): Promise<PricingContext> {
+  async calculateOrderTotals(
+    payload: CalculateTotalsPayload,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<PricingContext> {
     if (!payload.items || payload.items.length === 0) {
       throw new BadRequestException('Order items cannot be empty');
     }
@@ -39,7 +42,8 @@ export class PricingService {
       if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
         throw new BadRequestException('Quantity must be a positive integer');
       }
-      const variant = await this.prisma.productVariant.findFirst({
+      const database = transaction ?? this.prisma;
+      const variant = await database.productVariant.findFirst({
         where: {
           id: item.productVariantId,
           tenantId: payload.tenantId,
@@ -94,7 +98,7 @@ export class PricingService {
     };
 
     // 3. Execute Pipeline
-    const finalContext = await this.pipeline.execute(initialContext);
+    const finalContext = await this.pipeline.execute(initialContext, transaction);
 
     return finalContext;
   }

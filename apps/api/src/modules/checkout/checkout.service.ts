@@ -1,12 +1,15 @@
-import { Injectable, Inject, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, BadRequestException } from '@nestjs/common';
 import { OrdersService } from '../orders/orders.service';
 import { CheckoutRequestDto } from './dto/checkout-request.dto';
 import { REDIS_CLIENT } from '../../common/redis/redis.module';
 import Redis from 'ioredis';
-import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AlgeriaCommercePackService } from '../algeria-commerce-pack/algeria-commerce-pack.service';
 import { ShippingPricingDeliveryMode } from '@prisma/client';
+import {
+  buildCheckoutRequestHash,
+  hashIdempotencyKey,
+} from '../orders/order-commercial-integrity';
 
 @Injectable()
 export class CheckoutService {
@@ -17,32 +20,8 @@ export class CheckoutService {
     private readonly algeriaCommercePack: AlgeriaCommercePackService,
   ) {}
 
-  private generateRequestFingerprint(dto: CheckoutRequestDto): string {
-    const payload = JSON.stringify(dto);
-    return crypto.createHash('sha256').update(payload).digest('hex');
-  }
-
   async processCheckout(tenantId: string, userId: string, idempotencyKey: string, dto: CheckoutRequestDto) {
-    if (!idempotencyKey) {
-      throw new BadRequestException('Idempotency-Key header is required');
-    }
-
-    const redisKey = `checkout_idempotency:${tenantId}:${dto.storeId}:${idempotencyKey}`;
-    const fingerprint = this.generateRequestFingerprint(dto);
-
-    // 1. Check Idempotency cache
-    const cachedEntryStr = await this.redisClient.get(redisKey);
-    if (cachedEntryStr) {
-      const cachedEntry = JSON.parse(cachedEntryStr);
-      
-      // If the fingerprint matches, return the cached successful response
-      if (cachedEntry.fingerprint === fingerprint) {
-        return cachedEntry.response;
-      }
-      
-      // If the fingerprint doesn't match, it's a conflict
-      throw new ConflictException('Idempotency key already used with a different payload');
-    }
+    const keyHash = hashIdempotencyKey(idempotencyKey);
 
     const store = await this.prisma.store.findFirst({
       where: {
@@ -121,31 +100,49 @@ export class CheckoutService {
       })),
     };
 
-    // Delegate canonical pricing, inventory checks, persistence, audit and
-    // events to OrdersService. Checkout never forwards client prices/states.
+    const orderContext = {
+      currency: this.algeriaCommercePack.getCurrencyDefault(),
+      shippingPricing: {
+        commune: dto.commune.trim(),
+        deliveryMode: deliveryMode as ShippingPricingDeliveryMode,
+        storeShippingProviderId: dto.storeShippingProviderId,
+      },
+    };
+    const requestHash = buildCheckoutRequestHash({
+      tenantId,
+      storeId: store.id,
+      actorId: userId,
+      order: canonicalOrderInput,
+      context: orderContext,
+    });
+    const redisKey = `checkout_idempotency:${tenantId}:${store.id}:${keyHash}`;
+    let cachedOrderId: string | undefined;
     try {
-      const order = await this.ordersService.create(tenantId, userId, canonicalOrderInput, {
-        currency: this.algeriaCommercePack.getCurrencyDefault(),
-        shippingPricing: {
-          commune: dto.commune.trim(),
-          deliveryMode: deliveryMode as ShippingPricingDeliveryMode,
-          storeShippingProviderId: dto.storeShippingProviderId,
-        },
-      });
-      
-      // 3. Cache the successful result for 24 hours
-      const cachePayload = {
-        fingerprint,
-        response: order,
-      };
-      
-      await this.redisClient.set(redisKey, JSON.stringify(cachePayload), 'EX', 86400); // 24 hours
-
-      return order;
-    } catch (error) {
-      // If creation fails (e.g., validation, inventory), we do NOT cache the failure.
-      // This allows the user to retry with the same idempotency key once they fix the payload (e.g. adding a valid card or fixing stock).
-      throw error;
+      const cachedEntry = await this.redisClient.get(redisKey);
+      if (cachedEntry) {
+        const parsed = JSON.parse(cachedEntry) as { requestHash?: unknown; orderId?: unknown };
+        if (parsed.requestHash === requestHash && typeof parsed.orderId === 'string') {
+          cachedOrderId = parsed.orderId;
+        }
+      }
+    } catch {
+      // Redis is an optional hint only. Durable idempotency is enforced by PostgreSQL.
     }
+
+    const order = await this.ordersService.create(tenantId, userId, canonicalOrderInput, {
+      ...orderContext,
+      checkoutIdempotency: { keyHash, requestHash, cachedOrderId },
+    });
+    try {
+      await this.redisClient.set(
+        redisKey,
+        JSON.stringify({ requestHash, orderId: order.id }),
+        'EX',
+        86400,
+      );
+    } catch {
+      // A cache write failure must never change the committed checkout result.
+    }
+    return order;
   }
 }

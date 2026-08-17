@@ -71,14 +71,18 @@ describe('CheckoutService', () => {
         deliveryType: DeliveryType.HOME,
         notes: 'Fragile',
       }),
-      {
+      expect.objectContaining({
         currency: 'DZD',
         shippingPricing: {
           commune: 'Alger Centre',
           deliveryMode: 'HOME',
           storeShippingProviderId: undefined,
         },
-      },
+        checkoutIdempotency: expect.objectContaining({
+          keyHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+          requestHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        }),
+      }),
     );
   });
 
@@ -139,14 +143,18 @@ describe('CheckoutService', () => {
       ...validDto(),
       storeShippingProviderId,
     });
-    expect(ordersService.create.mock.calls[0][3]).toEqual({
+    expect(ordersService.create.mock.calls[0][3]).toEqual(expect.objectContaining({
       currency: 'DZD',
       shippingPricing: {
         commune: 'Alger Centre',
         deliveryMode: 'HOME',
         storeShippingProviderId,
       },
-    });
+      checkoutIdempotency: expect.objectContaining({
+        keyHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        requestHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      }),
+    }));
   });
 
   it('rejects legacy OFFICE as checkout-domain input', async () => {
@@ -218,15 +226,66 @@ describe('CheckoutService', () => {
     expect(canonical.items[0]).not.toHaveProperty('unitPrice');
   });
 
-  it('uses tenant/store-scoped idempotency and replays the same response', async () => {
+  it('uses Redis only as a hashed, tenant/store-scoped hint and still asks the database authority', async () => {
+    await service.processCheckout('tenant-1', 'user-1', 'idem-12', validDto());
+    const firstContext = ordersService.create.mock.calls[0][3].checkoutIdempotency;
+    const redisKey = redisClient.get.mock.calls[0][0] as string;
+
+    expect(redisKey).toContain(`checkout_idempotency:tenant-1:${validDto().storeId}:`);
+    expect(redisKey).not.toContain('idem-12');
+    expect(firstContext.keyHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(firstContext.requestHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(redisClient.set).toHaveBeenCalledWith(
+      redisKey,
+      JSON.stringify({ requestHash: firstContext.requestHash, orderId: 'order-1' }),
+      'EX',
+      86400,
+    );
+
+    jest.clearAllMocks();
     redisClient.get.mockResolvedValue(JSON.stringify({
-      fingerprint: (service as any).generateRequestFingerprint(validDto()),
-      response: { id: 'existing-order' },
+      requestHash: firstContext.requestHash,
+      orderId: 'existing-order',
     }));
+    redisClient.set.mockResolvedValue('OK');
+    prisma.store.findFirst.mockResolvedValue({ id: validDto().storeId });
+    prisma.wilaya.findUnique.mockResolvedValue({ id: 'wilaya-db-16' });
+    prisma.productVariant.findFirst.mockResolvedValue({ id: validDto().items[0].productVariantId });
+    ordersService.create.mockResolvedValue({ id: 'existing-order', total: 2500 });
+
     await expect(service.processCheckout(
       'tenant-1', 'user-1', 'idem-12', validDto(),
-    )).resolves.toEqual({ id: 'existing-order' });
-    expect(ordersService.create).not.toHaveBeenCalled();
+    )).resolves.toEqual({ id: 'existing-order', total: 2500 });
+    expect(ordersService.create).toHaveBeenCalledTimes(1);
+    expect(ordersService.create.mock.calls[0][3].checkoutIdempotency).toEqual({
+      keyHash: firstContext.keyHash,
+      requestHash: firstContext.requestHash,
+      cachedOrderId: 'existing-order',
+    });
+  });
+
+  it('continues safely when Redis is unavailable before and after the database-backed create', async () => {
+    redisClient.get.mockRejectedValue(new Error('redis unavailable'));
+    redisClient.set.mockRejectedValue(new Error('redis unavailable'));
+
+    await expect(service.processCheckout(
+      'tenant-1', 'user-1', 'idem-no-redis', validDto(),
+    )).resolves.toEqual({ id: 'order-1', total: 2500 });
+    expect(ordersService.create).toHaveBeenCalledTimes(1);
+    expect(ordersService.create.mock.calls[0][3].checkoutIdempotency.cachedOrderId).toBeUndefined();
+  });
+
+  it('changes the durable request hash when commercial checkout input changes', async () => {
+    await service.processCheckout('tenant-1', 'user-1', 'idem-payload', validDto());
+    const originalHash = ordersService.create.mock.calls[0][3].checkoutIdempotency.requestHash;
+
+    await service.processCheckout('tenant-1', 'user-1', 'idem-payload', {
+      ...validDto(),
+      addressLine: '11 Rue Didouche',
+    });
+    const changedHash = ordersService.create.mock.calls[1][3].checkoutIdempotency.requestHash;
+
+    expect(changedHash).not.toBe(originalHash);
   });
 
   it('requires an idempotency key', async () => {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PricingModifier } from '../pipeline/pricing-modifier.interface';
 import { PricingContext } from '../pipeline/pricing-context';
 import { ShippingRateEngine } from '../../shipping/shipping-rate.engine';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class ShippingModifier implements PricingModifier {
@@ -10,13 +11,12 @@ export class ShippingModifier implements PricingModifier {
 
   constructor(private readonly shippingEngine: ShippingRateEngine) {}
 
-  async apply(context: PricingContext): Promise<PricingContext> {
-    if (context.freeShippingApplied) {
-      return context;
-    }
-
+  async apply(
+    context: PricingContext,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<PricingContext> {
     if (context.storeShippingPricing) {
-      const resolution = await this.shippingEngine.resolveStorePricing({
+      const resolutionContext = {
         tenantId: context.tenantId,
         storeId: context.storeId,
         items: context.items.map((item) => ({
@@ -29,10 +29,16 @@ export class ShippingModifier implements PricingModifier {
         deliveryMode: context.storeShippingPricing.deliveryMode,
         storeShippingProviderId: context.storeShippingPricing.storeShippingProviderId,
         currency: context.storeShippingPricing.currency,
-      });
-      context.shippingCost = resolution.amount.toNumber();
+      };
+      const resolution = transaction
+        ? await this.shippingEngine.resolveStorePricing(resolutionContext, transaction)
+        : await this.shippingEngine.resolveStorePricing(resolutionContext);
+      context.shippingResolution = resolution;
+      if (!context.freeShippingApplied) context.shippingCost = resolution.amount.toNumber();
       return context;
     }
+
+    if (context.freeShippingApplied) return context;
 
     if (!context.shippingMethodId) return context;
 

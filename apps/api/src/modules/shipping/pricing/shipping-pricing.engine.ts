@@ -18,12 +18,16 @@ type CandidateRule = ShippingPricingRule;
 export class ShippingPricingEngine {
   constructor(private readonly prisma: PrismaService) {}
 
-  async resolve(context: ShippingPricingResolutionContext): Promise<ShippingPricingResolution> {
+  async resolve(
+    context: ShippingPricingResolutionContext,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<ShippingPricingResolution> {
     const currency = this.normalizeCurrency(context.currency);
     const commune = this.normalizeCommune(context.commune);
     this.validateContext(context);
+    const database = transaction ?? this.prisma;
 
-    const store = await this.prisma.store.findFirst({
+    const store = await database.store.findFirst({
       where: {
         id: context.storeId,
         tenantId: context.tenantId,
@@ -34,14 +38,14 @@ export class ShippingPricingEngine {
     });
     if (!store) throw new BadRequestException('Target store is unavailable');
 
-    const wilaya = await this.prisma.wilaya.findUnique({
+    const wilaya = await database.wilaya.findUnique({
       where: { id: context.wilayaId },
       select: { id: true },
     });
     if (!wilaya) throw new BadRequestException('Selected Wilaya is not configured');
 
     if (context.storeShippingProviderId) {
-      const provider = await this.prisma.storeShippingProvider.findFirst({
+      const provider = await database.storeShippingProvider.findFirst({
         where: {
           id: context.storeShippingProviderId,
           tenantId: context.tenantId,
@@ -54,7 +58,7 @@ export class ShippingPricingEngine {
     }
 
     const uniqueVariantIds = [...new Set(context.items.map((item) => item.productVariantId))];
-    const variants = await this.prisma.productVariant.findMany({
+    const variants = await database.productVariant.findMany({
       where: {
         id: { in: uniqueVariantIds },
         tenantId: context.tenantId,
@@ -74,7 +78,7 @@ export class ShippingPricingEngine {
       }
     }
 
-    const rules = await this.prisma.shippingPricingRule.findMany({
+    const rules = await database.shippingPricingRule.findMany({
       where: {
         tenantId: context.tenantId,
         storeId: context.storeId,

@@ -1,5 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, ParseUUIDPipe, Query, UseGuards, Headers } from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
@@ -11,6 +11,10 @@ import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
+import {
+  buildCheckoutRequestHash,
+  hashIdempotencyKey,
+} from './order-commercial-integrity';
 
 @ApiTags('Orders')
 @ApiBearerAuth()
@@ -21,15 +25,33 @@ export class OrdersController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new order' })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    description: 'Unique key used for durable, store-scoped order creation',
+    required: true,
+  })
   @ApiResponse({ status: 201, description: 'The order has been successfully created.' })
   @ApiResponse({ status: 400, description: 'Invalid input or insufficient inventory.' })
+  @ApiResponse({ status: 409, description: 'Idempotency key reused with different payload.' })
   @RequirePermissions(Permissions.ORDERS_CREATE)
   create(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Body() createOrderDto: CreateOrderDto
+    @Headers('idempotency-key') idempotencyKey: string,
+    @Body() createOrderDto: CreateOrderDto,
   ) {
-    return this.ordersService.create(tenantId, userId, createOrderDto);
+    const keyHash = hashIdempotencyKey(idempotencyKey);
+    const requestHash = buildCheckoutRequestHash({
+      tenantId,
+      storeId: createOrderDto.storeId,
+      actorId: userId,
+      order: createOrderDto as unknown as Record<string, unknown>,
+      context: { currency: 'DZD' },
+    });
+    return this.ordersService.create(tenantId, userId, createOrderDto, {
+      currency: 'DZD',
+      checkoutIdempotency: { keyHash, requestHash },
+    });
   }
 
   @Get()

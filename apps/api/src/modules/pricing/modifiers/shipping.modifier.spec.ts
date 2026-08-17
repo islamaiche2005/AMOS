@@ -55,7 +55,50 @@ describe('ShippingModifier', () => {
       storeShippingProviderId: 'provider-1', currency: 'DZD',
     });
     expect(result.shippingCost).toBe(850);
+    expect(result.shippingResolution).toEqual(expect.objectContaining({
+      amount: expect.any(Prisma.Decimal),
+      currency: 'DZD',
+    }));
     expect(shippingEngine.calculateCost).not.toHaveBeenCalled();
+  });
+
+  it('resolves the authoritative quote inside the supplied transaction', async () => {
+    const transaction = { shippingPricingRule: {} } as any;
+    const context: any = {
+      tenantId: 'tenant-1', storeId: 'store-1',
+      items: [{ productId: 'product-1', productVariantId: 'variant-1', quantity: 1 }],
+      wilayaId: 'wilaya-16', shippingCost: 0,
+      storeShippingPricing: {
+        deliveryMode: ShippingPricingDeliveryMode.HOME,
+        currency: 'DZD',
+      },
+    };
+
+    await modifier.apply(context, transaction);
+
+    expect(shippingEngine.resolveStorePricing).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 'tenant-1', storeId: 'store-1' }),
+      transaction,
+    );
+  });
+
+  it('still captures the priced rule evidence when a server coupon overrides shipping to zero', async () => {
+    const context: any = {
+      tenantId: 'tenant-1', storeId: 'store-1',
+      items: [{ productId: 'product-1', productVariantId: 'variant-1', quantity: 1 }],
+      wilayaId: 'wilaya-16', shippingCost: 0,
+      freeShippingApplied: true,
+      storeShippingPricing: {
+        deliveryMode: ShippingPricingDeliveryMode.HOME,
+        currency: 'DZD',
+      },
+    };
+
+    const result = await modifier.apply(context);
+
+    expect(shippingEngine.resolveStorePricing).toHaveBeenCalledTimes(1);
+    expect(result.shippingCost).toBe(0);
+    expect(result.shippingResolution).toEqual(expect.objectContaining({ currency: 'DZD' }));
   });
 
   it('preserves an explicitly applied server-side free-shipping rule', async () => {

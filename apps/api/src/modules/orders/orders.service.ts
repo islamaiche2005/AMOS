@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
@@ -6,11 +6,20 @@ import { QueryOrderDto } from './dto/query-order.dto';
 import { DeliveryType, OrderStatus, Prisma, ShippingPricingDeliveryMode } from '@prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../outbox/outbox.service';
+import {
+  buildSelectedAttributes,
+  buildShippingSnapshot,
+  CheckoutIdempotencyContext,
+  formatOrderNumber,
+  readShippingSnapshot,
+} from './order-commercial-integrity';
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export interface OrderCreationContext {
   currency?: string;
+  checkoutIdempotency?: CheckoutIdempotencyContext;
   shippingPricing?: {
     commune?: string;
     deliveryMode: ShippingPricingDeliveryMode;
@@ -25,10 +34,68 @@ export class OrdersService {
     private readonly pricingService: PricingService,
     private readonly auditService: AuditService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly outboxService: OutboxService,
   ) {}
 
-  private generateOrderNumber(): string {
-    return `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  private toMoney(value: Prisma.Decimal.Value, field: string): Prisma.Decimal {
+    const amount = new Prisma.Decimal(value).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    if (!amount.isFinite() || amount.isNegative()) {
+      throw new BadRequestException(`${field} must be a non-negative monetary amount`);
+    }
+    return amount;
+  }
+
+  private isPrismaCode(error: unknown, code: string): boolean {
+    return Boolean(error && typeof error === 'object' && (error as { code?: string }).code === code);
+  }
+
+  private async findIdempotentOrder(
+    database: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    storeId: string,
+    idempotency: CheckoutIdempotencyContext,
+  ): Promise<any | null> {
+    const include = { items: true, address: true, customer: true } as const;
+    const cached = idempotency.cachedOrderId
+      ? await database.order.findFirst({
+          where: {
+            id: idempotency.cachedOrderId,
+            tenantId,
+            storeId,
+            checkoutIdempotencyKeyHash: idempotency.keyHash,
+          },
+          include,
+        })
+      : null;
+    const existing = cached ?? await database.order.findFirst({
+      where: { tenantId, storeId, checkoutIdempotencyKeyHash: idempotency.keyHash },
+      include,
+    });
+    if (!existing) return null;
+    if (existing.checkoutRequestHash !== idempotency.requestHash) {
+      throw new ConflictException('Idempotency key already used with a different request');
+    }
+    return existing;
+  }
+
+  private safeOrderResult(order: any): any {
+    const {
+      checkoutIdempotencyKeyHash: _keyHash,
+      checkoutRequestHash: _requestHash,
+      orderSequence: _orderSequence,
+      discountSnapshot: _discountSnapshot,
+      shippingSnapshot: _shippingSnapshot,
+      ...safe
+    } = order;
+    return safe;
+  }
+
+  private resolveDeliveryMode(
+    deliveryType?: DeliveryType,
+  ): ShippingPricingDeliveryMode | undefined {
+    if (deliveryType === DeliveryType.HOME) return ShippingPricingDeliveryMode.HOME;
+    if (deliveryType === DeliveryType.OFFICE) return ShippingPricingDeliveryMode.STOP_DESK;
+    return undefined;
   }
 
   async create(
@@ -37,191 +104,347 @@ export class OrdersService {
     dto: CreateOrderDto,
     context: OrderCreationContext = {},
   ) {
-    // 1. Calculate totals using Pricing Engine pipeline OUTSIDE the transaction
-    let couponId: string | undefined = undefined;
-    if (dto.couponCode) {
-      const coupon = await this.prisma.coupon.findUnique({
-        where: { tenantId_code: { tenantId, code: dto.couponCode } },
-      });
-      if (!coupon) {
-        throw new BadRequestException(`Coupon ${dto.couponCode} not found`);
-      }
-      couponId = coupon.id;
+    if (!dto.items?.length) throw new BadRequestException('Order items cannot be empty');
+    const currency = (context.currency ?? 'DZD').trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) throw new BadRequestException('Invalid order currency');
+    const deliveryMode = context.shippingPricing?.deliveryMode
+      ?? this.resolveDeliveryMode(dto.deliveryType);
+    const shippingPricing = deliveryMode
+      ? {
+          commune: context.shippingPricing?.commune ?? dto.communeId,
+          deliveryMode,
+          storeShippingProviderId: context.shippingPricing?.storeShippingProviderId,
+        }
+      : undefined;
+    if (!shippingPricing || !dto.wilayaId) {
+      throw new BadRequestException('Canonical delivery mode and Wilaya are required');
     }
 
-    const pricingContext = await this.pricingService.calculateOrderTotals({
-      tenantId,
-      storeId: dto.storeId,
-      customerId: dto.customerId,
-      items: dto.items.map(i => ({
-        productId: i.productId,
-        productVariantId: i.productVariantId,
-        quantity: i.quantity,
-      })),
-      couponId,
-      shippingMethodId: dto.shippingMethodId,
-      wilayaId: dto.wilayaId,
-      deliveryType: dto.deliveryType,
-      storeShippingPricing: context.shippingPricing ? {
-        ...context.shippingPricing,
-        currency: context.currency ?? 'DZD',
-      } : undefined,
-    });
+    const maxAttempts = 3;
+    let committed: { order: any; created: boolean } | undefined;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        committed = await this.prisma.$transaction(async (tx) => {
+          if (context.checkoutIdempotency) {
+            const replay = await this.findIdempotentOrder(
+              tx,
+              tenantId,
+              dto.storeId,
+              context.checkoutIdempotency,
+            );
+            if (replay) return { order: replay, created: false };
+          }
 
-    const createdOrder = await this.prisma.$transaction(async (tx) => {
-      // 2. Prepare items and reserve inventory
-      // 1. Calculate totals and prepare items
-      const itemsData: any[] = [];
+          const store = await tx.store.findFirst({
+            where: {
+              id: dto.storeId,
+              tenantId,
+              isActive: true,
+              deletedAt: null,
+            },
+            select: { id: true },
+          });
+          if (!store) throw new BadRequestException('Target store is unavailable');
 
-      for (const item of dto.items) {
-        if (item.quantity <= 0) {
-          throw new BadRequestException('Quantity must be greater than zero');
-        }
+          let finalCustomerId = dto.customerId;
+          if (finalCustomerId) {
+            const customer = await tx.customer.findFirst({
+              where: { id: finalCustomerId, tenantId, deletedAt: null },
+              select: { id: true },
+            });
+            if (!customer) throw new NotFoundException('Customer not found in tenant scope');
+          } else if (dto.customerPhone) {
+            let customer = await tx.customer.findFirst({
+              where: { tenantId, phonePrimary: dto.customerPhone, deletedAt: null },
+            });
+            if (!customer) {
+              customer = await tx.customer.create({
+                data: {
+                  tenantId,
+                  firstName: dto.customerName || 'Guest',
+                  phonePrimary: dto.customerPhone,
+                  phoneSecondary: dto.customerPhone2,
+                  email: dto.customerEmail,
+                },
+              });
+            }
+            finalCustomerId = customer.id;
+          }
 
-        const product = await tx.product.findFirst({
-          where: { id: item.productId, tenantId, storeId: dto.storeId, deletedAt: null },
-        });
-        if (!product) {
-          throw new NotFoundException(`Product ${item.productId} not found`);
-        }
+          const coupon = dto.couponCode
+            ? await tx.coupon.findFirst({
+                where: {
+                  tenantId,
+                  code: dto.couponCode,
+                  OR: [{ storeId: null }, { storeId: dto.storeId }],
+                },
+              })
+            : null;
+          if (dto.couponCode && !coupon) {
+            throw new BadRequestException(`Coupon ${dto.couponCode} not found`);
+          }
 
-        const variant = await tx.productVariant.findFirst({
-          where: {
-            id: item.productVariantId,
+          const pricingContext = await this.pricingService.calculateOrderTotals({
             tenantId,
-            productId: item.productId,
-            isActive: true,
-            product: { storeId: dto.storeId, tenantId, deletedAt: null },
-          },
-        });
-        if (!variant) {
-          throw new NotFoundException(`Variant ${item.productVariantId} not found or invalid`);
-        }
+            storeId: dto.storeId,
+            customerId: finalCustomerId,
+            items: dto.items.map((item) => ({
+              productId: item.productId,
+              productVariantId: item.productVariantId,
+              quantity: item.quantity,
+            })),
+            couponId: coupon?.id,
+            wilayaId: dto.wilayaId,
+            deliveryType: shippingPricing.deliveryMode === ShippingPricingDeliveryMode.HOME
+              ? DeliveryType.HOME
+              : DeliveryType.OFFICE,
+            storeShippingPricing: { ...shippingPricing, currency },
+          }, tx);
+          if (!pricingContext.shippingResolution) {
+            throw new BadRequestException('Authoritative shipping resolution is required');
+          }
 
-        const inventory = await tx.inventory.findFirst({
-          where: { productVariantId: variant.id, tenantId },
-        });
+          const wilaya = await tx.wilaya.findUnique({
+            where: { id: dto.wilayaId },
+            select: { id: true, code: true },
+          });
+          if (!wilaya) throw new BadRequestException('Selected Wilaya is not configured');
 
-        if (!inventory) {
-          throw new BadRequestException(`No inventory record found for variant ${variant.id}`);
-        }
+          const itemsData: Prisma.OrderItemCreateWithoutOrderInput[] = [];
+          let itemSubtotal = new Prisma.Decimal(0);
+          for (const [index, item] of dto.items.entries()) {
+            if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+              throw new BadRequestException('Quantity must be a positive integer');
+            }
+            const variant = await tx.productVariant.findFirst({
+              where: {
+                id: item.productVariantId,
+                tenantId,
+                productId: item.productId,
+                isActive: true,
+                product: { storeId: dto.storeId, tenantId, deletedAt: null },
+              },
+              select: {
+                id: true,
+                name: true,
+                sku: true,
+                barcode: true,
+                price: true,
+                product: { select: { id: true, name: true } },
+                attributeValues: {
+                  select: {
+                    attributeValue: {
+                      select: {
+                        id: true,
+                        value: true,
+                        attribute: { select: { id: true, name: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            });
+            if (!variant) {
+              throw new NotFoundException(`Variant ${item.productVariantId} not found or invalid`);
+            }
+            const inventory = await tx.inventory.findFirst({
+              where: { productVariantId: variant.id, tenantId },
+              select: { id: true, available: true },
+            });
+            if (!inventory) {
+              throw new BadRequestException(`No inventory record found for variant ${variant.id}`);
+            }
+            if (inventory.available < item.quantity) {
+              throw new BadRequestException(`Unavailable inventory for variant ${variant.id}`);
+            }
 
-        if (inventory.available < item.quantity) {
-          throw new BadRequestException(`Unavailable inventory for variant ${variant.id}`);
-        }
+            const pricedItem = pricingContext.items[index];
+            if (!pricedItem
+              || pricedItem.productId !== item.productId
+              || pricedItem.productVariantId !== item.productVariantId) {
+              throw new BadRequestException('Pricing result does not match the requested order lines');
+            }
+            const unitPrice = this.toMoney(variant.price, 'Unit price');
+            if (!unitPrice.equals(this.toMoney(pricedItem.unitPrice, 'Priced unit price'))) {
+              throw new BadRequestException('Product price changed during order creation');
+            }
+            const totalPrice = unitPrice.mul(item.quantity).toDecimalPlaces(2);
+            itemSubtotal = itemSubtotal.plus(totalPrice);
+            itemsData.push({
+              product: { connect: { id: variant.product.id } },
+              productVariant: { connect: { id: variant.id } },
+              productName: variant.product.name,
+              variantName: variant.name,
+              selectedAttributes: buildSelectedAttributes(variant.attributeValues) as unknown as Prisma.InputJsonValue,
+              sku: variant.sku,
+              barcode: variant.barcode,
+              quantity: item.quantity,
+              unitPrice,
+              totalPrice,
+              currency,
+            });
+          }
 
-        // We only check inventory here, we do not reserve it yet.
-        // Reservation happens when status changes to CONFIRMED.
+          const subtotal = this.toMoney(pricingContext.subtotal, 'Subtotal');
+          const shippingTotal = this.toMoney(pricingContext.shippingCost, 'Shipping total');
+          const couponDiscount = this.toMoney(pricingContext.couponDiscount, 'Coupon discount');
+          const automaticDiscount = this.toMoney(pricingContext.discountTotal, 'Automatic discount');
+          const discountTotal = automaticDiscount.plus(couponDiscount).toDecimalPlaces(2);
+          const taxTotal = this.toMoney(pricingContext.taxTotal, 'Tax total');
+          if (!itemSubtotal.equals(subtotal)) {
+            throw new BadRequestException('Persisted item subtotal does not match authoritative pricing');
+          }
+          if (discountTotal.greaterThan(subtotal)) {
+            throw new BadRequestException('Discount total cannot exceed the order subtotal');
+          }
+          const total = subtotal.plus(shippingTotal).plus(taxTotal).minus(discountTotal).toDecimalPlaces(2);
+          if (!total.equals(this.toMoney(pricingContext.grandTotal, 'Grand total'))) {
+            throw new BadRequestException('Order totals do not reconcile');
+          }
 
-        const unitPrice = variant.price ? Number(variant.price.toString()) : 0;
-        const totalPrice = unitPrice * item.quantity;
+          const ruleFreeShipping = pricingContext.shippingResolution.explicitFreeShipping;
+          const couponFreeShipping = Boolean(pricingContext.freeShippingApplied);
+          if (shippingTotal.isZero() && !ruleFreeShipping && !couponFreeShipping) {
+            throw new BadRequestException('Zero shipping requires explicit free-shipping intent');
+          }
+          const shippingSnapshot = buildShippingSnapshot({
+            deliveryMode: shippingPricing.deliveryMode,
+            amount: shippingTotal.toFixed(2),
+            currency,
+            wilayaId: wilaya.id,
+            wilayaCode: wilaya.code,
+            commune: shippingPricing.commune?.trim() || null,
+            storeShippingProviderId: shippingPricing.storeShippingProviderId ?? null,
+            explicitFreeShipping: ruleFreeShipping || couponFreeShipping,
+            freeShippingSource: couponFreeShipping ? 'COUPON' : ruleFreeShipping ? 'RULE' : null,
+            lines: pricingContext.shippingResolution.lines.map((line) => ({
+              productId: line.productId,
+              productVariantId: line.productVariantId,
+              ruleId: line.ruleId,
+              amount: this.toMoney(line.amount, 'Shipping line amount').toFixed(2),
+              explicitFreeShipping: line.explicitFreeShipping,
+            })),
+          });
+          const discountSnapshot = {
+            version: 1,
+            couponId: coupon?.id ?? null,
+            code: coupon?.code ?? null,
+            type: coupon?.type ?? null,
+            configuredValue: coupon ? this.toMoney(coupon.value, 'Coupon value').toFixed(2) : null,
+            appliedAmount: couponDiscount.toFixed(2),
+            freeShippingApplied: couponFreeShipping,
+          };
 
-        itemsData.push({
-          productId: product.id,
-          productVariantId: variant.id,
-          productName: product.name,
-          sku: variant.sku,
-          barcode: variant.barcode,
-          quantity: item.quantity,
-          unitPrice: new Prisma.Decimal(unitPrice),
-          totalPrice: new Prisma.Decimal(totalPrice),
-          currency: context.currency,
-        });
-      }
-
-      // 2. Resolve Customer
-      let finalCustomerId = dto.customerId;
-      if (!finalCustomerId && dto.customerPhone) {
-        let customer = await tx.customer.findFirst({
-          where: { tenantId, phonePrimary: dto.customerPhone }
-        });
-        if (!customer) {
-          customer = await tx.customer.create({
+          const sequence = await tx.store.update({
+            where: { id: store.id },
+            data: { nextOrderSeq: { increment: 1 } },
+            select: { nextOrderSeq: true },
+          });
+          const order = await tx.order.create({
             data: {
               tenantId,
-              firstName: dto.customerName || 'Guest',
-              phonePrimary: dto.customerPhone,
-              phoneSecondary: dto.customerPhone2,
-              email: dto.customerEmail,
-            }
+              storeId: dto.storeId,
+              orderSequence: sequence.nextOrderSeq,
+              orderNumber: formatOrderNumber(dto.storeId, sequence.nextOrderSeq),
+              checkoutIdempotencyKeyHash: context.checkoutIdempotency?.keyHash,
+              checkoutRequestHash: context.checkoutIdempotency?.requestHash,
+              deliveryType: shippingPricing.deliveryMode === ShippingPricingDeliveryMode.HOME
+                ? DeliveryType.HOME
+                : DeliveryType.OFFICE,
+              storeShippingProviderId: shippingPricing.storeShippingProviderId,
+              currency,
+              customerId: finalCustomerId,
+              notes: dto.notes ? {
+                create: [{ content: dto.notes, tenant: { connect: { id: tenantId } } }],
+              } : undefined,
+              status: OrderStatus.PENDING,
+              subtotal,
+              shippingCost: shippingTotal,
+              discountTotal,
+              discountSnapshot,
+              shippingSnapshot: shippingSnapshot as unknown as Prisma.InputJsonValue,
+              total,
+              couponId: pricingContext.appliedCouponId,
+              couponUsages: pricingContext.appliedCouponId ? {
+                create: [{ couponId: pricingContext.appliedCouponId, customerId: finalCustomerId }],
+              } : undefined,
+              items: { create: itemsData },
+              address: (dto.customerName && dto.customerPhone && dto.address) ? {
+                create: {
+                  tenantId,
+                  customerName: dto.customerName,
+                  customerPhone: dto.customerPhone,
+                  customerPhoneRaw: dto.customerPhone,
+                  customerPhone2: dto.customerPhone2,
+                  address: dto.address,
+                  wilayaId: wilaya.id,
+                  communeId: shippingPricing.commune,
+                  deliveryInstructions: dto.deliveryInstructions,
+                },
+              } : undefined,
+            },
+            include: { items: true, address: true, customer: true },
           });
+
+          await this.outboxService.write(tx, this.outboxService.build({
+            eventType: 'order.created.v1',
+            eventVersion: 1,
+            tenantId,
+            storeId: dto.storeId,
+            aggregateType: 'Order',
+            aggregateId: order.id,
+            actorId: userId,
+            payload: {
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              currency,
+              subtotal: subtotal.toFixed(2),
+              discountTotal: discountTotal.toFixed(2),
+              shippingTotal: shippingTotal.toFixed(2),
+              total: total.toFixed(2),
+            },
+          }));
+          return { order, created: true };
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        break;
+      } catch (error) {
+        if (context.checkoutIdempotency && this.isPrismaCode(error, 'P2002')) {
+          const replay = await this.findIdempotentOrder(
+            this.prisma,
+            tenantId,
+            dto.storeId,
+            context.checkoutIdempotency,
+          );
+          if (replay) {
+            committed = { order: replay, created: false };
+            break;
+          }
         }
-        finalCustomerId = customer.id;
+        if (attempt < maxAttempts
+          && (this.isPrismaCode(error, 'P2034') || this.isPrismaCode(error, 'P2002'))) {
+          continue;
+        }
+        throw error;
       }
+    }
+    if (!committed) throw new ConflictException('Order creation could not be committed safely');
+    const result = this.safeOrderResult(committed.order);
+    if (!committed.created) return result;
 
-      // 3. Create Order
-      const order = await tx.order.create({
-        data: {
-          tenantId,
-          storeId: dto.storeId,
-          deliveryType: dto.deliveryType,
-          storeShippingProviderId: context.shippingPricing?.storeShippingProviderId,
-          currency: context.currency,
-          customerId: finalCustomerId,
-          notes: dto.notes ? {
-            create: [
-              {
-                content: dto.notes,
-                tenant: { connect: { id: tenantId } },
-              }
-            ]
-          } : undefined,
-          orderNumber: this.generateOrderNumber(),
-          status: OrderStatus.PENDING,
-          subtotal: new Prisma.Decimal(pricingContext.subtotal),
-          shippingCost: new Prisma.Decimal(pricingContext.shippingCost),
-          discountTotal: new Prisma.Decimal(pricingContext.discountTotal),
-          total: new Prisma.Decimal(pricingContext.grandTotal),
-          couponId: pricingContext.appliedCouponId,
-          couponUsages: pricingContext.appliedCouponId ? {
-            create: [
-              {
-                couponId: pricingContext.appliedCouponId,
-                customerId: dto.customerId,
-              }
-            ]
-          } : undefined,
-          items: {
-            create: itemsData,
-          },
-          address: (dto.customerName && dto.customerPhone && dto.wilayaId && dto.address) ? {
-            create: {
-              tenantId,
-              customerName: dto.customerName,
-              customerPhone: dto.customerPhone,
-              customerPhoneRaw: dto.customerPhone,
-              customerPhone2: dto.customerPhone2,
-              address: dto.address,
-              wilayaId: dto.wilayaId,
-              communeId: dto.communeId,
-              deliveryInstructions: dto.deliveryInstructions,
-            }
-          } : undefined,
-        },
-        include: {
-          items: true,
-          address: true,
-          customer: true,
-        },
-      });
-
-      return order;
-    });
-
-    this.auditService.logAction({
+    await this.auditService.logAction({
       tenantId,
       userId,
       storeId: dto.storeId,
       module: 'Orders',
       action: 'orders.create',
       entityType: 'Order',
-      entityId: createdOrder.id,
-      after: createdOrder,
+      entityId: committed.order.id,
+      after: result,
     });
 
-    this.eventEmitter.emit('order.created', { order: createdOrder });
+    this.eventEmitter.emit('order.created', { order: result });
 
-    return createdOrder;
+    return result;
   }
 
   async findAll(tenantId: string, query: QueryOrderDto) {
@@ -260,7 +483,8 @@ export class OrdersService {
             select: {
               id: true, orderId: true, productId: true, productVariantId: true,
               productName: true, variantName: true, sku: true, barcode: true,
-              quantity: true, unitPrice: true, totalPrice: true, currency: true,
+              selectedAttributes: true, quantity: true, unitPrice: true,
+              totalPrice: true, currency: true,
             },
           },
           address: {
@@ -306,9 +530,11 @@ export class OrdersService {
         updatedAt: true,
         deliveryType: true,
         subtotal: true,
+        discountTotal: true,
         shippingCost: true,
         total: true,
         currency: true,
+        shippingSnapshot: true,
         customer: {
           select: {
             firstName: true,
@@ -335,6 +561,7 @@ export class OrdersService {
             productVariantId: true,
             productName: true,
             variantName: true,
+            selectedAttributes: true,
             sku: true,
             quantity: true,
             unitPrice: true,
@@ -378,6 +605,7 @@ export class OrdersService {
       [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' ') ||
       null;
     const shipment = order.shipments[0] ?? null;
+    const shippingSnapshot = readShippingSnapshot(order.shippingSnapshot);
     return {
       order: {
         id: order.id,
@@ -387,6 +615,7 @@ export class OrdersService {
         updatedAt: order.updatedAt,
         currency: order.currency,
         subtotal: Number(order.subtotal),
+        discount: Number(order.discountTotal),
         shipping: Number(order.shippingCost),
         total: Number(order.total),
       },
@@ -399,11 +628,12 @@ export class OrdersService {
         wilaya: address?.wilaya ?? null,
         commune: address?.communeId ?? null,
         address: address?.address ?? null,
-        mode: order.deliveryType === DeliveryType.OFFICE
-          ? ShippingPricingDeliveryMode.STOP_DESK
-          : order.deliveryType === DeliveryType.HOME
-            ? ShippingPricingDeliveryMode.HOME
-            : null,
+        mode: shippingSnapshot?.deliveryMode
+          ?? (order.deliveryType === DeliveryType.OFFICE
+            ? ShippingPricingDeliveryMode.STOP_DESK
+            : order.deliveryType === DeliveryType.HOME
+              ? ShippingPricingDeliveryMode.HOME
+              : null),
       },
       items: order.items.map((item) => ({
         id: item.id,
@@ -411,6 +641,9 @@ export class OrdersService {
         productVariantId: item.productVariantId,
         productName: item.productName,
         variantName: item.variantName,
+        selectedAttributes: Array.isArray(item.selectedAttributes)
+          ? item.selectedAttributes
+          : [],
         sku: item.sku,
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
@@ -446,7 +679,7 @@ export class OrdersService {
       throw new NotFoundException('Order not found');
     }
 
-    return order;
+    return this.safeOrderResult(order);
   }
 
   async updateStatus(tenantId: string, userId: string, id: string, dto: UpdateOrderStatusDto) {

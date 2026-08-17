@@ -1,6 +1,7 @@
 import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
 import { PricingContext } from './pricing-context';
 import { PricingModifier, PRICING_MODIFIER } from './pricing-modifier.interface';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class PricingPipeline {
@@ -15,7 +16,10 @@ export class PricingPipeline {
     this.modifiers = [...mods].sort((a, b) => a.order - b.order);
   }
 
-  async execute(initialContext: PricingContext): Promise<PricingContext> {
+  async execute(
+    initialContext: PricingContext,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<PricingContext> {
     let currentContext = { ...initialContext };
     
     // Initial basic calculation (subtotal)
@@ -31,7 +35,7 @@ export class PricingPipeline {
 
     for (const modifier of this.modifiers) {
       try {
-        currentContext = await modifier.apply(currentContext);
+        currentContext = await modifier.apply(currentContext, transaction);
         
         // Ensure totals are recalculated accurately at each step to prevent negative totals
         this.recalculateGrandTotal(currentContext);

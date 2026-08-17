@@ -2,6 +2,7 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { PricingModifier } from '../pipeline/pricing-modifier.interface';
 import { PricingContext } from '../pipeline/pricing-context';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class CouponModifier implements PricingModifier {
@@ -10,14 +11,20 @@ export class CouponModifier implements PricingModifier {
 
   constructor(private prisma: PrismaService) {}
 
-  async apply(context: PricingContext): Promise<PricingContext> {
+  async apply(
+    context: PricingContext,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<PricingContext> {
     if (!context.couponId) {
       return context;
     }
 
-    const coupon = await this.prisma.coupon.findUnique({
+    const database = transaction ?? this.prisma;
+    const coupon = await database.coupon.findFirst({
       where: {
         id: context.couponId,
+        tenantId: context.tenantId,
+        OR: [{ storeId: null }, { storeId: context.storeId }],
       },
     });
 
@@ -39,7 +46,7 @@ export class CouponModifier implements PricingModifier {
 
     // Check usage limits
     if (coupon.usageLimit) {
-      const usageCount = await this.prisma.couponUsage.count({
+      const usageCount = await database.couponUsage.count({
         where: { couponId: coupon.id },
       });
       if (usageCount >= coupon.usageLimit) {
@@ -48,7 +55,7 @@ export class CouponModifier implements PricingModifier {
     }
 
     if (coupon.perCustomerLimit && context.customerId) {
-      const customerUsageCount = await this.prisma.couponUsage.count({
+      const customerUsageCount = await database.couponUsage.count({
         where: { couponId: coupon.id, customerId: context.customerId },
       });
       if (customerUsageCount >= coupon.perCustomerLimit) {

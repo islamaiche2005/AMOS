@@ -7,6 +7,7 @@ import {
   ShippingPricingResolution,
   ShippingPricingResolutionContext,
 } from './pricing/shipping-pricing.types';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class ShippingRateEngine {
@@ -36,7 +37,8 @@ export class ShippingRateEngine {
 
   resolveStorePricing(
     context: ShippingPricingResolutionContext,
+    transaction?: Prisma.TransactionClient,
   ): Promise<ShippingPricingResolution> {
-    return this.pricingEngine.resolve(context);
+    return this.pricingEngine.resolve(context, transaction);
   }
 }

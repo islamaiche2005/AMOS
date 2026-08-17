@@ -68,4 +68,21 @@ describe('PricingService', () => {
     expect(result.deliveryType).toBe(DeliveryType.HOME);
     expect(result.shippingMethodId).toBe('wilaya');
   });
+
+  it('uses the supplied transaction for variant reads and the pricing pipeline', async () => {
+    const tx = {
+      productVariant: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'variant-1',
+          price: new Prisma.Decimal(1200),
+        }),
+      },
+    } as any;
+
+    await service.calculateOrderTotals(payload, tx);
+
+    expect(tx.productVariant.findFirst).toHaveBeenCalledTimes(1);
+    expect(prisma.productVariant.findFirst).not.toHaveBeenCalled();
+    expect(pipeline.execute).toHaveBeenCalledWith(expect.any(Object), tx);
+  });
 });

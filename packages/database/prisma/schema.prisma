@@ -1103,10 +1103,13 @@ model CustomerAddress {
 }
 
 model Order {
-  id            String        @id @default(uuid())
-  orderNumber   String        @unique
-  status        OrderStatus   @default(PENDING)
-  paymentStatus PaymentStatus @default(UNPAID)
+  id                         String        @id @default(uuid())
+  orderNumber                String        @unique
+  orderSequence              Int?
+  checkoutIdempotencyKeyHash String?
+  checkoutRequestHash        String?
+  status                     OrderStatus   @default(PENDING)
+  paymentStatus              PaymentStatus @default(UNPAID)
 
   storeShippingProviderId String?
   storeShippingProvider   StoreShippingProvider? @relation(fields: [storeShippingProviderId], references: [id], onDelete: Restrict)
@@ -1149,9 +1152,11 @@ model Order {
   metadata          Json?
   externalReference String?
 
-  couponId      String?
-  coupon        Coupon? @relation(fields: [couponId], references: [id])
-  discountTotal Decimal @default(0) @db.Decimal(10, 2)
+  couponId         String?
+  coupon           Coupon? @relation(fields: [couponId], references: [id])
+  discountTotal    Decimal @default(0) @db.Decimal(10, 2)
+  discountSnapshot Json?
+  shippingSnapshot Json?
 
   deletedAt DateTime?
   createdAt DateTime  @default(now())
@@ -1174,6 +1179,8 @@ model Order {
   returns       OrderReturn[]
   codSettlement CodSettlement?
 
+  @@unique([storeId, orderSequence], map: "orders_store_order_sequence_key")
+  @@unique([tenantId, storeId, checkoutIdempotencyKeyHash], map: "orders_tenant_store_checkout_idempotency_key")
   @@index([tenantId])
   @@index([tenantId, status])
   @@index([tenantId, storeId])
@@ -1261,15 +1268,16 @@ model OrderItem {
   productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
 
   // Snapshot
-  productName String
-  variantName String?
-  sku         String?
-  barcode     String?
-  quantity    Int
-  unitPrice   Decimal  @db.Decimal(10, 2)
-  costPrice   Decimal? @db.Decimal(10, 2)
-  totalPrice  Decimal  @db.Decimal(10, 2)
-  currency    String   @default("DZD")
+  productName        String
+  variantName        String?
+  selectedAttributes Json?
+  sku                String?
+  barcode            String?
+  quantity           Int
+  unitPrice          Decimal  @db.Decimal(10, 2)
+  costPrice          Decimal? @db.Decimal(10, 2)
+  totalPrice         Decimal  @db.Decimal(10, 2)
+  currency           String   @default("DZD")
 
   shipmentItems    ShipmentItem[]
   returnItems      OrderReturnItem[]

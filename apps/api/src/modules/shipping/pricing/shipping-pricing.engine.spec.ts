@@ -231,4 +231,25 @@ describe('ShippingPricingEngine', () => {
       },
     });
   });
+
+  it('uses one supplied transaction client for every ownership and rule read', async () => {
+    const tx = {
+      store: { findFirst: jest.fn().mockResolvedValue({ id: 'store-1' }) },
+      wilaya: { findUnique: jest.fn().mockResolvedValue({ id: 'wilaya-16' }) },
+      storeShippingProvider: { findFirst: jest.fn() },
+      productVariant: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'variant-1', productId: 'product-1' }]),
+      },
+      shippingPricingRule: { findMany: jest.fn().mockResolvedValue([rule()]) },
+    } as any;
+
+    await engine.resolve(context(), tx);
+
+    expect(tx.store.findFirst).toHaveBeenCalledTimes(1);
+    expect(tx.wilaya.findUnique).toHaveBeenCalledTimes(1);
+    expect(tx.productVariant.findMany).toHaveBeenCalledTimes(1);
+    expect(tx.shippingPricingRule.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.store.findFirst).not.toHaveBeenCalled();
+    expect(prisma.shippingPricingRule.findMany).not.toHaveBeenCalled();
+  });
 });
