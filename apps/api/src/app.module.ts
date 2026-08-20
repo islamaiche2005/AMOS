@@ -64,6 +64,7 @@ import { AppRuntimeModule } from './modules/app-runtime/app-runtime.module';
 import { AlgeriaCommercePackModule } from './modules/algeria-commerce-pack/algeria-commerce-pack.module';
 import { ConfirmationCenterModule } from './modules/confirmation-center/confirmation-center.module';
 import { FulfillmentCenterModule } from './modules/fulfillment-center/fulfillment-center.module';
+import { StorefrontModule } from './modules/storefront/storefront.module';
 
 @Module({
   imports: [
@@ -127,6 +128,7 @@ import { FulfillmentCenterModule } from './modules/fulfillment-center/fulfillmen
     AlgeriaCommercePackModule,
     ConfirmationCenterModule,
     FulfillmentCenterModule,
+    StorefrontModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,

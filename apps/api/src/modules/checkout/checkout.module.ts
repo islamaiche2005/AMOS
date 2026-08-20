@@ -8,5 +8,6 @@ import { AlgeriaCommercePackModule } from '../algeria-commerce-pack/algeria-comm
   imports: [OrdersModule, AlgeriaCommercePackModule],
   controllers: [CheckoutController],
   providers: [CheckoutService],
+  exports: [CheckoutService],
 })
 export class CheckoutModule {}

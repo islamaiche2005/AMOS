@@ -20,7 +20,7 @@ export class CheckoutService {
     private readonly algeriaCommercePack: AlgeriaCommercePackService,
   ) {}
 
-  async processCheckout(tenantId: string, userId: string, idempotencyKey: string, dto: CheckoutRequestDto) {
+  async processCheckout(tenantId: string, userId: string | undefined, idempotencyKey: string, dto: CheckoutRequestDto) {
     const keyHash = hashIdempotencyKey(idempotencyKey);
 
     const store = await this.prisma.store.findFirst({
@@ -93,6 +93,7 @@ export class CheckoutService {
       deliveryInstructions,
       deliveryType: this.algeriaCommercePack.toLegacyDeliveryType(deliveryMode),
       notes: dto.customerNote?.trim(),
+      couponCode: dto.couponCode?.trim().toUpperCase(),
       items: dto.items.map((item) => ({
         productId: item.productId,
         productVariantId: item.productVariantId,
@@ -111,7 +112,7 @@ export class CheckoutService {
     const requestHash = buildCheckoutRequestHash({
       tenantId,
       storeId: store.id,
-      actorId: userId,
+      actorId: userId ?? 'ANONYMOUS_STOREFRONT',
       order: canonicalOrderInput,
       context: orderContext,
     });

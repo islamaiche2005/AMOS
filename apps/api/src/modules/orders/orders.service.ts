@@ -100,7 +100,7 @@ export class OrdersService {
 
   async create(
     tenantId: string,
-    userId: string,
+    userId: string | undefined,
     dto: CreateOrderDto,
     context: OrderCreationContext = {},
   ) {
@@ -248,7 +248,11 @@ export class OrdersService {
               throw new NotFoundException(`Variant ${item.productVariantId} not found or invalid`);
             }
             const inventory = await tx.inventory.findFirst({
-              where: { productVariantId: variant.id, tenantId },
+              where: {
+                productVariantId: variant.id,
+                tenantId,
+                warehouse: { tenantId, storeId: dto.storeId, isActive: true, deletedAt: null },
+              },
               select: { id: true, available: true },
             });
             if (!inventory) {

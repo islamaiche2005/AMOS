@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -100,4 +101,10 @@ export class CheckoutRequestDto {
   @IsString()
   @IsOptional()
   customerNote?: string;
+
+  @ApiPropertyOptional({ description: 'Optional store-valid coupon code' })
+  @IsString()
+  @MaxLength(64)
+  @IsOptional()
+  couponCode?: string;
 }

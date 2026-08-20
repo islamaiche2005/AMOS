@@ -293,6 +293,23 @@ describe('CheckoutService', () => {
       'tenant-1', 'user-1', '', validDto(),
     )).rejects.toThrow('Idempotency-Key header is required');
   });
+
+  it('supports an anonymous storefront actor without persisting a synthetic user id', async () => {
+    await service.processCheckout('tenant-1', undefined, 'idem-public', validDto());
+    expect(ordersService.create).toHaveBeenCalledWith(
+      'tenant-1',
+      undefined,
+      expect.any(Object),
+      expect.objectContaining({ checkoutIdempotency: expect.objectContaining({ requestHash: expect.any(String) }) }),
+    );
+  });
+
+  it('normalizes an optional coupon code into canonical order input', async () => {
+    await service.processCheckout('tenant-1', undefined, 'idem-coupon', {
+      ...validDto(), couponCode: ' summer-10 ',
+    });
+    expect(ordersService.create.mock.calls[0][2].couponCode).toBe('SUMMER-10');
+  });
 });
 
 describe('CheckoutRequestDto security boundary', () => {
