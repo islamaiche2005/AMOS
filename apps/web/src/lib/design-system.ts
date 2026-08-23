@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Megaphone,
   PackageCheck,
+  Palette,
   PhoneCall,
   Settings,
   ShoppingBag,
@@ -61,6 +62,7 @@ export const ROUTE_ICONS = {
   Plugins: Blocks,
   AI: Bot,
   Settings,
+  StorefrontTheme: Palette,
 } as const;
 
 export const NAVIGATION_LINKS = [
@@ -76,6 +78,7 @@ export const NAVIGATION_LINKS = [
   { name: 'التحليلات', shortName: 'التحليلات', href: '/dashboard/analytics', icon: ROUTE_ICONS.Analytics },
   { name: 'الفريق', shortName: 'الفريق', href: '/dashboard/users', icon: ROUTE_ICONS.Users },
   { name: 'التطبيقات', shortName: 'التطبيقات', href: '/dashboard/plugins', icon: ROUTE_ICONS.Plugins },
+  { name: 'مظهر المتجر', shortName: 'المظهر', href: '/dashboard/storefront-theme', icon: ROUTE_ICONS.StorefrontTheme },
   { name: 'AMOS AI', shortName: 'AI', href: '/dashboard/ai', icon: ROUTE_ICONS.AI },
   { name: 'الإعدادات', shortName: 'الإعدادات', href: '/dashboard/settings', icon: ROUTE_ICONS.Settings },
 ] as const;

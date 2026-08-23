@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { storefrontApi } from '@/lib/storefront-api';
 import { ProductPurchase } from '@/components/storefront/ProductPurchase';
+import { ThemePageRenderer } from '@/components/storefront-theme/ThemePageRenderer';
 
 async function load(storeId: string, slug: string) {
   try { return await storefrontApi.product(storeId, slug); } catch { notFound(); }
@@ -43,7 +44,7 @@ export default async function ProductPage({ params }: { params: { storeId: strin
     brand: product.brand ? { '@type': 'Brand', name: product.brand.name } : undefined,
     offers,
   };
-  return (
+  const core = (
     <article>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       <div className="grid gap-9 lg:grid-cols-[1.05fr_.95fr] lg:gap-14">
@@ -60,4 +61,5 @@ export default async function ProductPage({ params }: { params: { storeId: strin
       </div>
     </article>
   );
+  return <ThemePageRenderer store={store} page="PRODUCT" core={core} />;
 }

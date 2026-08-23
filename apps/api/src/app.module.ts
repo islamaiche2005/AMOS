@@ -65,6 +65,7 @@ import { AlgeriaCommercePackModule } from './modules/algeria-commerce-pack/alger
 import { ConfirmationCenterModule } from './modules/confirmation-center/confirmation-center.module';
 import { FulfillmentCenterModule } from './modules/fulfillment-center/fulfillment-center.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
+import { StorefrontThemeModule } from './modules/storefront-theme/storefront-theme.module';
 
 @Module({
   imports: [
@@ -129,6 +130,7 @@ import { StorefrontModule } from './modules/storefront/storefront.module';
     ConfirmationCenterModule,
     FulfillmentCenterModule,
     StorefrontModule,
+    StorefrontThemeModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,

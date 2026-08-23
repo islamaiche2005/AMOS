@@ -7,6 +7,7 @@ import { CheckoutRequestDto } from '../checkout/dto/checkout-request.dto';
 import { StorageService } from '../storage/storage.service';
 import { StorefrontCatalogQueryDto, StorefrontCheckoutDto } from './dto/storefront.dto';
 import { PublicStorefrontImage, PublicStorefrontStore, PublicStorefrontVariant } from './storefront.types';
+import { StorefrontThemeService } from '../storefront-theme/storefront-theme.service';
 
 const PUBLIC_PRODUCT_WHERE = {
   visibility: ProductVisibility.PUBLIC,
@@ -20,6 +21,7 @@ export class StorefrontService {
     private readonly storage: StorageService,
     private readonly checkout: CheckoutService,
     private readonly algeriaCommercePack: AlgeriaCommercePackService,
+    private readonly themes: StorefrontThemeService,
   ) {}
 
   private async resolveStore(publicStoreId: string) {
@@ -34,10 +36,6 @@ export class StorefrontService {
     return store;
   }
 
-  private safeColor(value: unknown, fallback: string): string {
-    return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
-  }
-
   private safeUrl(value: unknown): string | null {
     if (typeof value !== 'string' || value.length > 2048) return null;
     if (value.startsWith('/')) return value;
@@ -50,13 +48,7 @@ export class StorefrontService {
   }
 
   private projectStore(store: Awaited<ReturnType<StorefrontService['resolveStore']>>): PublicStorefrontStore {
-    const settings = store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings)
-      ? store.settings as Record<string, unknown>
-      : {};
-    const storefront = settings.storefront && typeof settings.storefront === 'object'
-      && !Array.isArray(settings.storefront)
-      ? settings.storefront as Record<string, unknown>
-      : {};
+    const theme = this.themes.resolveForPublicStore(store);
     return {
       id: store.id,
       slug: store.slug,
@@ -64,9 +56,10 @@ export class StorefrontService {
       description: store.description,
       logoUrl: this.safeUrl(store.logoUrl),
       branding: {
-        primaryColor: this.safeColor(storefront.primaryColor ?? settings.primaryColor, '#155e75'),
-        accentColor: this.safeColor(storefront.accentColor ?? settings.accentColor, '#d97706'),
+        primaryColor: theme.tokens.brand.primary,
+        accentColor: theme.tokens.brand.accent,
       },
+      theme,
       currency: 'DZD',
       deliveryModes: ['HOME', 'STOP_DESK'],
     };
@@ -185,8 +178,15 @@ export class StorefrontService {
 
   async listProducts(publicStoreId: string, query: StorefrontCatalogQueryDto) {
     const store = await this.resolveStore(publicStoreId);
+    const publicStore = this.projectStore(store);
+    const configuredGrid = publicStore.theme.templates.HOME.sections.find(
+      (section) => section.enabled && section.type === 'PRODUCT_GRID',
+    );
+    const configuredLimit = typeof configuredGrid?.settings.limit === 'number'
+      ? configuredGrid.settings.limit
+      : 12;
     const page = query.page ?? 1;
-    const limit = query.limit ?? 12;
+    const limit = Math.min(query.limit ?? configuredLimit, configuredLimit);
     const q = query.q?.trim();
     const where: Prisma.ProductWhereInput = {
       ...PUBLIC_PRODUCT_WHERE,
@@ -225,7 +225,7 @@ export class StorefrontService {
       }),
     ]);
     return {
-      store: this.projectStore(store),
+      store: publicStore,
       items: products.map((product) => {
         const variants = this.variants(product.variants);
         const prices = variants.map((variant) => variant.price);

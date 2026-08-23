@@ -4,6 +4,7 @@ import { validate } from 'class-validator';
 import { AlgeriaCommercePackService } from '../algeria-commerce-pack/algeria-commerce-pack.service';
 import { StorefrontCatalogQueryDto, StorefrontCheckoutDto } from './dto/storefront.dto';
 import { StorefrontService } from './storefront.service';
+import { defaultStorefrontTheme } from '../storefront-theme/storefront-theme.validation';
 
 describe('StorefrontService', () => {
   const storeId = '11111111-1111-4111-8111-111111111111';
@@ -53,7 +54,8 @@ describe('StorefrontService', () => {
   const storage = { getUrl: jest.fn((path: string) => `https://media.example/${path}`) };
   const checkout = { processCheckout: jest.fn() };
   const pack = new AlgeriaCommercePackService();
-  const service = new StorefrontService(prisma as any, storage as any, checkout as any, pack);
+  const themes = { resolveForPublicStore: jest.fn((value) => defaultStorefrontTheme(value)) };
+  const service = new StorefrontService(prisma as any, storage as any, checkout as any, pack, themes as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -77,11 +79,12 @@ describe('StorefrontService', () => {
     expect(result).toEqual(expect.objectContaining({ id: storeId, name: store.name, currency: 'DZD' }));
     expect(result).not.toHaveProperty('tenantId');
     expect(result).not.toHaveProperty('settings');
+    expect(result.theme.themeSchemaVersion).toBe(1);
   });
 
   it('allows only six-digit hex branding values and falls back safely', async () => {
     const result = await service.getStore(storeId);
-    expect(result.branding).toEqual({ primaryColor: '#123456', accentColor: '#d97706' });
+    expect(result.branding).toEqual({ primaryColor: '#123456', accentColor: '#b45309' });
   });
 
   it('uses the same unavailable response for missing, inactive, or deleted stores', async () => {
@@ -97,6 +100,15 @@ describe('StorefrontService', () => {
     expect(call.take).toBe(12);
     expect(call.orderBy).toEqual([{ publishedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }]);
     expect(result.meta).toEqual({ total: 1, page: 2, limit: 12, totalPages: 1 });
+  });
+
+  it('uses the validated theme product-grid limit as the public catalog ceiling', async () => {
+    const configuredTheme = defaultStorefrontTheme(store);
+    const grid = configuredTheme.templates.HOME.sections.find((section) => section.type === 'PRODUCT_GRID')!;
+    grid.settings.limit = 4;
+    themes.resolveForPublicStore.mockReturnValueOnce(configuredTheme);
+    await service.listProducts(storeId, { limit: 12 });
+    expect(prisma.product.findMany.mock.calls[0][0].take).toBe(4);
   });
 
   it('scopes category and collection filters through the resolved tenant/store', async () => {

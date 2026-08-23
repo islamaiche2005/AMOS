@@ -1,3 +1,5 @@
+import { StorefrontThemeV1 } from '../storefront-theme/storefront-theme.types';
+
 export interface StorefrontBranding {
   primaryColor: string;
   accentColor: string;
@@ -10,6 +12,7 @@ export interface PublicStorefrontStore {
   description: string | null;
   logoUrl: string | null;
   branding: StorefrontBranding;
+  theme: StorefrontThemeV1;
   currency: 'DZD';
   deliveryModes: readonly ['HOME', 'STOP_DESK'];
 }

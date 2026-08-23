@@ -1,3 +1,37 @@
+export type StorefrontPageType = 'HOME' | 'PRODUCT' | 'CATALOG' | 'CART' | 'CHECKOUT' | 'SUCCESS';
+export type StorefrontSectionType = 'HEADER' | 'HERO' | 'PRODUCT_GRID' | 'TEXT' | 'BANNER' | 'FOOTER';
+
+export interface StorefrontThemeBlock {
+  id: string;
+  type: 'LINK' | 'CTA';
+  version: 1;
+  settings: { label: string; href: string; variant?: 'PRIMARY' | 'SECONDARY' };
+}
+
+export interface StorefrontThemeSection {
+  id: string;
+  type: StorefrontSectionType;
+  version: 1;
+  enabled: boolean;
+  settings: Record<string, string | number | boolean | null>;
+  blocks: StorefrontThemeBlock[];
+}
+
+export interface StorefrontTheme {
+  themeSchemaVersion: 1;
+  locale: 'ar-DZ' | 'fr-DZ' | 'en-DZ';
+  direction: 'RTL' | 'LTR';
+  tokens: {
+    brand: { primary: string; accent: string; surface: string; text: string };
+    font: 'SYSTEM_ARABIC' | 'SYSTEM_SANS' | 'SERIF_DISPLAY';
+    baseSize: 'COMPACT' | 'COMFORTABLE' | 'SPACIOUS';
+    radius: 'NONE' | 'SMALL' | 'MEDIUM';
+    contentWidth: 'STANDARD' | 'WIDE';
+    sectionSpacing: 'COMPACT' | 'COMFORTABLE' | 'SPACIOUS';
+  };
+  templates: Record<StorefrontPageType, { sections: StorefrontThemeSection[] }>;
+}
+
 export interface StorefrontStore {
   id: string;
   slug: string;
@@ -5,6 +39,7 @@ export interface StorefrontStore {
   description: string | null;
   logoUrl: string | null;
   branding: { primaryColor: string; accentColor: string };
+  theme: StorefrontTheme;
   currency: 'DZD';
   deliveryModes: readonly ['HOME', 'STOP_DESK'];
 }
