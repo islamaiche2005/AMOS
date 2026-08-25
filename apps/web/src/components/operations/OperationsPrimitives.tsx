@@ -54,6 +54,9 @@ const statusLabel: Record<string, string> = {
   IN_TRANSIT: 'في الطريق',
   DELIVERED: 'تم التسليم',
   RETURNED: 'مرتجع',
+  HEALTHY: 'رصيد سليم',
+  LOW_STOCK: 'مخزون منخفض',
+  OUT_OF_STOCK: 'نفد المخزون',
   NO_ANSWER: 'لا إجابة',
   BUSY: 'مشغول',
   UNREACHABLE: 'متعذر الوصول',
@@ -62,9 +65,10 @@ const statusLabel: Record<string, string> = {
 };
 
 function statusTone(status: string) {
-  if (['CONFIRMED', 'READY', 'DELIVERED', 'ANSWERED'].includes(status)) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300';
+  if (['CONFIRMED', 'READY', 'DELIVERED', 'ANSWERED', 'HEALTHY'].includes(status)) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300';
   if (['REJECTED', 'CANCELLED', 'EXPIRED', 'RETURNED', 'UNREACHABLE'].includes(status)) return 'border-red-500/25 bg-red-500/10 text-red-300';
-  if (['PENDING', 'PENDING_CONFIRMATION', 'ATTEMPTING', 'PICKING', 'PACKED', 'BUSY', 'CALLBACK_REQUESTED'].includes(status)) return 'border-amber-500/25 bg-amber-500/10 text-amber-300';
+  if (['OUT_OF_STOCK'].includes(status)) return 'border-red-500/25 bg-red-500/10 text-red-300';
+  if (['PENDING', 'PENDING_CONFIRMATION', 'ATTEMPTING', 'PICKING', 'PACKED', 'BUSY', 'CALLBACK_REQUESTED', 'LOW_STOCK'].includes(status)) return 'border-amber-500/25 bg-amber-500/10 text-amber-300';
   return 'border-surface-700 bg-surface-800/70 text-surface-300';
 }
 

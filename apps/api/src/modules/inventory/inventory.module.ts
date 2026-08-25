@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { InventoryController } from './inventory.controller';
+import { InventoryOperationsController } from './inventory-operations.controller';
+import { InventoryOperationsService } from './inventory-operations.service';
 import { PrismaInventoryRepository } from './infrastructure/prisma-inventory.repository';
 import { DefaultInventoryApplicationService } from './application/implementations/default-inventory-application.service';
 import { CreateInventoryUseCase } from './application/use-cases/create-inventory.use-case';
@@ -105,13 +106,17 @@ const applicationServiceProvider = {
 
 @Module({
   imports: [],
-  controllers: [InventoryController],
+  // The legacy tenant-wide controller is intentionally not registered. Its
+  // unscoped routes remain in source for internal compatibility review while
+  // all HTTP inventory operations use explicit store scope below.
+  controllers: [InventoryOperationsController],
   providers: [
+    InventoryOperationsService,
     inventoryRepositoryProvider,
     ...useCaseProviders,
     ...queryProviders,
     applicationServiceProvider,
   ],
-  exports: [applicationServiceProvider, ...queryProviders],
+  exports: [applicationServiceProvider, InventoryOperationsService, ...queryProviders],
 })
 export class InventoryModule {}

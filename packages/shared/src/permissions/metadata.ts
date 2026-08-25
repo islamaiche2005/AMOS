@@ -38,6 +38,9 @@ export const PermissionsMetadata: Record<PermissionType, PermissionMetadata> = {
 
   // Inventory & Warehouses
   [Permissions.INVENTORY_READ]: { id: Permissions.INVENTORY_READ, name: 'Read Inventory', module: 'Inventory', description: 'View inventory and warehouses' },
+  [Permissions.INVENTORY_RECEIVE]: { id: Permissions.INVENTORY_RECEIVE, name: 'Receive Inventory', module: 'Inventory', description: 'Receive stock into an explicitly scoped warehouse' },
+  [Permissions.INVENTORY_ADJUST]: { id: Permissions.INVENTORY_ADJUST, name: 'Adjust Inventory', module: 'Inventory', description: 'Record controlled delta stock adjustments' },
+  [Permissions.INVENTORY_TRANSFER]: { id: Permissions.INVENTORY_TRANSFER, name: 'Transfer Inventory', module: 'Inventory', description: 'Transfer stock between warehouses in the same store' },
   [Permissions.INVENTORY_MANAGE]: { id: Permissions.INVENTORY_MANAGE, name: 'Manage Inventory', module: 'Inventory', description: 'Manage inventory and warehouses' },
 
   // Customers

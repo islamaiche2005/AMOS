@@ -29,6 +29,9 @@ export const Permissions = {
 
   // Inventory & Warehouses
   INVENTORY_READ: 'inventory.read',
+  INVENTORY_RECEIVE: 'inventory.receive',
+  INVENTORY_ADJUST: 'inventory.adjust',
+  INVENTORY_TRANSFER: 'inventory.transfer',
   INVENTORY_MANAGE: 'inventory.manage',
 
   // Customers
