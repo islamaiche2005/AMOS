@@ -541,6 +541,7 @@ export class OrdersService {
         shippingSnapshot: true,
         customer: {
           select: {
+            id: true,
             firstName: true,
             lastName: true,
             phonePrimary: true,
@@ -624,6 +625,7 @@ export class OrdersService {
         total: Number(order.total),
       },
       customer: {
+        id: order.customer?.id ?? null,
         name: customerName,
         phone: address?.customerPhone || order.customer?.phonePrimary || null,
         secondaryPhone: address?.customerPhone2 || order.customer?.phoneSecondary || null,

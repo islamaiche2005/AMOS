@@ -1,7 +1,8 @@
 'use client';
 
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { PhoneCall, Search } from 'lucide-react';
+import { PhoneCall, Search, UserRound } from 'lucide-react';
+import Link from 'next/link';
 import { useStoreContext } from '@/components/layout/StoreContext';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -400,7 +401,7 @@ function ConfirmationDetail({ item }: { item: ConfirmationWorkItem }) {
         <DetailField label="المسند إليه">{item.operational.assignee?.name || 'غير مسند'}</DetailField>
       </div>
       <section className="amos-panel p-4">
-        <h3 className="text-xs font-black text-white">العميل والتوصيل</h3>
+        <div className="flex items-center justify-between gap-3"><h3 className="text-xs font-black text-white">العميل والتوصيل</h3>{item.customer.id && <Link href={`/dashboard/customers/${encodeURIComponent(item.customer.id)}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-300 hover:text-brand-200"><UserRound className="h-3.5 w-3.5" /> ملف العميل</Link>}</div>
         <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
           <DetailRow label="الاسم" value={item.customer.name} />
           <DetailRow label="الهاتف" value={item.customer.phone} dir="ltr" />

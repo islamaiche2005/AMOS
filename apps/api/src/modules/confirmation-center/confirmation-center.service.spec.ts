@@ -27,7 +27,7 @@ describe('ConfirmationCenterService', () => {
     id: 'order-1', orderNumber: 'ORD-1', createdAt: new Date('2026-08-13'), status: OrderStatus.PENDING,
     deliveryType: DeliveryType.OFFICE,
     subtotal: new Prisma.Decimal(2000), shippingCost: new Prisma.Decimal(500), total: new Prisma.Decimal(2500), currency: 'DZD',
-    customer: { firstName: 'Amina', lastName: 'Test', phonePrimary: '+213555123456', phoneSecondary: null },
+    customer: { id: 'customer-1', firstName: 'Amina', lastName: 'Test', phonePrimary: '+213555123456', phoneSecondary: null },
     address: {
       customerName: 'Amina Test', customerPhone: '+213555123456', customerPhone2: '+213666123456',
       communeId: 'Alger Centre', address: '10 Rue', wilaya: { id: 'w16', code: 16, nameAr: 'الجزائر', nameFr: 'Alger' },
@@ -98,7 +98,7 @@ describe('ConfirmationCenterService', () => {
 
   it('returns only the normalized operational read model', async () => {
     const result = await service.detail(scope, 'order-1');
-    expect(result.customer).toEqual({ name: 'Amina Test', phone: '+213555123456', secondaryPhone: '+213666123456' });
+    expect(result.customer).toEqual({ id: 'customer-1', name: 'Amina Test', phone: '+213555123456', secondaryPhone: '+213666123456' });
     expect(result.delivery.mode).toBe('STOP_DESK');
     expect(result.commercial.total.toString()).toBe('2500');
     expect(result).not.toHaveProperty('passwordHash');

@@ -14,6 +14,7 @@ export interface ConfirmationWorkItem {
   };
   confirmationState: string;
   customer: {
+    id: string | null;
     name: string | null;
     phone: string | null;
     secondaryPhone: string | null;

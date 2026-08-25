@@ -54,7 +54,7 @@ export class ConfirmationCenterService {
           },
         },
       },
-      customer: { select: { firstName: true, lastName: true, phonePrimary: true, phoneSecondary: true } },
+      customer: { select: { id: true, firstName: true, lastName: true, phonePrimary: true, phoneSecondary: true } },
       address: {
         include: { wilaya: { select: { id: true, code: true, nameAr: true, nameFr: true } } },
       },
@@ -82,7 +82,7 @@ export class ConfirmationCenterService {
     const result: any = {
       order: { id: order.id, orderNumber: order.orderNumber, createdAt: order.createdAt, status: order.status },
       confirmationState: order.confirmation?.status || ConfirmationStatus.PENDING,
-      customer: { name: customerName, phone: primaryPhone, secondaryPhone },
+      customer: { id: order.customer?.id ?? null, name: customerName, phone: primaryPhone, secondaryPhone },
       delivery: {
         wilaya: address?.wilaya || null,
         commune: address?.communeId || null,

@@ -86,6 +86,7 @@ export interface OrderOperationalDetail {
     total: number;
   };
   customer: {
+    id: string | null;
     name: string | null;
     phone: string | null;
     secondaryPhone: string | null;
