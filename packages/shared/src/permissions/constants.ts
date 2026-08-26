@@ -34,6 +34,12 @@ export const Permissions = {
   INVENTORY_TRANSFER: 'inventory.transfer',
   INVENTORY_MANAGE: 'inventory.manage',
 
+  // Returns
+  RETURNS_READ: 'returns.read',
+  RETURNS_MANAGE: 'returns.manage',
+  RETURNS_RECEIVE: 'returns.receive',
+  RETURNS_INSPECT: 'returns.inspect',
+
   // Customers
   CUSTOMERS_READ: 'customers.read',
   CUSTOMERS_CREATE: 'customers.create',

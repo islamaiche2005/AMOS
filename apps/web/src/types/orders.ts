@@ -123,4 +123,26 @@ export interface OrderOperationalDetail {
     createdAt: string;
     updatedAt: string;
   } | null;
+  returns: Array<{
+    id: string;
+    state: string;
+    reason: string | null;
+    warehouse: { id: string; name: string; code: string } | null;
+    receivedAt: string | null;
+    inspectedAt: string | null;
+    closedAt: string | null;
+    createdAt: string;
+    items: Array<{
+      id: string;
+      orderItemId: string;
+      quantity: number;
+      disposition: string | null;
+      snapshot: {
+        productName: string;
+        variantName: string | null;
+        selectedAttributes: Array<Record<string, unknown>>;
+        sku: string | null;
+      };
+    }>;
+  }>;
 }

@@ -33,7 +33,7 @@ const f: any = {
   RELEASED: [],
   CANCELLED: [],
 };
-const r: any = {
+export const RETURN_TRANSITIONS: Record<ReturnStatus, readonly ReturnStatus[]> = {
   REQUESTED: ["IN_TRANSIT", "CANCELLED"],
   IN_TRANSIT: ["RECEIVED", "CANCELLED"],
   RECEIVED: ["INSPECTED"],
@@ -315,7 +315,7 @@ export class OperationalStateTransitionsService {
       });
       if (!x)
         throw new NotFoundException("Return not found in tenant/store scope");
-      this.ok(x.status, s.to, r, "return");
+      this.ok(x.status, s.to, RETURN_TRANSITIONS, "return");
       const n = new Date(),
         u = await tx.orderReturn.update({
           where: { id: x.id },

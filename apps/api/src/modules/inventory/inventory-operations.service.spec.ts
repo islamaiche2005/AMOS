@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { InventoryStatus, MovementType, TransferStatus } from '@prisma/client';
+import { InventoryStatus, MovementType, ReturnDisposition, TransferStatus } from '@prisma/client';
 import { AdjustmentReason } from './domain/enums/adjustment-reason.enum';
 import { InventoryOperationsService } from './inventory-operations.service';
 
@@ -352,5 +352,128 @@ describe('InventoryOperationsService', () => {
       lowStockItems: 1,
     });
     expect(prisma.warehouse.findMany).not.toHaveBeenCalled();
+  });
+
+  it('receives returned stock into inspection inventory without making it sellable', async () => {
+    prisma.inventory.findUnique.mockResolvedValue(baseInventory());
+
+    await service.stageReturnReceipt(
+      prisma,
+      scope,
+      'warehouse-1',
+      'return-1',
+      [{ returnItemId: 'return-item-1', productVariantId: 'variant-1', quantity: 2 }],
+    );
+
+    expect(prisma.inventory.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: 'inventory-1', version: 4 }),
+      data: expect.objectContaining({ returned: 3 }),
+    }));
+    expect(prisma.inventory.updateMany.mock.calls[0][0].data).not.toHaveProperty('onHand');
+    expect(prisma.inventory.updateMany.mock.calls[0][0].data).not.toHaveProperty('available');
+    expect(prisma.inventoryMovement.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        type: MovementType.RETURN,
+        quantity: 2,
+        referenceId: 'return-1',
+        metadata: expect.objectContaining({
+          stockBucket: 'RETURNED_INSPECTION',
+          onHandBefore: 10,
+          onHandAfter: 10,
+          availableBefore: 7,
+          availableAfter: 7,
+        }),
+      }),
+    }));
+  });
+
+  it('restocks inspected sellable returns only after leaving the returned bucket', async () => {
+    prisma.inventory.findUnique.mockResolvedValue(baseInventory({ returned: 3 }));
+
+    await service.stageReturnInspection(
+      prisma,
+      scope,
+      'warehouse-1',
+      'return-1',
+      [{
+        returnItemId: 'return-item-1',
+        productVariantId: 'variant-1',
+        quantity: 2,
+        disposition: ReturnDisposition.RESTOCK,
+      }],
+    );
+
+    expect(prisma.inventory.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ onHand: 12, available: 9, returned: 1, damaged: 2 }),
+    }));
+    expect(prisma.inventoryMovement.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        type: MovementType.RETURN,
+        quantityBefore: 10,
+        quantityAfter: 12,
+        metadata: expect.objectContaining({ stockBucket: 'SELLABLE' }),
+      }),
+    }));
+  });
+
+  it('classifies damaged returns without increasing sellable stock', async () => {
+    prisma.inventory.findUnique.mockResolvedValue(baseInventory({ returned: 3 }));
+
+    await service.stageReturnInspection(
+      prisma,
+      scope,
+      'warehouse-1',
+      'return-1',
+      [{
+        returnItemId: 'return-item-1',
+        productVariantId: 'variant-1',
+        quantity: 2,
+        disposition: ReturnDisposition.DAMAGED,
+      }],
+    );
+
+    expect(prisma.inventory.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ onHand: 10, available: 7, returned: 1, damaged: 4 }),
+    }));
+    expect(prisma.inventoryMovement.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        type: MovementType.DAMAGE,
+        quantityBefore: 2,
+        quantityAfter: 4,
+        metadata: expect.objectContaining({
+          stockBucket: 'DAMAGED',
+          availableBefore: 7,
+          availableAfter: 7,
+        }),
+      }),
+    }));
+  });
+
+  it('handles mixed sellable and damaged return lines deterministically', async () => {
+    prisma.inventory.findUnique.mockResolvedValue(baseInventory({ returned: 4 }));
+
+    await service.stageReturnInspection(
+      prisma,
+      scope,
+      'warehouse-1',
+      'return-1',
+      [
+        {
+          returnItemId: 'return-item-1', productVariantId: 'variant-1', quantity: 1,
+          disposition: ReturnDisposition.RESTOCK,
+        },
+        {
+          returnItemId: 'return-item-2', productVariantId: 'variant-1', quantity: 2,
+          disposition: ReturnDisposition.DAMAGED,
+        },
+      ],
+    );
+
+    expect(prisma.inventory.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ onHand: 11, available: 8, returned: 1, damaged: 4 }),
+    }));
+    expect(prisma.inventoryMovement.create).toHaveBeenCalledTimes(2);
+    expect(prisma.inventoryMovement.create.mock.calls.map((call: any[]) => call[0].data.type))
+      .toEqual([MovementType.RETURN, MovementType.DAMAGE]);
   });
 });

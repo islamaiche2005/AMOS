@@ -453,6 +453,18 @@ describe('OrdersService', () => {
           unitPrice: new Prisma.Decimal(100), totalPrice: new Prisma.Decimal(200), currency: 'DZD',
         }],
         confirmation: { status: 'CONFIRMED' }, fulfillment: null, warehouse: null, shipments: [],
+        returns: [{
+          id: 'return-1', status: 'RECEIVED', reason: 'Size mismatch', warehouse: null,
+          receivedAt: new Date('2026-08-16'), inspectedAt: null, closedAt: null,
+          createdAt: new Date('2026-08-16'),
+          items: [{
+            id: 'return-item-1', orderItemId: 'item-1', quantity: 1, disposition: null,
+            orderItem: {
+              productName: 'Old Product', variantName: 'Old Variant',
+              selectedAttributes: [{ attributeName: 'Size', value: 'L' }], sku: 'OLD-SKU',
+            },
+          }],
+        }],
       });
       const result = await service.findOperationalDetail('tenant-1', 'store-1', 'order-1');
       expect(result.delivery.mode).toBe('HOME');
@@ -461,6 +473,9 @@ describe('OrdersService', () => {
         productName: 'Old Product', variantName: 'Old Variant', sku: 'OLD-SKU',
         selectedAttributes: [{ attributeName: 'Size', value: 'L' }],
       });
+      expect(result.returns[0].items[0].snapshot).toEqual(expect.objectContaining({
+        productName: 'Old Product', variantName: 'Old Variant', sku: 'OLD-SKU',
+      }));
     });
 
     it('tolerates legacy null snapshots and uses the legacy delivery boundary', async () => {
@@ -475,7 +490,7 @@ describe('OrdersService', () => {
           variantName: null, selectedAttributes: null, sku: null, quantity: 1,
           unitPrice: new Prisma.Decimal(100), totalPrice: new Prisma.Decimal(100), currency: 'DZD',
         }],
-        confirmation: null, fulfillment: null, warehouse: null, shipments: [],
+        confirmation: null, fulfillment: null, warehouse: null, shipments: [], returns: [],
       });
       const result = await service.findOperationalDetail('tenant-1', 'store-1', 'legacy');
       expect(result.delivery.mode).toBe('STOP_DESK');

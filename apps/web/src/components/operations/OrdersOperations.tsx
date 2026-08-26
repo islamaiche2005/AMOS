@@ -261,6 +261,38 @@ function OrderDetail({ detail }: { detail: OrderOperationalDetail }) {
           <DetailRow label="رقم التتبع" value={detail.shipment?.trackingNumber} dir="ltr" />
         </dl>
       </section>
+
+      <section className="amos-panel p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-xs font-black text-white">المرتجعات</h3>
+          <span className="font-data text-[11px] text-surface-500">{detail.returns.length}</span>
+        </div>
+        {detail.returns.length ? (
+          <div className="mt-3 space-y-3">
+            {detail.returns.map((orderReturn) => (
+              <article key={orderReturn.id} className="border border-surface-800 bg-surface-950/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusPill status={orderReturn.state} />
+                  <span className="text-[10px] text-surface-600">
+                    {new Date(orderReturn.createdAt).toLocaleString('ar-DZ', { dateStyle: 'short', timeStyle: 'short' })}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-surface-400">{orderReturn.reason || 'لا يوجد سبب مسجل'}</p>
+                <div className="mt-3 space-y-1.5">
+                  {orderReturn.items.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between gap-3 text-[11px]">
+                      <span className="text-surface-300">{item.snapshot.productName}{item.snapshot.variantName ? ` · ${item.snapshot.variantName}` : ''}</span>
+                      <span className="font-data text-surface-500">{item.quantity} · {item.disposition || 'قيد الفحص'}</span>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-surface-600">لا توجد حالة مرتجع منظمة لهذا الطلب.</p>
+        )}
+      </section>
     </div>
   );
 }

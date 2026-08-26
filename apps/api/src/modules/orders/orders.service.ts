@@ -598,6 +598,37 @@ export class OrdersService {
             },
           },
         },
+        returns: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 10,
+          select: {
+            id: true,
+            status: true,
+            reason: true,
+            receivedAt: true,
+            inspectedAt: true,
+            closedAt: true,
+            createdAt: true,
+            warehouse: { select: { id: true, name: true, code: true } },
+            items: {
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true,
+                orderItemId: true,
+                quantity: true,
+                disposition: true,
+                orderItem: {
+                  select: {
+                    productName: true,
+                    variantName: true,
+                    selectedAttributes: true,
+                    sku: true,
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -672,6 +703,30 @@ export class OrdersService {
             updatedAt: shipment.updatedAt,
           }
         : null,
+      returns: order.returns.map((orderReturn) => ({
+        id: orderReturn.id,
+        state: orderReturn.status,
+        reason: orderReturn.reason,
+        warehouse: orderReturn.warehouse,
+        receivedAt: orderReturn.receivedAt,
+        inspectedAt: orderReturn.inspectedAt,
+        closedAt: orderReturn.closedAt,
+        createdAt: orderReturn.createdAt,
+        items: orderReturn.items.map((item) => ({
+          id: item.id,
+          orderItemId: item.orderItemId,
+          quantity: item.quantity,
+          disposition: item.disposition,
+          snapshot: {
+            productName: item.orderItem.productName,
+            variantName: item.orderItem.variantName,
+            selectedAttributes: Array.isArray(item.orderItem.selectedAttributes)
+              ? item.orderItem.selectedAttributes
+              : [],
+            sku: item.orderItem.sku,
+          },
+        })),
+      })),
     };
   }
 

@@ -33,6 +33,13 @@ export interface InventoryOperationsScope {
   membershipId?: string;
 }
 
+export interface ReturnedInventoryLine {
+  returnItemId: string;
+  productVariantId: string;
+  quantity: number;
+  disposition?: 'RESTOCK' | 'DAMAGED';
+}
+
 const ACTIVE_FULFILLMENT_STATES: FulfillmentStatus[] = [
   FulfillmentStatus.PICKING,
   FulfillmentStatus.PACKED,
@@ -641,6 +648,205 @@ export class InventoryOperationsService {
     return result;
   }
 
+  async stageReturnReceipt(
+    tx: Prisma.TransactionClient,
+    scope: InventoryOperationsScope,
+    warehouseId: string,
+    returnId: string,
+    lines: ReturnedInventoryLine[],
+  ) {
+    await this.assertStore(tx, scope);
+    await this.assertWarehouse(tx, scope, warehouseId);
+    const grouped = this.groupReturnedLines(lines);
+    const movements: Array<{ inventoryId: string; movementId: string; quantity: number }> = [];
+
+    for (const group of grouped) {
+      await this.assertVariant(tx, scope, group.productVariantId);
+      const inventory = await this.findOrCreateReturnInventory(
+        tx,
+        scope,
+        warehouseId,
+        group.productVariantId,
+      );
+      this.assertCanonicalBalance(inventory);
+      const now = new Date();
+      const returnedAfter = inventory.returned + group.quantity;
+      await this.updateInventory(tx, inventory, {
+        returned: returnedAfter,
+        lastMovementAt: now,
+      });
+      const movementId = randomUUID();
+      await tx.inventoryMovement.create({
+        data: {
+          id: movementId,
+          tenantId: scope.tenantId,
+          sequenceNumber: await this.nextSequence(tx, inventory.id),
+          warehouseId,
+          inventoryId: inventory.id,
+          variantId: group.productVariantId,
+          type: MovementType.RETURN,
+          quantity: group.quantity,
+          quantityBefore: inventory.returned,
+          quantityAfter: returnedAfter,
+          reason: 'Return received pending inspection',
+          referenceType: InventoryReferenceType.RETURN,
+          referenceId: returnId,
+          actorId: scope.membershipId ?? null,
+          timestamp: now,
+          metadata: {
+            stockBucket: 'RETURNED_INSPECTION',
+            returnItemIds: group.returnItemIds,
+            onHandBefore: inventory.onHand,
+            onHandAfter: inventory.onHand,
+            availableBefore: inventory.available,
+            availableAfter: inventory.available,
+          },
+        },
+      });
+      movements.push({ inventoryId: inventory.id, movementId, quantity: group.quantity });
+    }
+    return movements;
+  }
+
+  async stageReturnInspection(
+    tx: Prisma.TransactionClient,
+    scope: InventoryOperationsScope,
+    warehouseId: string,
+    returnId: string,
+    lines: ReturnedInventoryLine[],
+  ) {
+    await this.assertStore(tx, scope);
+    await this.assertWarehouse(tx, scope, warehouseId);
+    const grouped = this.groupReturnedLines(lines);
+    const movements: Array<{
+      inventoryId: string;
+      movementId: string;
+      disposition: 'RESTOCK' | 'DAMAGED';
+      quantity: number;
+    }> = [];
+
+    for (const group of grouped) {
+      await this.assertVariant(tx, scope, group.productVariantId);
+      const inventory = await tx.inventory.findUnique({
+        where: {
+          warehouseId_productVariantId: {
+            warehouseId,
+            productVariantId: group.productVariantId,
+          },
+        },
+      });
+      if (!inventory) {
+        throw new ConflictException('Received return inventory evidence is missing');
+      }
+      this.assertInventoryOwnership(scope, inventory, warehouseId, group.productVariantId);
+      this.assertCanonicalBalance(inventory);
+      if (inventory.returned < group.quantity) {
+        throw new ConflictException('Returned quantity requires reconciliation before inspection');
+      }
+
+      const restockQuantity = group.lines
+        .filter((line) => line.disposition === 'RESTOCK')
+        .reduce((sum, line) => sum + line.quantity, 0);
+      const damagedQuantity = group.lines
+        .filter((line) => line.disposition === 'DAMAGED')
+        .reduce((sum, line) => sum + line.quantity, 0);
+      if (restockQuantity + damagedQuantity !== group.quantity) {
+        throw new BadRequestException('Every returned item requires a supported inspection disposition');
+      }
+
+      const now = new Date();
+      const onHandAfter = inventory.onHand + restockQuantity;
+      const availableAfter = inventory.available + restockQuantity;
+      const damagedAfter = inventory.damaged + damagedQuantity;
+      await this.updateInventory(tx, inventory, {
+        onHand: onHandAfter,
+        available: availableAfter,
+        returned: inventory.returned - group.quantity,
+        damaged: damagedAfter,
+        status: this.statusFor(availableAfter, inventory),
+        lastMovementAt: now,
+      });
+
+      let sequence = await this.nextSequence(tx, inventory.id);
+      if (restockQuantity > 0) {
+        const movementId = randomUUID();
+        await tx.inventoryMovement.create({
+          data: {
+            id: movementId,
+            tenantId: scope.tenantId,
+            sequenceNumber: sequence,
+            warehouseId,
+            inventoryId: inventory.id,
+            variantId: group.productVariantId,
+            type: MovementType.RETURN,
+            quantity: restockQuantity,
+            quantityBefore: inventory.onHand,
+            quantityAfter: onHandAfter,
+            reason: 'Inspected return restored to sellable stock',
+            referenceType: InventoryReferenceType.RETURN,
+            referenceId: returnId,
+            actorId: scope.membershipId ?? null,
+            timestamp: now,
+            metadata: {
+              stockBucket: 'SELLABLE',
+              returnItemIds: group.lines
+                .filter((line) => line.disposition === 'RESTOCK')
+                .map((line) => line.returnItemId),
+              returnedBefore: inventory.returned,
+              returnedAfter: inventory.returned - group.quantity,
+            },
+          },
+        });
+        movements.push({
+          inventoryId: inventory.id,
+          movementId,
+          disposition: 'RESTOCK',
+          quantity: restockQuantity,
+        });
+        sequence += 1n;
+      }
+      if (damagedQuantity > 0) {
+        const movementId = randomUUID();
+        await tx.inventoryMovement.create({
+          data: {
+            id: movementId,
+            tenantId: scope.tenantId,
+            sequenceNumber: sequence,
+            warehouseId,
+            inventoryId: inventory.id,
+            variantId: group.productVariantId,
+            type: MovementType.DAMAGE,
+            quantity: damagedQuantity,
+            quantityBefore: inventory.damaged,
+            quantityAfter: damagedAfter,
+            reason: 'Inspected return classified as damaged',
+            referenceType: InventoryReferenceType.RETURN,
+            referenceId: returnId,
+            actorId: scope.membershipId ?? null,
+            timestamp: now,
+            metadata: {
+              stockBucket: 'DAMAGED',
+              returnItemIds: group.lines
+                .filter((line) => line.disposition === 'DAMAGED')
+                .map((line) => line.returnItemId),
+              returnedBefore: inventory.returned,
+              returnedAfter: inventory.returned - group.quantity,
+              availableBefore: inventory.available,
+              availableAfter: availableAfter,
+            },
+          },
+        });
+        movements.push({
+          inventoryId: inventory.id,
+          movementId,
+          disposition: 'DAMAGED',
+          quantity: damagedQuantity,
+        });
+      }
+    }
+    return movements;
+  }
+
   private async loadOperationalEvidence(scope: InventoryOperationsScope, inventoryIds: string[]) {
     type Evidence = {
       picked: number;
@@ -699,6 +905,55 @@ export class InventoryOperationsService {
       evidence.oldestReservationAt = row._min.createdAt ?? null;
     }
     return result;
+  }
+
+  private groupReturnedLines(lines: ReturnedInventoryLine[]) {
+    const grouped = new Map<
+      string,
+      {
+        productVariantId: string;
+        quantity: number;
+        returnItemIds: string[];
+        lines: ReturnedInventoryLine[];
+      }
+    >();
+    for (const line of lines) {
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) {
+        throw new BadRequestException('Return inventory quantity must be a positive integer');
+      }
+      const current = grouped.get(line.productVariantId) ?? {
+        productVariantId: line.productVariantId,
+        quantity: 0,
+        returnItemIds: [],
+        lines: [],
+      };
+      current.quantity += line.quantity;
+      current.returnItemIds.push(line.returnItemId);
+      current.lines.push(line);
+      grouped.set(line.productVariantId, current);
+    }
+    if (!grouped.size) throw new BadRequestException('Return inventory items are required');
+    return [...grouped.values()].sort((left, right) =>
+      left.productVariantId.localeCompare(right.productVariantId),
+    );
+  }
+
+  private async findOrCreateReturnInventory(
+    tx: Prisma.TransactionClient,
+    scope: InventoryOperationsScope,
+    warehouseId: string,
+    productVariantId: string,
+  ) {
+    let inventory = await tx.inventory.findUnique({
+      where: { warehouseId_productVariantId: { warehouseId, productVariantId } },
+    });
+    if (!inventory) {
+      inventory = await tx.inventory.create({
+        data: { tenantId: scope.tenantId, warehouseId, productVariantId },
+      });
+    }
+    this.assertInventoryOwnership(scope, inventory, warehouseId, productVariantId);
+    return inventory;
   }
 
   private projectInventory(record: any, evidence?: any) {

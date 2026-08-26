@@ -66,6 +66,7 @@ import { ConfirmationCenterModule } from './modules/confirmation-center/confirma
 import { FulfillmentCenterModule } from './modules/fulfillment-center/fulfillment-center.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
 import { StorefrontThemeModule } from './modules/storefront-theme/storefront-theme.module';
+import { ReturnsModule } from './modules/returns/returns.module';
 
 @Module({
   imports: [
@@ -131,6 +132,7 @@ import { StorefrontThemeModule } from './modules/storefront-theme/storefront-the
     FulfillmentCenterModule,
     StorefrontModule,
     StorefrontThemeModule,
+    ReturnsModule,
     StoresModule,
     SettingsModule,
     CommunicationModule,

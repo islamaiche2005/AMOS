@@ -43,6 +43,12 @@ export const PermissionsMetadata: Record<PermissionType, PermissionMetadata> = {
   [Permissions.INVENTORY_TRANSFER]: { id: Permissions.INVENTORY_TRANSFER, name: 'Transfer Inventory', module: 'Inventory', description: 'Transfer stock between warehouses in the same store' },
   [Permissions.INVENTORY_MANAGE]: { id: Permissions.INVENTORY_MANAGE, name: 'Manage Inventory', module: 'Inventory', description: 'Manage inventory and warehouses' },
 
+  // Returns
+  [Permissions.RETURNS_READ]: { id: Permissions.RETURNS_READ, name: 'Read Returns', module: 'Returns', description: 'View store-scoped return cases and item evidence' },
+  [Permissions.RETURNS_MANAGE]: { id: Permissions.RETURNS_MANAGE, name: 'Manage Returns', module: 'Returns', description: 'Create, advance, and close return cases' },
+  [Permissions.RETURNS_RECEIVE]: { id: Permissions.RETURNS_RECEIVE, name: 'Receive Returns', module: 'Returns', description: 'Receive exact return quantities into a scoped warehouse' },
+  [Permissions.RETURNS_INSPECT]: { id: Permissions.RETURNS_INSPECT, name: 'Inspect Returns', module: 'Returns', description: 'Classify received return items as sellable or damaged' },
+
   // Customers
   [Permissions.CUSTOMERS_READ]: { id: Permissions.CUSTOMERS_READ, name: 'Read Customers', module: 'Customers', description: 'View customers' },
   [Permissions.CUSTOMERS_CREATE]: { id: Permissions.CUSTOMERS_CREATE, name: 'Create Customers', module: 'Customers', description: 'Create new customers' },
