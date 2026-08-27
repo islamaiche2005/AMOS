@@ -19,21 +19,21 @@ export function Sidebar() {
   const { isCollapsed, toggleCollapsed, closeMobile } = useSidebar();
 
   return (
-    <aside className="flex h-dvh w-full flex-col border-s border-surface-800 bg-[#080b10]">
-      <div className={cn('flex h-[68px] shrink-0 items-center border-b border-surface-800 px-4', isCollapsed ? 'lg:justify-center' : 'justify-between')}>
+    <aside className="flex h-dvh w-full flex-col border-s border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface))]">
+      <div className={cn('flex h-[68px] shrink-0 items-center border-b border-[rgb(var(--amos-border))] px-4', isCollapsed ? 'lg:justify-center' : 'justify-between')}>
         <Link href="/dashboard" className="flex min-w-0 items-center gap-3" onClick={closeMobile}>
           <span className="grid h-9 w-9 shrink-0 place-items-center border border-brand-500/40 bg-brand-500/10 font-mono text-sm font-black tracking-tight text-brand-300">
             A
           </span>
           <span className={cn('min-w-0 leading-none', isCollapsed && 'lg:hidden')}>
-            <span className="block text-sm font-black tracking-[0.24em] text-white">AMOS</span>
-            <span className="mt-1.5 block text-[10px] font-semibold tracking-[0.18em] text-surface-500">OPERATIONS</span>
+            <span className="amos-heading block text-sm font-black tracking-[0.24em]">AMOS</span>
+            <span className="amos-muted mt-1.5 block text-[10px] font-semibold tracking-[0.18em]">OPERATIONS</span>
           </span>
         </Link>
         <button
           type="button"
           onClick={closeMobile}
-          className="grid h-9 w-9 place-items-center text-surface-400 transition hover:bg-surface-800 hover:text-white lg:hidden"
+          className="amos-icon-button lg:hidden"
           aria-label="إغلاق القائمة"
         >
           <ChevronLeft className="h-5 w-5" />
@@ -59,8 +59,8 @@ export function Sidebar() {
                   className={cn(
                     'group relative flex min-h-10 items-center gap-3 border border-transparent px-3 text-sm font-semibold transition-colors',
                     isActive
-                      ? 'border-brand-500/20 bg-brand-500/10 text-white'
-                      : 'text-surface-400 hover:border-surface-800 hover:bg-surface-900 hover:text-surface-100',
+                      ? 'border-brand-500/20 bg-brand-500/10 text-brand-700 dark:text-white'
+                      : 'amos-muted hover:border-[rgb(var(--amos-border))] hover:bg-[rgb(var(--amos-surface-elevated))] hover:text-[rgb(var(--amos-foreground))]',
                     isCollapsed && 'lg:justify-center lg:px-0',
                   )}
                 >
@@ -74,16 +74,16 @@ export function Sidebar() {
         </ul>
       </nav>
 
-      <div className="shrink-0 border-t border-surface-800 p-3">
+      <div className="shrink-0 border-t border-[rgb(var(--amos-border))] p-3">
         <div className={cn('flex items-center gap-3 px-2 py-2', isCollapsed && 'lg:justify-center lg:px-0')}>
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-surface-700 bg-surface-900 text-xs font-black text-surface-200">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface-elevated))] text-xs font-black text-[rgb(var(--amos-foreground))]">
             {initials(user?.firstName, user?.lastName)}
           </div>
           <div className={cn('min-w-0 flex-1', isCollapsed && 'lg:hidden')}>
-            <p className="truncate text-xs font-bold text-surface-100">
+            <p className="amos-heading truncate text-xs font-bold">
               {[user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'حساب AMOS'}
             </p>
-            <p className="mt-1 truncate text-[11px] text-surface-500">{tenant?.name || user?.email || '—'}</p>
+            <p className="amos-muted mt-1 truncate text-[11px]">{tenant?.name || user?.email || '—'}</p>
           </div>
           <button
             type="button"
@@ -99,7 +99,7 @@ export function Sidebar() {
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="mt-2 hidden h-9 w-full items-center justify-center gap-2 border border-surface-800 bg-surface-900/60 text-xs font-bold text-surface-400 transition hover:border-surface-700 hover:text-white lg:flex"
+          className="amos-button-secondary mt-2 hidden h-9 w-full text-xs lg:flex"
           aria-label={isCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
           title={isCollapsed ? 'توسيع القائمة' : 'طي القائمة'}
         >

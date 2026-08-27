@@ -1,7 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthenticatedRequest } from '../../modules/auth/interfaces/authenticated-request.interface';
-import { TenantRole } from '@amos/shared';
 
 @Injectable()
 export class StoreAccessGuard implements CanActivate {
@@ -30,10 +29,6 @@ export class StoreAccessGuard implements CanActivate {
 
     if (!store || store.tenantId !== user.tenantId) {
       throw new NotFoundException('Store not found');
-    }
-
-    if (user.role === TenantRole.OWNER) {
-      return true;
     }
 
     const access = await this.prisma.userStoreAccess.findUnique({

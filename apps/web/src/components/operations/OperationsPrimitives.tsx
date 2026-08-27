@@ -23,11 +23,11 @@ export function OperationsHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-surface-800 pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-3 border-b border-[rgb(var(--amos-border))] pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div className="max-w-3xl">
         <p className="text-[10px] font-black uppercase tracking-[0.22em] text-brand-400">{eyebrow}</p>
-        <h1 className="mt-2 text-xl font-black tracking-tight text-white sm:text-2xl">{title}</h1>
-        <p className="mt-1.5 text-sm leading-6 text-surface-400">{description}</p>
+        <h1 className="amos-heading mt-2 text-xl font-black tracking-tight sm:text-2xl">{title}</h1>
+        <p className="amos-muted mt-1.5 text-sm leading-6">{description}</p>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
@@ -72,11 +72,10 @@ const statusLabel: Record<string, string> = {
 };
 
 function statusTone(status: string) {
-  if (['CONFIRMED', 'READY', 'DELIVERED', 'ANSWERED', 'HEALTHY', 'RESTOCK', 'RESTOCKED', 'CLOSED'].includes(status)) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300';
-  if (['REJECTED', 'CANCELLED', 'EXPIRED', 'RETURNED', 'UNREACHABLE', 'DAMAGED'].includes(status)) return 'border-red-500/25 bg-red-500/10 text-red-300';
-  if (['OUT_OF_STOCK'].includes(status)) return 'border-red-500/25 bg-red-500/10 text-red-300';
-  if (['PENDING', 'PENDING_CONFIRMATION', 'ATTEMPTING', 'PICKING', 'PACKED', 'BUSY', 'CALLBACK_REQUESTED', 'LOW_STOCK', 'REQUESTED', 'RECEIVED', 'INSPECTED'].includes(status)) return 'border-amber-500/25 bg-amber-500/10 text-amber-300';
-  return 'border-surface-700 bg-surface-800/70 text-surface-300';
+  if (['CONFIRMED', 'READY', 'DELIVERED', 'ANSWERED', 'HEALTHY', 'RESTOCK', 'RESTOCKED', 'CLOSED'].includes(status)) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+  if (['REJECTED', 'CANCELLED', 'EXPIRED', 'RETURNED', 'UNREACHABLE', 'DAMAGED', 'OUT_OF_STOCK'].includes(status)) return 'border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300';
+  if (['PENDING', 'PENDING_CONFIRMATION', 'ATTEMPTING', 'PICKING', 'PACKED', 'BUSY', 'CALLBACK_REQUESTED', 'LOW_STOCK', 'REQUESTED', 'RECEIVED', 'INSPECTED'].includes(status)) return 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300';
+  return 'border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface-elevated))] text-[rgb(var(--amos-foreground-muted))]';
 }
 
 export function StatusPill({ status }: { status?: string | null }) {
@@ -90,7 +89,7 @@ export function StatusPill({ status }: { status?: string | null }) {
 
 export function ScopeChip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex h-8 items-center gap-2 border border-surface-800 bg-surface-900 px-3 text-[11px] font-bold text-surface-400">
+    <span className="inline-flex h-8 items-center gap-2 border border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface))] px-3 text-[11px] font-bold text-[rgb(var(--amos-foreground-muted))]">
       <Building2 className="h-3.5 w-3.5 text-brand-400" /> {children}
     </span>
   );
@@ -115,13 +114,13 @@ export function MetricTile({
     ? 'text-amber-300 bg-amber-500/10 border-amber-500/20'
     : tone === 'success'
       ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/20'
-      : 'text-brand-300 bg-brand-500/10 border-brand-500/20';
+      : 'text-brand-700 dark:text-brand-300 bg-brand-500/10 border-brand-500/20';
   return (
     <article className="amos-panel min-h-32 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-surface-400">{label}</p>
-          <p className={cn('font-data mt-3 text-2xl font-black tracking-tight', unavailable ? 'text-surface-600' : 'text-white')}>
+          <p className={cn('font-data mt-3 text-2xl font-black tracking-tight', unavailable ? 'amos-muted' : 'amos-heading')}>
             {unavailable ? '—' : value}
           </p>
         </div>
@@ -165,25 +164,25 @@ export function UnavailableState({ title, description, contract }: { title: stri
       <span className="grid h-12 w-12 place-items-center border border-amber-500/20 bg-amber-500/10 text-amber-300">
         <CircleSlash2 className="h-6 w-6" />
       </span>
-      <h2 className="mt-4 text-base font-black text-white">{title}</h2>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-surface-400">{description}</p>
-      {contract && <code className="font-data mt-5 border border-surface-800 bg-surface-950 px-3 py-2 text-xs text-surface-300">{contract}</code>}
+      <h2 className="amos-heading mt-4 text-base font-black">{title}</h2>
+      <p className="amos-muted mt-2 max-w-xl text-sm leading-6">{description}</p>
+      {contract && <code className="font-data mt-5 border border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-input))] px-3 py-2 text-xs text-[rgb(var(--amos-foreground))]">{contract}</code>}
     </div>
   );
 }
 
 export function OperationsDrawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[70] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[70] flex justify-end bg-surface-950/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="إغلاق التفاصيل" />
-      <aside className="relative h-full w-full max-w-2xl overflow-y-auto border-s border-surface-800 bg-[#090d12] shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-surface-800 bg-[#090d12]/95 p-5 backdrop-blur">
+      <aside className="relative h-full w-full max-w-2xl overflow-y-auto border-s border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface))] shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface))] p-5 backdrop-blur">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-brand-400">تفاصيل تشغيلية</p>
-            <h2 className="mt-1 text-lg font-black text-white">{title}</h2>
+            <h2 className="amos-heading mt-1 text-lg font-black">{title}</h2>
             {subtitle && <p className="mt-1 text-xs text-surface-500">{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center border border-surface-800 text-surface-400 transition hover:text-white" aria-label="إغلاق">
+          <button type="button" onClick={onClose} className="amos-icon-button h-9 w-9" aria-label="إغلاق">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -203,7 +202,7 @@ export function InlineNotice({ children, tone = 'warning' }: { children: ReactNo
 
 export function RetryButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex h-9 items-center gap-2 border border-surface-700 bg-surface-900 px-3 text-xs font-bold text-surface-300 transition hover:border-surface-600 hover:text-white">
+    <button type="button" onClick={onClick} className="amos-button-secondary h-9 px-3 text-xs">
       <RefreshCw className="h-3.5 w-3.5" /> تحديث
     </button>
   );

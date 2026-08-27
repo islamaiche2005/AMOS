@@ -16,8 +16,8 @@ import {
   RetryButton,
   ScopeChip,
   StatusPill,
-  StoreRequiredState,
 } from './OperationsPrimitives';
+import { MerchantOnboarding, MerchantZeroStoreState } from './MerchantOnboarding';
 
 const numberFormatter = new Intl.NumberFormat('ar-DZ');
 const dzd = new Intl.NumberFormat('ar-DZ', { style: 'currency', currency: 'DZD', maximumFractionDigits: 0 });
@@ -69,13 +69,14 @@ export function OperationsHome() {
       ) : storeError ? (
         <OperationalErrorState error={{ kind: 'network', title: 'تعذر تحميل المتاجر', message: storeError }} onRetry={retryStores} />
       ) : !selectedStoreId ? (
-        <StoreRequiredState />
+        <MerchantZeroStoreState />
       ) : isLoading && !data ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <LoadingState key={index} mode="card" className="rounded-none" />)}</div>
       ) : error && !data ? (
         <OperationalErrorState error={error} onRetry={load} />
       ) : data ? (
         <>
+          <MerchantOnboarding storeId={selectedStoreId} storeName={selectedStore?.name ?? 'المتجر المحدد'} totalOrders={data.metrics.totalOrders} />
           <section aria-label="مؤشرات التشغيل" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <MetricTile label="إجمالي الطلبات" value={numberFormatter.format(data.metrics.totalOrders)} detail="طلبات المتجر المحدد" icon={<ShoppingBag className="h-4 w-4" />} />
             <MetricTile label="طلبات اليوم" value={numberFormatter.format(data.metrics.ordersToday)} detail="منذ بداية اليوم المحلي" icon={<ShoppingBag className="h-4 w-4" />} />

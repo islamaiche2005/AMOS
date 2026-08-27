@@ -7,6 +7,15 @@
     --color-background: 248 250 252;
     --color-foreground: 15 23 42;
     --color-primary: 37 99 235;
+    --amos-background: 244 247 251;
+    --amos-surface: 255 255 255;
+    --amos-surface-elevated: 248 250 252;
+    --amos-foreground: 15 23 42;
+    --amos-foreground-muted: 71 85 105;
+    --amos-border: 203 213 225;
+    --amos-border-strong: 148 163 184;
+    --amos-input: 255 255 255;
+    --amos-popover: 255 255 255;
     --sidebar-width: 272px;
     --sidebar-collapsed-width: 80px;
     --header-height: 68px;
@@ -16,6 +25,15 @@
     --color-background: 2 6 23;
     --color-foreground: 248 250 252;
     --color-primary: 96 165 250;
+    --amos-background: 5 8 13;
+    --amos-surface: 12 17 24;
+    --amos-surface-elevated: 17 24 39;
+    --amos-foreground: 241 245 249;
+    --amos-foreground-muted: 148 163 184;
+    --amos-border: 30 41 59;
+    --amos-border-strong: 51 65 85;
+    --amos-input: 7 11 17;
+    --amos-popover: 15 23 42;
   }
 
   * {
@@ -23,17 +41,40 @@
   }
 
   body {
-    @apply bg-surface-50 text-surface-900 antialiased;
+    background: rgb(var(--amos-background));
+    color: rgb(var(--amos-foreground));
+    @apply antialiased;
     font-feature-settings: 'rlig' 1, 'calt' 1;
-    color-scheme: dark;
+    color-scheme: light;
   }
 
-  .dark body {
-    @apply bg-surface-950 text-surface-50;
-  }
+  .dark body { color-scheme: dark; }
 }
 
 @layer components {
+  .amos-app-shell { background: rgb(var(--amos-background)); color: rgb(var(--amos-foreground)); }
+  .amos-auth-page { background: radial-gradient(circle at 20% 10%, rgb(37 99 235 / 0.10), transparent 25rem), rgb(var(--amos-background)); color: rgb(var(--amos-foreground)); }
+  .amos-topbar { border-bottom: 1px solid rgb(var(--amos-border)); background: rgb(var(--amos-background) / 0.94); }
+  .amos-heading { color: rgb(var(--amos-foreground)); }
+  .amos-muted { color: rgb(var(--amos-foreground-muted)); }
+  .amos-label { @apply block text-sm font-bold; color: rgb(var(--amos-foreground)); }
+  .amos-dialog,
+  .amos-popover { border: 1px solid rgb(var(--amos-border)); background: rgb(var(--amos-popover)); color: rgb(var(--amos-foreground)); }
+  .amos-icon-button { @apply grid h-10 w-10 shrink-0 place-items-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500; border: 1px solid rgb(var(--amos-border)); background: rgb(var(--amos-surface)); color: rgb(var(--amos-foreground-muted)); }
+  .amos-icon-button:hover { border-color: rgb(var(--amos-border-strong)); color: rgb(var(--amos-foreground)); }
+  .amos-icon-tile { @apply grid h-10 w-10 place-items-center border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-300; }
+  .amos-button-primary,
+  .amos-button-secondary { @apply inline-flex min-h-10 items-center justify-center gap-2 px-4 py-2 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50; }
+  .amos-button-primary { @apply bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500 dark:text-surface-950 dark:hover:bg-brand-400; }
+  .amos-button-secondary { border: 1px solid rgb(var(--amos-border)); background: rgb(var(--amos-surface)); color: rgb(var(--amos-foreground)); }
+  .amos-button-secondary:hover { background: rgb(var(--amos-surface-elevated)); border-color: rgb(var(--amos-border-strong)); }
+  .amos-store-trigger { @apply flex h-10 w-[150px] min-w-0 items-center gap-2 px-3 text-xs font-bold outline-none transition focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-[220px]; border: 1px solid rgb(var(--amos-border)); background: rgb(var(--amos-surface)); color: rgb(var(--amos-foreground)); }
+  .amos-store-trigger:hover { border-color: rgb(var(--amos-border-strong)); }
+  .amos-store-option { @apply flex w-full items-center gap-3 px-3 py-2.5 text-start text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500; color: rgb(var(--amos-foreground)); }
+  .amos-store-option:hover { background: rgb(var(--amos-surface-elevated)); }
+  .amos-store-option.is-selected { @apply bg-brand-500/10; color: rgb(var(--amos-foreground)); }
+  .amos-popover-action { @apply flex min-h-9 w-full items-center gap-2 px-3 text-start text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500; color: rgb(var(--amos-foreground-muted)); }
+  .amos-popover-action:hover { background: rgb(var(--amos-surface-elevated)); color: rgb(var(--amos-foreground)); }
   .storefront-surface {
     color-scheme: light;
     font-family: var(--font-cairo), var(--font-inter), system-ui, sans-serif;
@@ -273,11 +314,9 @@
   }
 
   .amos-card {
-    @apply rounded-amos border border-surface-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md;
-  }
-
-  .dark .amos-card {
-    @apply border-surface-800 bg-surface-900;
+    @apply rounded-amos p-6 shadow-sm transition-shadow hover:shadow-md;
+    border: 1px solid rgb(var(--amos-border));
+    background: rgb(var(--amos-surface));
   }
 
   .amos-nav-item {
@@ -318,12 +357,26 @@
   }
 
   .amos-panel {
-    @apply border border-surface-800 bg-surface-900/80;
+    border: 1px solid rgb(var(--amos-border));
+    background: rgb(var(--amos-surface));
+    color: rgb(var(--amos-foreground));
   }
+  :root:not(.dark) .amos-panel .text-white,
+  :root:not(.dark) .amos-panel .text-surface-100,
+  :root:not(.dark) .amos-panel .text-surface-200,
+  :root:not(.dark) .amos-panel .text-surface-300 { color: rgb(var(--amos-foreground)); }
+  :root:not(.dark) .amos-panel .text-surface-400,
+  :root:not(.dark) .amos-panel .text-surface-500,
+  :root:not(.dark) .amos-panel .text-surface-600 { color: rgb(var(--amos-foreground-muted)); }
 
   .amos-field {
-    @apply h-10 border border-surface-800 bg-surface-950 px-3 text-sm text-surface-100 outline-none transition placeholder:text-surface-600 hover:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15;
+    @apply h-10 px-3 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15;
+    border: 1px solid rgb(var(--amos-border));
+    background: rgb(var(--amos-input));
+    color: rgb(var(--amos-foreground));
   }
+  .amos-field::placeholder { color: rgb(var(--amos-foreground-muted)); }
+  .amos-field:hover { border-color: rgb(var(--amos-border-strong)); }
 
   @media (min-width: 1024px) {
     .amos-sidebar-wrapper {
@@ -353,11 +406,17 @@
   }
 
   .amos-btn-secondary {
-    @apply amos-btn border border-surface-300 bg-white text-surface-700 hover:bg-surface-50 focus:ring-brand-500;
+    @apply amos-btn focus:ring-brand-500;
+    border: 1px solid rgb(var(--amos-border));
+    background: rgb(var(--amos-surface));
+    color: rgb(var(--amos-foreground));
   }
 
   .amos-input {
-    @apply w-full rounded-amos border border-surface-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-surface-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors;
+    @apply w-full rounded-amos px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors;
+    border: 1px solid rgb(var(--amos-border));
+    background: rgb(var(--amos-input));
+    color: rgb(var(--amos-foreground));
   }
 
   .amos-badge {
@@ -369,11 +428,15 @@
   }
 
   .amos-table th {
-    @apply border-b border-surface-200 bg-surface-50 px-4 py-3 font-semibold text-surface-600;
+    @apply px-4 py-3 font-semibold;
+    border-bottom: 1px solid rgb(var(--amos-border));
+    background: rgb(var(--amos-surface-elevated));
+    color: rgb(var(--amos-foreground-muted));
   }
 
   .amos-table td {
-    @apply border-b border-surface-100 px-4 py-3;
+    @apply px-4 py-3;
+    border-bottom: 1px solid rgb(var(--amos-border));
   }
 
   [dir='rtl'] .amos-table {

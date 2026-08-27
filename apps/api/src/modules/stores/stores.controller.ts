@@ -4,7 +4,7 @@ import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
 import { UpdateStoreSettingsDto } from './dto/update-store-settings.dto';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { Permissions, TenantRole } from '@amos/shared';
+import { Permissions } from '@amos/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
@@ -24,7 +24,12 @@ export class StoresController {
     @CurrentUser() user: Record<string, unknown>,
     @Body() createStoreDto: CreateStoreDto,
   ) {
-    return this.storesService.create(user.tenantId as string, user.userId as string, user.membershipId as string, user.role as TenantRole, createStoreDto);
+    return this.storesService.create(
+      user.tenantId as string,
+      user.userId as string,
+      user.membershipId as string,
+      createStoreDto,
+    );
   }
 
   @Get()
@@ -34,9 +39,16 @@ export class StoresController {
     @Query('limit') limitStr?: string,
     @Query('offset') offsetStr?: string,
   ) {
-    const limit = limitStr ? parseInt(limitStr, 10) : 50;
-    const offset = offsetStr ? parseInt(offsetStr, 10) : 0;
-    return this.storesService.findAll(user.tenantId as string, user.membershipId as string, user.role as TenantRole, limit, offset);
+    const parsedLimit = limitStr ? Number.parseInt(limitStr, 10) : 50;
+    const parsedOffset = offsetStr ? Number.parseInt(offsetStr, 10) : 0;
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 50;
+    const offset = Number.isFinite(parsedOffset) ? Math.max(parsedOffset, 0) : 0;
+    return this.storesService.findAll(
+      user.tenantId as string,
+      user.membershipId as string,
+      limit,
+      offset,
+    );
   }
 
   @Get(':storeId')

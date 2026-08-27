@@ -32,7 +32,21 @@ export const metadata: Metadata = {
 };
 
 import { AuthProvider } from '../providers/auth-provider';
+import { AppearanceProvider } from '../providers/appearance-provider';
 import { getServerSession } from '../lib/server-auth';
+
+const appearanceBootstrap = `
+(() => {
+  try {
+    const saved = localStorage.getItem('amos:appearance');
+    const appearance = saved === 'light' || saved === 'dark'
+      ? saved
+      : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.classList.toggle('dark', appearance === 'dark');
+    document.documentElement.dataset.appearance = appearance;
+    document.documentElement.style.colorScheme = appearance;
+  } catch (_) {}
+})();`;
 
 export default async function RootLayout({
   children,
@@ -42,11 +56,12 @@ export default async function RootLayout({
   const { user, tenant, role } = await getServerSession();
 
   return (
-    <html lang="ar" dir="rtl" className={`${inter.variable} ${cairo.variable} dark`}>
-      <body className="min-h-screen bg-surface-50 font-sans antialiased dark:bg-surface-950">
-        <AuthProvider initialUser={user} initialTenant={tenant} initialRole={role}>
-          {children}
-        </AuthProvider>
+    <html lang="ar" dir="rtl" className={`${inter.variable} ${cairo.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} /></head>
+      <body className="min-h-screen font-sans antialiased">
+        <AppearanceProvider>
+          <AuthProvider initialUser={user} initialTenant={tenant} initialRole={role}>{children}</AuthProvider>
+        </AppearanceProvider>
       </body>
     </html>
   );

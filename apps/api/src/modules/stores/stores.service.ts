@@ -1,9 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
 import { UpdateStoreSettingsDto } from './dto/update-store-settings.dto';
-import { TenantRole } from '@amos/shared';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 
@@ -14,7 +13,12 @@ export class StoresService {
     private auditService: AuditService
   ) {}
 
-  async create(tenantId: string, userId: string, membershipId: string, role: TenantRole, dto: CreateStoreDto) {
+  async create(
+    tenantId: string,
+    userId: string,
+    membershipId: string,
+    dto: CreateStoreDto,
+  ) {
     // Validate slug uniqueness for this tenant
     const existing = await this.prisma.store.findUnique({
       where: {
@@ -27,6 +31,23 @@ export class StoresService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      const membership = await tx.tenantMembership.findFirst({
+        where: { id: membershipId, tenantId, isActive: true },
+        select: { id: true },
+      });
+
+      if (!membership) {
+        throw new ForbiddenException('Active tenant membership required');
+      }
+
+      const initialSettings: Prisma.InputJsonObject = {
+        general: {
+          currency: 'DZD',
+          locale: 'ar-DZ',
+          country: 'DZ',
+        },
+      };
+
       const store = await tx.store.create({
         data: {
           name: dto.name,
@@ -34,20 +55,17 @@ export class StoresService {
           description: dto.description,
           logoUrl: dto.logoUrl,
           url: dto.url,
-          settings: dto.settings ? (dto.settings as Prisma.InputJsonValue) : Prisma.JsonNull,
+          settings: initialSettings,
           tenantId,
         },
       });
 
-      // If user is not OWNER, grant explicit access to the new store
-      if (role !== TenantRole.OWNER) {
-        await tx.userStoreAccess.create({
-          data: {
-            membershipId,
-            storeId: store.id,
-          },
-        });
-      }
+      await tx.userStoreAccess.create({
+        data: {
+          membershipId,
+          storeId: store.id,
+        },
+      });
 
       this.auditService.logAction({
         tenantId,
@@ -64,25 +82,22 @@ export class StoresService {
     });
   }
 
-  async findAll(tenantId: string, membershipId: string, role: TenantRole, limit = 50, offset = 0) {
-    // Filter condition: must be in the current tenant.
-    // If not OWNER, must have a corresponding UserStoreAccess.
+  async findAll(tenantId: string, membershipId: string, limit = 50, offset = 0) {
     const where: Prisma.StoreWhereInput = {
       tenantId,
-    };
-
-    if (role !== TenantRole.OWNER) {
-      where.userAccess = {
+      isActive: true,
+      deletedAt: null,
+      userAccess: {
         some: { membershipId },
-      };
-    }
+      },
+    };
 
     const [items, total] = await Promise.all([
       this.prisma.store.findMany({
         where,
         take: limit,
         skip: offset,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
       this.prisma.store.count({ where }),
     ]);

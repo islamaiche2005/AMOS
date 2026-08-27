@@ -1,30 +1,25 @@
+'use client';
+
 import React from 'react';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
 import { DashboardWorkspace, SidebarProvider, MobileOverlay, SidebarWrapper } from './SidebarContext';
-import { StoreProvider } from './StoreContext';
+import { StoreProvider, useStoreContext } from './StoreContext';
 
-interface DashboardLayoutProps {
-  children: React.ReactNode;
+function ScopedDashboard({ children }: { children: React.ReactNode }) {
+  const { selectedStoreId } = useStoreContext();
+  return (
+    <div className="amos-app-shell min-h-screen antialiased">
+      <MobileOverlay />
+      <SidebarWrapper><Sidebar /></SidebarWrapper>
+      <DashboardWorkspace>
+        <TopNav />
+        <main key={selectedStoreId ?? 'no-store'} className="min-h-[calc(100vh-68px)] overflow-x-hidden">{children}</main>
+      </DashboardWorkspace>
+    </div>
+  );
 }
 
-export function DashboardLayout({ children }: DashboardLayoutProps) {
-  return (
-    <SidebarProvider>
-      <StoreProvider>
-        <div className="min-h-screen bg-surface-950 text-surface-100 antialiased">
-          <MobileOverlay />
-          <SidebarWrapper>
-            <Sidebar />
-          </SidebarWrapper>
-          <DashboardWorkspace>
-            <TopNav />
-            <main className="min-h-[calc(100vh-68px)] overflow-x-hidden">
-              {children}
-            </main>
-          </DashboardWorkspace>
-        </div>
-      </StoreProvider>
-    </SidebarProvider>
-  );
+export function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return <SidebarProvider><StoreProvider><ScopedDashboard>{children}</ScopedDashboard></StoreProvider></SidebarProvider>;
 }
