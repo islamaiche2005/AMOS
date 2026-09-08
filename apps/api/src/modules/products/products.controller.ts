@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   Query,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { ProductsService } from './products.service';
@@ -19,6 +20,8 @@ import { SetFeaturedMediaDto } from './dto/set-featured-media.dto';
 import { ReorderProductMediaDto } from './dto/reorder-product-media.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
+import { PermissionGuard } from '../../common/guards/permission.guard';
+import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
@@ -27,8 +30,8 @@ import { Permissions } from '@amos/shared';
 
 @ApiTags('Products')
 @ApiBearerAuth()
-@Controller('products')
-@UseGuards(AuthGuard, TenantGuard)
+@Controller('stores/:storeId/products')
+@UseGuards(AuthGuard, TenantGuard, PermissionGuard, StoreAccessGuard)
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
@@ -37,27 +40,30 @@ export class ProductsController {
   create(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Body() createProductDto: CreateProductDto,
   ) {
-    return this.productsService.create(tenantId, userId, createProductDto);
+    return this.productsService.create(tenantId, storeId, userId, createProductDto);
   }
 
   @Get()
   @RequirePermissions(Permissions.PRODUCTS_READ)
   findAll(
     @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Query() query: QueryProductDto,
   ) {
-    return this.productsService.findAll(tenantId, query);
+    return this.productsService.findAll(tenantId, storeId, query);
   }
 
   @Get(':id')
   @RequirePermissions(Permissions.PRODUCTS_READ)
   findOne(
     @CurrentTenant() tenantId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.productsService.findOne(tenantId, id);
+    return this.productsService.findOne(tenantId, storeId, id);
   }
 
   @Patch(':id')
@@ -65,10 +71,11 @@ export class ProductsController {
   update(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() updateProductDto: UpdateProductDto,
   ) {
-    return this.productsService.update(tenantId, userId, id, updateProductDto);
+    return this.productsService.update(tenantId, storeId, userId, id, updateProductDto);
   }
 
   @Delete(':id')
@@ -76,9 +83,10 @@ export class ProductsController {
   remove(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.productsService.remove(tenantId, userId, id);
+    return this.productsService.remove(tenantId, storeId, userId, id);
   }
 
   @Post(':id/media')
@@ -92,10 +100,11 @@ export class ProductsController {
   attachMedia(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: AttachProductMediaDto,
   ) {
-    return this.productsService.attachMedia(tenantId, userId, id, dto);
+    return this.productsService.attachMedia(tenantId, storeId, userId, id, dto);
   }
 
   @Patch(':id/media/featured')
@@ -109,10 +118,11 @@ export class ProductsController {
   setFeaturedMedia(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: SetFeaturedMediaDto,
   ) {
-    return this.productsService.setFeaturedMedia(tenantId, userId, id, dto);
+    return this.productsService.setFeaturedMedia(tenantId, storeId, userId, id, dto);
   }
 
   @Patch(':id/media/order')
@@ -125,10 +135,11 @@ export class ProductsController {
   reorderMedia(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: ReorderProductMediaDto,
   ) {
-    return this.productsService.reorderMedia(tenantId, userId, id, dto);
+    return this.productsService.reorderMedia(tenantId, storeId, userId, id, dto);
   }
 
   @Delete(':id/media/:mediaId')
@@ -141,9 +152,10 @@ export class ProductsController {
   detachMedia(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
-    @Param('mediaId') mediaId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('mediaId', new ParseUUIDPipe()) mediaId: string,
   ) {
-    return this.productsService.detachMedia(tenantId, userId, id, mediaId);
+    return this.productsService.detachMedia(tenantId, storeId, userId, id, mediaId);
   }
 }

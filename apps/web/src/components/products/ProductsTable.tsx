@@ -58,7 +58,7 @@ export function ProductsTable({ data }: { data: PaginatedData<Product> }) {
       header: 'السعر الأساسي',
       sortable: false,
       cell: (item) => {
-        const price = item.pricing?.basePrice || 0;
+        const price = Number(item.priceSummary?.min ?? item.price ?? 0);
         return new Intl.NumberFormat('ar-DZ', { style: 'currency', currency: 'DZD' }).format(price);
       }
     },

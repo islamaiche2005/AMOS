@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsInt, Min, IsEnum } from 'class-validator';
+import { IsOptional, IsString, IsInt, Min, IsEnum, Max, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ProductStatus } from './create-product.dto';
 
@@ -13,14 +13,17 @@ export class QueryProductDto {
   @IsInt()
   @Type(() => Number)
   @Min(1)
+  @Max(100)
   limit?: number = 10;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   search?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   q?: string; // Support alternative query param for search
 
   @IsOptional()

@@ -21,7 +21,7 @@ export function MerchantZeroStoreState() {
 export function MerchantOnboarding({ storeId, storeName, totalOrders }: { storeId: string; storeName: string; totalOrders: number }) {
   const steps: Array<{ label: string; detail: string; icon: LucideIcon; done?: boolean; href?: string; cta?: string; external?: boolean; disabled?: boolean }> = [
     { label: 'المتجر', detail: storeName, done: true, icon: Building2 },
-    { label: 'المنتجات', detail: 'إدارة المنتجات موجودة، لكن إنشاء المنتج ما زال يعتمد مسار متجر قديمًا؛ أُوقف هذا الاختصار حتى P1-16.', cta: 'أضف أول منتج', disabled: true, icon: PackagePlus },
+    { label: 'المنتجات', detail: 'أضف منتجًا للمتجر المحدد، ثم عرّف السعر والمتغيرات والمخزون.', href: '/dashboard/products/new', cta: 'أضف أول منتج', icon: PackagePlus },
     { label: 'تصميم المتجر', detail: 'خصص الألوان والمقاطع الآمنة.', href: '/dashboard/storefront-theme', cta: 'خصص واجهة المتجر', icon: Palette },
     { label: 'المعاينة', detail: 'راجع تجربة العميل المنشورة.', href: `/store/${storeId}`, cta: 'افتح المتجر', external: true, icon: ExternalLink },
     { label: 'الطلب الأول', detail: totalOrders > 0 ? 'وصل طلب حقيقي إلى هذا المتجر.' : 'الدفع في الواجهة العامة سينشئ أول طلب حقيقي.', done: totalOrders > 0, icon: ShoppingBag },

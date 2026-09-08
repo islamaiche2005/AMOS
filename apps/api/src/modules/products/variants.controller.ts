@@ -1,10 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { VariantsService } from './variants.service';
 import { CreateProductVariantDto } from './dto/create-product-variant.dto';
 import { UpdateProductVariantDto } from './dto/update-product-variant.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
+import { PermissionGuard } from '../../common/guards/permission.guard';
+import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
@@ -13,8 +15,8 @@ import { Permissions } from '@amos/shared';
 
 @ApiTags('Product Variants')
 @ApiBearerAuth()
-@Controller('products/:id/variants')
-@UseGuards(AuthGuard, TenantGuard)
+@Controller('stores/:storeId/products/:productId/variants')
+@UseGuards(AuthGuard, TenantGuard, PermissionGuard, StoreAccessGuard)
 export class VariantsController {
   constructor(private readonly variantsService: VariantsService) {}
 
@@ -29,10 +31,11 @@ export class VariantsController {
   create(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') productId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('productId', new ParseUUIDPipe()) productId: string,
     @Body() createProductVariantDto: CreateProductVariantDto,
   ) {
-    return this.variantsService.create(tenantId, userId, productId, createProductVariantDto);
+    return this.variantsService.create(tenantId, storeId, userId, productId, createProductVariantDto);
   }
 
   @Get()
@@ -42,9 +45,10 @@ export class VariantsController {
   @RequirePermissions(Permissions.PRODUCTS_READ)
   findAll(
     @CurrentTenant() tenantId: string,
-    @Param('id') productId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('productId', new ParseUUIDPipe()) productId: string,
   ) {
-    return this.variantsService.findAll(tenantId, productId);
+    return this.variantsService.findAll(tenantId, storeId, productId);
   }
 
   @Patch(':variantId')
@@ -57,11 +61,12 @@ export class VariantsController {
   update(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') productId: string,
-    @Param('variantId') variantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('productId', new ParseUUIDPipe()) productId: string,
+    @Param('variantId', new ParseUUIDPipe()) variantId: string,
     @Body() updateProductVariantDto: UpdateProductVariantDto,
   ) {
-    return this.variantsService.update(tenantId, userId, productId, variantId, updateProductVariantDto);
+    return this.variantsService.update(tenantId, storeId, userId, productId, variantId, updateProductVariantDto);
   }
 
   @Delete(':variantId')
@@ -73,9 +78,10 @@ export class VariantsController {
   remove(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') productId: string,
-    @Param('variantId') variantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('productId', new ParseUUIDPipe()) productId: string,
+    @Param('variantId', new ParseUUIDPipe()) variantId: string,
   ) {
-    return this.variantsService.remove(tenantId, userId, productId, variantId);
+    return this.variantsService.remove(tenantId, storeId, userId, productId, variantId);
   }
 }

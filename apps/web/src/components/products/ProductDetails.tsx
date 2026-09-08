@@ -15,11 +15,11 @@ export function ProductDetails({ product }: { product: Product }) {
         <div>
           <h3 className="text-sm font-medium text-gray-500 mb-1">Pricing</h3>
           <div className="text-sm text-gray-900">
-            <p>Base Price: {product.pricing.basePrice} {product.pricing.currency}</p>
-            {product.pricing.compareAtPrice && (
-              <p className="text-gray-500 line-through">Compare at: {product.pricing.compareAtPrice} {product.pricing.currency}</p>
+            <p>Base Price: {product.priceSummary.min} {product.priceSummary.currency}</p>
+            {product.compareAtPrice && (
+              <p className="text-gray-500 line-through">Compare at: {product.compareAtPrice} {product.priceSummary.currency}</p>
             )}
-            <p>Taxable: {product.pricing.isTaxable ? 'Yes' : 'No'}</p>
+            <p>Store: {product.store.name}</p>
           </div>
         </div>
       </div>

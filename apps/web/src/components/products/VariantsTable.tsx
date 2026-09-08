@@ -29,11 +29,11 @@ export function VariantsTable({ variants }: { variants: ProductVariant[] }) {
             {variants.map((variant) => (
               <tr key={variant.id}>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{variant.sku}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{variant.status}</td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{variant.isActive ? 'ACTIVE' : 'INACTIVE'}</td>
                 <td className="px-6 py-4 text-sm text-gray-500">
-                  {variant.attributes.map(a => `${a.key}: ${a.value}`).join(', ')}
+                  {[variant.color, variant.size].filter(Boolean).join(' / ') || variant.name || '-'}
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{variant.stockReference || '-'}</td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{variant.stock.available}</td>
               </tr>
             ))}
           </tbody>

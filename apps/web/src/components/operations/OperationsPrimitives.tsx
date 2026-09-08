@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { AlertTriangle, Building2, CircleSlash2, LockKeyhole, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, CircleSlash2, LockKeyhole, RefreshCw, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -192,10 +192,15 @@ export function OperationsDrawer({ title, subtitle, onClose, children }: { title
   );
 }
 
-export function InlineNotice({ children, tone = 'warning' }: { children: ReactNode; tone?: 'warning' | 'neutral' }) {
+export function InlineNotice({ children, tone = 'warning' }: { children: ReactNode; tone?: 'warning' | 'neutral' | 'success' }) {
+  const classes = tone === 'warning'
+    ? 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+    : tone === 'success'
+      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+      : 'border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface-elevated))] text-[rgb(var(--amos-text-muted))]';
   return (
-    <div className={cn('flex items-start gap-2 border px-3 py-2 text-xs leading-5', tone === 'warning' ? 'border-amber-500/20 bg-amber-500/5 text-amber-200' : 'border-surface-800 bg-surface-900 text-surface-400')}>
-      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {children}
+    <div className={cn('flex items-start gap-2 rounded-lg border px-3 py-2 text-xs leading-5', classes)}>
+      {tone === 'success' ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />} {children}
     </div>
   );
 }
