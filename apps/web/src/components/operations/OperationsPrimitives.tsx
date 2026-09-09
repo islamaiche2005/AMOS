@@ -69,11 +69,13 @@ const statusLabel: Record<string, string> = {
   UNREACHABLE: 'متعذر الوصول',
   CALLBACK_REQUESTED: 'طلب معاودة الاتصال',
   ANSWERED: 'تم الرد',
+  ACTIVE: 'نشط',
+  INACTIVE: 'غير نشط',
 };
 
 function statusTone(status: string) {
-  if (['CONFIRMED', 'READY', 'DELIVERED', 'ANSWERED', 'HEALTHY', 'RESTOCK', 'RESTOCKED', 'CLOSED'].includes(status)) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
-  if (['REJECTED', 'CANCELLED', 'EXPIRED', 'RETURNED', 'UNREACHABLE', 'DAMAGED', 'OUT_OF_STOCK'].includes(status)) return 'border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300';
+  if (['CONFIRMED', 'READY', 'DELIVERED', 'ANSWERED', 'HEALTHY', 'RESTOCK', 'RESTOCKED', 'CLOSED', 'ACTIVE'].includes(status)) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+  if (['REJECTED', 'CANCELLED', 'EXPIRED', 'RETURNED', 'UNREACHABLE', 'DAMAGED', 'OUT_OF_STOCK', 'INACTIVE'].includes(status)) return 'border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300';
   if (['PENDING', 'PENDING_CONFIRMATION', 'ATTEMPTING', 'PICKING', 'PACKED', 'BUSY', 'CALLBACK_REQUESTED', 'LOW_STOCK', 'REQUESTED', 'RECEIVED', 'INSPECTED'].includes(status)) return 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300';
   return 'border-[rgb(var(--amos-border))] bg-[rgb(var(--amos-surface-elevated))] text-[rgb(var(--amos-foreground-muted))]';
 }

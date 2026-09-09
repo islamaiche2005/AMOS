@@ -16,6 +16,7 @@ import {
   Truck,
   UserRound,
   UsersRound,
+  Warehouse,
 } from 'lucide-react';
 
 export const DESIGN_SYSTEM = {
@@ -57,6 +58,7 @@ export const ROUTE_ICONS = {
   Shipping: Truck,
   Products: Box,
   Inventory: Boxes,
+  Warehouses: Warehouse,
   Returns: RotateCcw,
   Customers: UserRound,
   Finance: CircleDollarSign,
@@ -75,6 +77,7 @@ export const NAVIGATION_LINKS = [
   { name: 'مركز التأكيد', shortName: 'التأكيد', href: '/dashboard/confirmation', icon: ROUTE_ICONS.Confirmation },
   { name: 'المخزون والتجهيز', shortName: 'التجهيز', href: '/dashboard/fulfillment', icon: ROUTE_ICONS.Fulfillment },
   { name: 'المخزون', shortName: 'المخزون', href: '/dashboard/inventory', icon: ROUTE_ICONS.Inventory },
+  { name: 'المستودعات', shortName: 'المستودعات', href: '/dashboard/warehouses', icon: ROUTE_ICONS.Warehouses },
   { name: 'المرتجعات', shortName: 'المرتجعات', href: '/dashboard/returns', icon: ROUTE_ICONS.Returns },
   { name: 'الشحن', shortName: 'الشحن', href: '/dashboard/shipping', icon: ROUTE_ICONS.Shipping },
   { name: 'المنتجات', shortName: 'المنتجات', href: '/dashboard/products', icon: ROUTE_ICONS.Products },

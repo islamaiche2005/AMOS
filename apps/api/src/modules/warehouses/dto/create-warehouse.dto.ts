@@ -1,4 +1,29 @@
-import { IsString, IsOptional, IsObject, MaxLength, Matches } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Matches,
+  ValidateNested,
+} from 'class-validator';
+
+export class WarehouseAddressDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  wilaya?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  commune?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  addressLine?: string;
+}
 
 export class CreateWarehouseDto {
   @IsString()
@@ -18,6 +43,11 @@ export class CreateWarehouseDto {
   description?: string;
 
   @IsOptional()
-  @IsObject()
-  address?: Record<string, any>;
+  @ValidateNested()
+  @Type(() => WarehouseAddressDto)
+  address?: WarehouseAddressDto;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }

@@ -320,14 +320,14 @@ export function ProductForm({ productId }: { productId?: string }) {
                     <StockTile label="مخصص" value={product.stock.allocated} />
                     <StockTile label="تالف" value={product.stock.damaged} tone="danger" />
                   </div>
-                  {!warehouses.length ? <InlineNotice tone="warning"><span className="inline-flex items-center gap-2"><TriangleAlert className="h-4 w-4" /> يجب إنشاء مستودع قبل إضافة المخزون. <Link className="font-black underline" href="/dashboard/inventory">فتح إدارة المخزون</Link></span></InlineNotice>
+                  {!warehouses.length ? <InlineNotice tone="warning"><span className="inline-flex items-center gap-2"><TriangleAlert className="h-4 w-4" /> يجب إنشاء مستودع قبل إضافة المخزون. <Link className="font-black underline" href="/dashboard/warehouses">إنشاء مستودع</Link></span></InlineNotice>
                     : <form onSubmit={receiveStock} className="mt-4 grid gap-3 rounded-xl border border-[rgb(var(--amos-border))] p-4 md:grid-cols-[1fr_1fr_140px_auto]">
                       <select className="amos-field" value={warehouseId} onChange={(event) => setWarehouseId(event.target.value)} required><option value="">اختر المستودع</option>{warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name} · {warehouse.code}</option>)}</select>
                       <select className="amos-field" value={stockVariantId} onChange={(event) => setStockVariantId(event.target.value)} required><option value="">اختر المتغير</option>{product.variants.filter((variant) => variant.isActive).map((variant) => <option key={variant.id} value={variant.id}>{variant.name || 'المتغير الأساسي'} · {variant.sku || 'بدون SKU'}</option>)}</select>
                       <input className="amos-field font-mono" type="number" min={1} step={1} value={stockQuantity} onChange={(event) => setStockQuantity(event.target.value)} required />
                       <button disabled={stockBusy || !warehouseId || !stockVariantId} className="amos-button-primary"><PackagePlus className="h-4 w-4" /> {stockBusy ? 'جاري الاستلام…' : 'إضافة مخزون'}</button>
                     </form>}
-                  <div className="mt-4 flex flex-wrap gap-2"><Link className="amos-button-secondary" href="/dashboard/inventory"><Boxes className="h-4 w-4" /> إدارة المخزون</Link>{product.status === 'ACTIVE' && <Link className="amos-button-secondary" target="_blank" href={`/store/${selectedStoreId}/products/${product.slug}`}>عرض في المتجر <ExternalLink className="h-4 w-4" /></Link>}</div>
+                  <div className="mt-4 flex flex-wrap gap-2"><Link className="amos-button-secondary" href="/dashboard/inventory"><Boxes className="h-4 w-4" /> إدارة المخزون</Link><Link className="amos-button-secondary" href="/dashboard/warehouses"><Store className="h-4 w-4" /> إدارة المستودعات</Link>{product.status === 'ACTIVE' && <Link className="amos-button-secondary" target="_blank" href={`/store/${selectedStoreId}/products/${product.slug}`}>عرض في المتجر <ExternalLink className="h-4 w-4" /></Link>}</div>
                 </Section>
               </>
             )}

@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeftRight, Boxes, PackagePlus, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Boxes, PackagePlus, Search, SlidersHorizontal, Warehouse } from 'lucide-react';
 import { useStoreContext } from '@/components/layout/StoreContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
@@ -252,7 +253,14 @@ export function InventoryOperations() {
         eyebrow="تشغيل المستودعات"
         title="المخزون"
         description="رصيد موحد حسب المتجر والمستودع، مع الحجز والحركة التشغيلية دون خلط المخزون التالف أو المرتجع قيد الفحص بالمخزون المتاح."
-        actions={selectedStore ? <ScopeChip>{selectedStore.name}</ScopeChip> : undefined}
+        actions={selectedStore ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <ScopeChip>{selectedStore.name}</ScopeChip>
+            <Link href="/dashboard/warehouses" className="amos-button-secondary h-9 px-3 text-xs">
+              <Warehouse className="h-4 w-4" /> إدارة المستودعات
+            </Link>
+          </div>
+        ) : undefined}
       />
 
       {storeLoading ? <LoadingState mode="page" text="جاري تحميل نطاق المتاجر…" /> : isPermissionDenied ? <PermissionDeniedState /> : storeError ? (
