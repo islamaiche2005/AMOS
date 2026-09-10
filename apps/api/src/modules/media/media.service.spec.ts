@@ -52,7 +52,6 @@ describe('MediaService', () => {
           useValue: {
             media: {
               findFirst: jest.fn(),
-              findUnique: jest.fn(),
               findMany: jest.fn(),
               count: jest.fn(),
               create: jest.fn(),
@@ -72,6 +71,8 @@ describe('MediaService', () => {
           useValue: {
             upload: jest.fn(),
             delete: jest.fn(),
+            getUrl: jest.fn((path: string) => `https://media.example/${path}`),
+            getDefaultDriver: jest.fn(() => StorageDriver.LOCAL),
           },
         },
         {
@@ -100,7 +101,8 @@ describe('MediaService', () => {
       const result = await service.create({
         tenantId,
         buffer: mockBuffer,
-        originalName: 'test.jpg'
+        originalName: 'test.jpg',
+        deduplicate: true,
       });
 
       expect(result).toEqual(mockMediaRecord);
@@ -122,27 +124,61 @@ describe('MediaService', () => {
       expect(prisma.media.create).toHaveBeenCalled();
       expect(result).toEqual(mockMediaRecord);
     });
+
+    it('does not deduplicate product-scoped uploads across stores and never uses the filename as a storage key', async () => {
+      (prisma.media.create as jest.Mock).mockResolvedValue(mockMediaRecord);
+
+      await service.create({
+        tenantId,
+        buffer: mockBuffer,
+        originalName: '../../unsafe.php',
+        deduplicate: false,
+      });
+
+      expect(prisma.media.findFirst).not.toHaveBeenCalled();
+      const uploadedPaths = (storage.upload as jest.Mock).mock.calls.map((call) => call[1] as string);
+      expect(uploadedPaths).toHaveLength(5);
+      expect(uploadedPaths.every((path) => path.startsWith(`${tenantId}/`) && path.endsWith('.webp'))).toBe(true);
+      expect(uploadedPaths.some((path) => path.includes('unsafe.php') || path.includes('..'))).toBe(false);
+      expect(prisma.media.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ originalName: '.._.._unsafe.php' }),
+      }));
+    });
   });
 
-  describe('getById', () => {
-    it('should return media if exists', async () => {
-      (prisma.media.findUnique as jest.Mock).mockResolvedValue(mockMediaRecord);
-      const result = await service.getById(mockMediaId);
-      expect(result).toEqual(mockMediaRecord);
+  describe('getByIdForStore', () => {
+    it('returns media only through the requested store association', async () => {
+      (prisma.media.findFirst as jest.Mock).mockResolvedValue(mockMediaRecord);
+      const result = await service.getByIdForStore(tenantId, 'store-1', mockMediaId);
+      expect(result).toEqual(expect.objectContaining({
+        id: mockMediaId,
+        originalName: 'test.jpg',
+        url: `https://media.example/${tenantId}/${mockMediaId}/original.webp`,
+      }));
+      expect(result).not.toHaveProperty('tenantId');
+      expect(result).not.toHaveProperty('path');
+      expect(result).not.toHaveProperty('sha256');
+      expect(prisma.media.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({
+          id: mockMediaId,
+          tenantId,
+          products: { some: { product: { tenantId, storeId: 'store-1', deletedAt: null } } },
+        }),
+      }));
     });
 
-    it('should throw NotFoundException if media is deleted', async () => {
-      (prisma.media.findUnique as jest.Mock).mockResolvedValue({ ...mockMediaRecord, deletedAt: new Date() });
-      await expect(service.getById(mockMediaId)).rejects.toThrow(NotFoundException);
+    it('fails closed when the media is unavailable in the store', async () => {
+      (prisma.media.findFirst as jest.Mock).mockResolvedValue(null);
+      await expect(service.getByIdForStore(tenantId, 'store-2', mockMediaId)).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('delete', () => {
     it('should soft delete and remove physical files', async () => {
-      (prisma.media.findUnique as jest.Mock).mockResolvedValue(mockMediaRecord);
+      (prisma.media.findFirst as jest.Mock).mockResolvedValue(mockMediaRecord);
       (prisma.product.findFirst as jest.Mock).mockResolvedValue(null);
       
-      await service.delete(mockMediaId);
+      await service.deleteUnreferencedForTenant(tenantId, mockMediaId);
       
       expect(prisma.media.update).toHaveBeenCalledWith({
         where: { id: mockMediaId },
@@ -150,24 +186,28 @@ describe('MediaService', () => {
       });
       expect(storage.delete).toHaveBeenCalledWith(`${tenantId}/${mockMediaId}/original.webp`, StorageDriver.LOCAL);
     });
-  });
 
-  describe('replace', () => {
-    it('should replace variants and update record', async () => {
-      (prisma.media.findUnique as jest.Mock).mockResolvedValue(mockMediaRecord);
-      (prisma.media.update as jest.Mock).mockResolvedValue({ ...mockMediaRecord, originalName: 'new.jpg' });
-
-      const result = await service.replace({
-        mediaId: mockMediaId,
-        buffer: Buffer.from('new-image'),
-        originalName: 'new.jpg'
-      });
-
-      expect(processor.generateVariants).toHaveBeenCalled();
-      expect(storage.upload).toHaveBeenCalledTimes(5);
-      expect(prisma.mediaVariant.deleteMany).toHaveBeenCalledWith({ where: { mediaId: mockMediaId } });
-      expect(prisma.media.update).toHaveBeenCalled();
-      expect(result.originalName).toBe('new.jpg');
+    it('rejects deletion when the asset is outside tenant scope', async () => {
+      (prisma.media.findFirst as jest.Mock).mockResolvedValue(null);
+      await expect(service.deleteUnreferencedForTenant('tenant-2', mockMediaId)).rejects.toThrow(NotFoundException);
+      expect(prisma.media.update).not.toHaveBeenCalled();
+      expect(storage.delete).not.toHaveBeenCalled();
     });
   });
+
+  describe('findAllForStore', () => {
+    it('uses product association, tenant, and store in the read boundary', async () => {
+      (prisma.media.count as jest.Mock).mockResolvedValue(0);
+      (prisma.media.findMany as jest.Mock).mockResolvedValue([]);
+      await service.findAllForStore({ tenantId, storeId: 'store-1', take: 500 });
+      expect(prisma.media.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId,
+          products: { some: { product: { tenantId, storeId: 'store-1', deletedAt: null } } },
+        }),
+        take: 100,
+      }));
+    });
+  });
+
 });

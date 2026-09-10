@@ -32,6 +32,10 @@ export interface PipelineResult {
 
 @Injectable()
 export class ImageProcessorService {
+  private static readonly MAX_INPUT_PIXELS = 40_000_000;
+  private static readonly MAX_DIMENSION = 12_000;
+  private static readonly ALLOWED_INPUT_FORMATS = new Set(['jpeg', 'png', 'webp']);
+
   private getMimeType(format: string): string {
     switch (format) {
       case 'webp': return 'image/webp';
@@ -44,7 +48,27 @@ export class ImageProcessorService {
 
   async processSingle(buffer: Buffer, options: ProcessImageOptions = {}): Promise<ImageProcessingResult> {
     try {
-      let pipeline = sharp(buffer);
+      const inputMetadata = await sharp(buffer, {
+        limitInputPixels: ImageProcessorService.MAX_INPUT_PIXELS,
+        sequentialRead: true,
+      }).metadata();
+      if (!inputMetadata.format || !ImageProcessorService.ALLOWED_INPUT_FORMATS.has(inputMetadata.format)) {
+        throw new BadRequestException('Image content must be JPEG, PNG, or WebP');
+      }
+      if (!inputMetadata.width || !inputMetadata.height
+        || inputMetadata.width > ImageProcessorService.MAX_DIMENSION
+        || inputMetadata.height > ImageProcessorService.MAX_DIMENSION
+        || inputMetadata.width * inputMetadata.height > ImageProcessorService.MAX_INPUT_PIXELS) {
+        throw new BadRequestException('Image dimensions exceed the safe processing limit');
+      }
+      if ((inputMetadata.pages ?? 1) > 1) {
+        throw new BadRequestException('Animated images are not supported');
+      }
+
+      let pipeline = sharp(buffer, {
+        limitInputPixels: ImageProcessorService.MAX_INPUT_PIXELS,
+        sequentialRead: true,
+      });
 
       if (options.stripMetadata === false) {
         // Keep EXIF data if explicitly requested
@@ -92,8 +116,12 @@ export class ImageProcessorService {
         variant: 'custom',
       };
     } catch (error) {
+      if (error instanceof BadRequestException) throw error;
       const message = error instanceof Error ? error.message : String(error);
-      throw new BadRequestException(`Image processing failed: ${message}`);
+      const safeReason = /pixel limit|Input image exceeds pixel limit/i.test(message)
+        ? 'Image dimensions exceed the safe processing limit'
+        : 'Image content is invalid or unsupported';
+      throw new BadRequestException(safeReason);
     }
   }
 

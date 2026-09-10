@@ -20,6 +20,7 @@ describe('StorefrontService', () => {
   };
   const product = {
     id: 'product-1',
+    tenantId,
     name: 'منتج',
     slug: 'product',
     description: 'وصف',
@@ -129,6 +130,9 @@ describe('StorefrontService', () => {
       tenantId,
       warehouse: { tenantId, storeId, isActive: true, deletedAt: null },
     });
+    expect(selection.featuredMedia).toBeDefined();
+    expect(selection.productMedia).toBeUndefined();
+    expect(selection.images).toBeUndefined();
   });
 
   it('fails closed when a product slug is absent from the resolved store', async () => {
@@ -145,6 +149,26 @@ describe('StorefrontService', () => {
     expect(result.product.variants[0]).not.toHaveProperty('sku');
     expect(result.product.variants[0]).not.toHaveProperty('costPrice');
     expect(result.product.variants[0]).not.toHaveProperty('inventory');
+  });
+
+  it('places the scoped featured image first and keeps the detail gallery bounded', async () => {
+    prisma.product.findFirst.mockResolvedValue({
+      ...product,
+      featuredMedia: {
+        id: 'media-primary', tenantId, path: 'primary.webp', storageDriver: 'LOCAL', altText: 'الرئيسية',
+        deletedAt: null, variants: [],
+      },
+      productMedia: [
+        { media: { id: 'media-other', path: 'other.webp', storageDriver: 'LOCAL', altText: 'إضافية', deletedAt: null, variants: [] } },
+        { media: { id: 'media-primary', path: 'primary.webp', storageDriver: 'LOCAL', altText: 'الرئيسية', deletedAt: null, variants: [] } },
+      ],
+      images: [],
+    });
+    const result = await service.getProduct(storeId, 'product');
+    expect(result.product.images.map((image) => image.alt)).toEqual(['الرئيسية', 'إضافية']);
+    const selection = prisma.product.findFirst.mock.calls[0][0].select;
+    expect(selection.productMedia.take).toBe(20);
+    expect(selection.productMedia.where).toEqual({ media: { tenantId, deletedAt: null } });
   });
 
   it('derives tenant/store server-side for anonymous checkout and returns a safe receipt only', async () => {

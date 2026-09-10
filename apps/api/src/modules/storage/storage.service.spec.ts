@@ -79,6 +79,12 @@ describe('StorageService', () => {
       const exists = await service.exists(testPath, StorageDriver.LOCAL);
       expect(exists).toBe(false);
     });
+
+    it('rejects traversal paths instead of resolving outside the storage root', async () => {
+      await expect(service.upload(Buffer.from('unsafe'), '../outside.txt', StorageDriver.LOCAL))
+        .rejects.toThrow('Failed to upload file to local storage');
+      expect(() => service.getUrl('../outside.txt', StorageDriver.LOCAL)).toThrow('Invalid storage path');
+    });
   });
 
   describe('Unsupported Providers', () => {

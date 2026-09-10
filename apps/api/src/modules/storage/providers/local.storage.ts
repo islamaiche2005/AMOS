@@ -10,12 +10,24 @@ export class LocalStorageProvider implements StorageProvider {
   private readonly publicUrl: string;
 
   constructor(private readonly configService: ConfigService) {
-    this.storagePath = this.configService.get<string>('STORAGE_LOCAL_PATH', './uploads');
-    this.publicUrl = this.configService.get<string>('STORAGE_PUBLIC_URL', 'http://localhost:3000/uploads');
+    this.storagePath = path.resolve(this.configService.get<string>('STORAGE_LOCAL_PATH', './uploads'));
+    this.publicUrl = this.configService.get<string>('STORAGE_PUBLIC_URL', 'http://localhost:4000/uploads');
+  }
+
+  private normalizeRelativePath(relativePath: string): string {
+    const normalized = relativePath.replace(/\\/g, '/');
+    if (!normalized || normalized.startsWith('/') || normalized.split('/').some((part) => part === '..' || part === '.')) {
+      throw new InternalServerErrorException('Invalid storage path');
+    }
+    return normalized;
   }
 
   private getAbsolutePath(relativePath: string): string {
-    return path.join(this.storagePath, relativePath);
+    const fullPath = path.resolve(this.storagePath, this.normalizeRelativePath(relativePath));
+    if (!fullPath.startsWith(`${this.storagePath}${path.sep}`)) {
+      throw new InternalServerErrorException('Invalid storage path');
+    }
+    return fullPath;
   }
 
   async upload(buffer: Buffer, relativePath: string): Promise<void> {
@@ -51,7 +63,7 @@ export class LocalStorageProvider implements StorageProvider {
   }
 
   getUrl(relativePath: string): string {
-    const cleanPath = relativePath.startsWith('/') ? relativePath.substring(1) : relativePath;
+    const cleanPath = this.normalizeRelativePath(relativePath);
     const cleanBase = this.publicUrl.endsWith('/') ? this.publicUrl.substring(0, this.publicUrl.length - 1) : this.publicUrl;
     return `${cleanBase}/${cleanPath}`;
   }

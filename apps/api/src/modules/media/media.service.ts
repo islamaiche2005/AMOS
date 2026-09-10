@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, InternalServerErrorException, BadRequest
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ImageProcessorService } from './pipelines/image-processor.service';
-import { StorageDriver, MediaType, Media, MediaVariant } from '@prisma/client';
+import { MediaType, Media, MediaVariant } from '@prisma/client';
 import { randomUUID, createHash } from 'crypto';
 
 export interface CreateMediaParams {
@@ -11,16 +11,12 @@ export interface CreateMediaParams {
   originalName: string;
   folderId?: string;
   altText?: string;
-}
-
-export interface ReplaceMediaParams {
-  mediaId: string;
-  buffer: Buffer;
-  originalName: string;
+  deduplicate?: boolean;
 }
 
 export interface FindAllMediaParams {
   tenantId: string;
+  storeId: string;
   skip?: number;
   take?: number;
   search?: string;
@@ -39,6 +35,26 @@ export interface PaginatedResult<T> {
 }
 
 export type MediaWithVariants = Media & { variants: MediaVariant[] };
+export type StoreMediaView = {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  altText: string | null;
+  width: number | null;
+  height: number | null;
+  url: string;
+  variants: Array<{
+    variant: string;
+    url: string;
+    mimeType: string;
+    width: number | null;
+    height: number | null;
+    size: number;
+  }>;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 @Injectable()
 export class MediaService {
@@ -52,27 +68,35 @@ export class MediaService {
     return createHash('sha256').update(buffer).digest('hex');
   }
 
+  private sanitizeOriginalName(value: string): string {
+    const normalized = value.replace(/[\u0000-\u001f\u007f\\/]/g, '_').trim().slice(0, 255);
+    return normalized || 'image';
+  }
+
   private generateStoragePath(tenantId: string, mediaId: string, variantName: string, format: string): string {
     return `${tenantId}/${mediaId}/${variantName}.${format}`;
   }
 
   async create(params: CreateMediaParams): Promise<MediaWithVariants> {
-    const { tenantId, buffer, originalName, folderId, altText } = params;
+    const { tenantId, buffer, originalName, folderId, altText, deduplicate = false } = params;
+    const safeOriginalName = this.sanitizeOriginalName(originalName);
     
     // Check hash for deduplication within tenant
     const sha256 = this.calculateHash(buffer);
-    const existing = await this.prisma.media.findFirst({
-      where: { tenantId, sha256, deletedAt: null },
-      include: { variants: true }
-    });
+    if (deduplicate) {
+      const existing = await this.prisma.media.findFirst({
+        where: { tenantId, sha256, deletedAt: null },
+        include: { variants: true }
+      });
 
-    if (existing) {
-      return existing;
+      if (existing) {
+        return existing;
+      }
     }
 
     const mediaId = randomUUID();
     const processed = await this.imageProcessor.generateVariants(buffer, 'webp');
-    const storageDriver = StorageDriver.LOCAL; // Will be driven by config/StorageService internally
+    const storageDriver = this.storageService.getDefaultDriver();
 
     const uploadedPaths: string[] = [];
 
@@ -83,7 +107,7 @@ export class MediaService {
 
       for (const [key, result] of Object.entries(processed)) {
         const variantPath = this.generateStoragePath(tenantId, mediaId, key, extension);
-        await this.storageService.upload(result.buffer, variantPath);
+        await this.storageService.upload(result.buffer, variantPath, storageDriver);
         uploadedPaths.push(variantPath);
         
         variantsData.push({
@@ -104,7 +128,7 @@ export class MediaService {
           tenantId,
           folderId,
           filename: `${mediaId}.${extension}`,
-          originalName,
+          originalName: safeOriginalName,
           mimeType: originalResult.metadata.mimeType,
           size: originalResult.metadata.size,
           sha256,
@@ -130,30 +154,82 @@ export class MediaService {
         await this.storageService.delete(uploadedPath, storageDriver).catch(() => {});
       }
       
-      const message = error instanceof Error ? error.message : String(error);
-      throw new InternalServerErrorException(`Failed to create media: ${message}`);
+      throw new InternalServerErrorException('Failed to store image safely');
     }
   }
 
-  async getById(mediaId: string): Promise<MediaWithVariants> {
-    const media = await this.prisma.media.findUnique({
-      where: { id: mediaId },
+  private async getByIdForTenant(tenantId: string, mediaId: string): Promise<MediaWithVariants> {
+    const media = await this.prisma.media.findFirst({
+      where: { id: mediaId, tenantId, deletedAt: null },
       include: { variants: true },
     });
 
-    if (!media || media.deletedAt) {
-      throw new NotFoundException(`Media with ID ${mediaId} not found`);
+    if (!media) {
+      throw new NotFoundException('Media not found');
     }
 
     return media;
   }
 
-  async findAll(params: FindAllMediaParams): Promise<PaginatedResult<MediaWithVariants>> {
-    const { tenantId, skip = 0, take = 10, search, mimeType, startDate, endDate, sortBy = 'createdAt', sortOrder = 'desc' } = params;
+  private storeMediaView(media: MediaWithVariants): StoreMediaView {
+    return {
+      id: media.id,
+      originalName: media.originalName,
+      mimeType: media.mimeType,
+      size: media.size,
+      altText: media.altText,
+      width: media.width,
+      height: media.height,
+      url: this.storageService.getUrl(media.path, media.storageDriver),
+      variants: media.variants.map((variant) => ({
+        variant: variant.variant,
+        url: this.storageService.getUrl(variant.path, media.storageDriver),
+        mimeType: variant.mimeType,
+        width: variant.width,
+        height: variant.height,
+        size: variant.size,
+      })),
+      createdAt: media.createdAt,
+      updatedAt: media.updatedAt,
+    };
+  }
+
+  async getByIdForStore(tenantId: string, storeId: string, mediaId: string): Promise<StoreMediaView> {
+    const media = await this.prisma.media.findFirst({
+      where: {
+        id: mediaId,
+        tenantId,
+        deletedAt: null,
+        products: { some: { product: { tenantId, storeId, deletedAt: null } } },
+      },
+      include: { variants: true },
+    });
+    if (!media) throw new NotFoundException('Media not found in store scope');
+    return this.storeMediaView(media);
+  }
+
+  async findAllForStore(params: FindAllMediaParams): Promise<PaginatedResult<StoreMediaView>> {
+    const {
+      tenantId,
+      storeId,
+      skip = 0,
+      take = 10,
+      search,
+      mimeType,
+      startDate,
+      endDate,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
+    } = params;
+    const boundedTake = Math.min(take, 100);
+    const safeSortBy = ['createdAt', 'updatedAt', 'originalName', 'size'].includes(sortBy)
+      ? sortBy
+      : 'createdAt';
 
     const where: any = {
       tenantId,
       deletedAt: null,
+      products: { some: { product: { tenantId, storeId, deletedAt: null } } },
     };
 
     if (search) {
@@ -175,9 +251,9 @@ export class MediaService {
       this.prisma.media.findMany({
         where,
         skip,
-        take,
+        take: boundedTake,
         orderBy: {
-          [sortBy]: sortOrder,
+          [safeSortBy]: sortOrder,
         },
         include: {
           variants: true,
@@ -186,15 +262,15 @@ export class MediaService {
     ]);
 
     return {
-      data,
+      data: data.map((media) => this.storeMediaView(media)),
       total,
       skip,
-      take,
+      take: boundedTake,
     };
   }
 
-  async delete(mediaId: string): Promise<void> {
-    const media = await this.getById(mediaId);
+  async deleteUnreferencedForTenant(tenantId: string, mediaId: string): Promise<void> {
+    const media = await this.getByIdForTenant(tenantId, mediaId);
 
     // Reject deletion if media is referenced by a Product
     const isReferenced = await this.prisma.product.findFirst({
@@ -230,84 +306,4 @@ export class MediaService {
     }
   }
 
-  async replace(params: ReplaceMediaParams): Promise<MediaWithVariants> {
-    const { mediaId, buffer, originalName } = params;
-    const existingMedia = await this.getById(mediaId);
-
-    const processed = await this.imageProcessor.generateVariants(buffer, 'webp');
-    const sha256 = this.calculateHash(buffer);
-    const tenantId = existingMedia.tenantId;
-
-    // We can run db operations in a transaction
-    const uploadedPaths: string[] = [];
-    
-    try {
-      const variantsData: any[] = [];
-      const extension = 'webp';
-
-      // 1. Upload new files (overwriting or replacing paths)
-      for (const [key, result] of Object.entries(processed)) {
-        const variantPath = this.generateStoragePath(tenantId, mediaId, key, extension);
-        await this.storageService.upload(result.buffer, variantPath, existingMedia.storageDriver);
-        uploadedPaths.push(variantPath);
-        
-        variantsData.push({
-          variant: key,
-          path: variantPath,
-          mimeType: result.metadata.mimeType,
-          width: result.metadata.width,
-          height: result.metadata.height,
-          size: result.metadata.size,
-        });
-      }
-
-      // 2. Extract old variant paths for cleanup later
-      const oldVariantPaths = existingMedia.variants.map(v => v.path);
-
-      // 3. Delete old DB variants and create new ones, update media
-      const originalResult = processed.original;
-      
-      const updatedMedia = await this.prisma.$transaction(async (tx) => {
-        await tx.mediaVariant.deleteMany({
-          where: { mediaId }
-        });
-
-        return tx.media.update({
-          where: { id: mediaId },
-          data: {
-            filename: `${mediaId}.${extension}`,
-            originalName,
-            mimeType: originalResult.metadata.mimeType,
-            size: originalResult.metadata.size,
-            sha256,
-            path: this.generateStoragePath(tenantId, mediaId, 'original', extension),
-            width: originalResult.metadata.width,
-            height: originalResult.metadata.height,
-            variants: {
-              create: variantsData,
-            }
-          },
-          include: { variants: true }
-        });
-      });
-
-      // 4. DB transaction succeeded. Delete old files safely (only if path changed, or just overwrite is safe)
-      // Since path depends on tenant/mediaId/variant, if it overwrote, it's fine. If paths changed, we delete old.
-      for (const oldPath of oldVariantPaths) {
-        if (!uploadedPaths.includes(oldPath)) {
-          await this.storageService.delete(oldPath, existingMedia.storageDriver).catch(() => {});
-        }
-      }
-
-      return updatedMedia;
-    } catch (error) {
-      // Compensation rollback for replace: delete any newly uploaded files
-      for (const uploadedPath of uploadedPaths) {
-        await this.storageService.delete(uploadedPath, existingMedia.storageDriver).catch(() => {});
-      }
-      
-      const message = error instanceof Error ? error.message : String(error);
-      throw new InternalServerErrorException(`Failed to replace media: ${message}`);
-    }
-  }
 }

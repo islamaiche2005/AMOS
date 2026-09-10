@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ImageProcessorService } from './image-processor.service';
 import sharp from 'sharp';
+import { BadRequestException } from '@nestjs/common';
 
 describe('ImageProcessorService', () => {
   let service: ImageProcessorService;
@@ -64,6 +65,11 @@ describe('ImageProcessorService', () => {
       
       expect(result.metadata.width).toBe(200);
       expect(result.metadata.height).toBe(100);
+    });
+
+    it('rejects unknown binary content even when a client could spoof its MIME header', async () => {
+      await expect(service.processSingle(Buffer.from('<?php echo "unsafe"; ?>')))
+        .rejects.toBeInstanceOf(BadRequestException);
     });
   });
 

@@ -7,6 +7,8 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import cookieParser from 'cookie-parser';
 import { resolveCorsOrigins } from './config/cors-origins';
+import { Request, Response, static as expressStatic } from 'express';
+import * as path from 'path';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -31,6 +33,27 @@ async function bootstrap() {
   });
 
   app.use(cookieParser());
+
+  const storageDriver = configService.get<string>('STORAGE_DRIVER', 'LOCAL').toUpperCase();
+  if (storageDriver === 'LOCAL') {
+    const storagePath = path.resolve(configService.get<string>('STORAGE_LOCAL_PATH', './uploads'));
+    app.use(
+      '/uploads',
+      expressStatic(storagePath, {
+        dotfiles: 'deny',
+        index: false,
+        immutable: true,
+        maxAge: '1y',
+        setHeaders(response) {
+          response.setHeader('X-Content-Type-Options', 'nosniff');
+        },
+      }),
+      (_request: Request, response: Response) => {
+        response.setHeader('X-Content-Type-Options', 'nosniff');
+        response.sendStatus(404);
+      },
+    );
+  }
 
   app.useGlobalPipes(
     new ValidationPipe({

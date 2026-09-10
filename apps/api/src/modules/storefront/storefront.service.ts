@@ -83,22 +83,27 @@ export class StorefrontService {
     path: string;
     storageDriver: StorageDriver;
     variants: Array<{ variant: string; path: string }>;
+    deletedAt?: Date | null;
   }): string | null {
+    if (media.deletedAt) return null;
     const preferred = media.variants.find((variant) => variant.variant === 'medium')
       ?? media.variants.find((variant) => variant.variant === 'thumbnail');
     return this.safeUrl(this.storage.getUrl(preferred?.path ?? media.path, media.storageDriver));
   }
 
   private productImages(product: any): PublicStorefrontImage[] {
-    const media = (product.productMedia ?? []).flatMap((link: any) => {
+    const featured = product.featuredMedia && product.featuredMedia.tenantId === product.tenantId
+      ? this.mediaUrl(product.featuredMedia)
+      : null;
+    const media: PublicStorefrontImage[] = featured
+      ? [{ url: featured, alt: product.featuredMedia.altText || product.name }]
+      : [];
+    for (const link of product.productMedia ?? []) {
+      if (link.media.id === product.featuredMedia?.id) continue;
       const url = this.mediaUrl(link.media);
-      return url ? [{ url, alt: link.media.altText || product.name }] : [];
-    });
-    if (media.length > 0) return media;
-    if (product.featuredMedia) {
-      const url = this.mediaUrl(product.featuredMedia);
-      if (url) return [{ url, alt: product.featuredMedia.altText || product.name }];
+      if (url) media.push({ url, alt: link.media.altText || product.name });
     }
+    if (media.length > 0) return media;
     return (product.images ?? []).flatMap((image: any) => {
       const url = this.safeUrl(image.url);
       return url ? [{ url, alt: image.altText || product.name }] : [];
@@ -123,35 +128,38 @@ export class StorefrontService {
     }));
   }
 
-  private productSelect(tenantId: string, storeId: string) {
+  private productSelect(tenantId: string, storeId: string, includeGallery: boolean) {
     return {
-      id: true, name: true, slug: true, description: true,
+      id: true, tenantId: true, name: true, slug: true, description: true,
       metaTitle: true, metaDescription: true, canonicalUrl: true,
       ogTitle: true, ogDescription: true, ogImage: true, publishedAt: true,
       category: { select: { id: true, name: true, slug: true } },
       brand: { select: { id: true, name: true, slug: true } },
       featuredMedia: {
         select: {
-          path: true, storageDriver: true, altText: true,
+          id: true, tenantId: true, path: true, storageDriver: true, altText: true, deletedAt: true,
           variants: { select: { variant: true, path: true } },
         },
       },
-      productMedia: {
+      ...(includeGallery ? { productMedia: {
         orderBy: [{ position: 'asc' as const }, { id: 'asc' as const }],
+        take: 20,
+        where: { media: { tenantId, deletedAt: null } },
         select: {
           media: {
             select: {
-              path: true, storageDriver: true, altText: true,
+              id: true, path: true, storageDriver: true, altText: true, deletedAt: true,
               variants: { select: { variant: true, path: true } },
             },
           },
         },
-      },
-      images: {
+      } } : {}),
+      ...(includeGallery ? { images: {
         where: { tenantId },
         orderBy: [{ position: 'asc' as const }, { id: 'asc' as const }],
+        take: 20,
         select: { url: true, altText: true },
-      },
+      } } : {}),
       variants: {
         where: { tenantId, isActive: true },
         orderBy: [{ position: 'asc' as const }, { id: 'asc' as const }],
@@ -207,7 +215,7 @@ export class StorefrontService {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
-        select: this.productSelect(store.tenantId, store.id),
+        select: this.productSelect(store.tenantId, store.id, false),
       }),
       this.prisma.product.count({ where }),
       this.prisma.category.findMany({
@@ -252,7 +260,7 @@ export class StorefrontService {
     if (!slug || slug.length > 160) throw new NotFoundException('Product unavailable');
     const product = await this.prisma.product.findFirst({
       where: { ...PUBLIC_PRODUCT_WHERE, tenantId: store.tenantId, storeId: store.id, slug },
-      select: this.productSelect(store.tenantId, store.id),
+      select: this.productSelect(store.tenantId, store.id, true),
     });
     if (!product) throw new NotFoundException('Product unavailable');
     const variants = this.variants(product.variants);

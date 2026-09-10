@@ -37,6 +37,10 @@ export class StorageService {
     }
   }
 
+  getDefaultDriver(): StorageDriver {
+    return this.defaultDriver;
+  }
+
   async upload(buffer: Buffer, path: string, driver: StorageDriver = this.defaultDriver): Promise<void> {
     return this.getProvider(driver).upload(buffer, path);
   }

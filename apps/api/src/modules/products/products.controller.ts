@@ -9,8 +9,16 @@ import {
   UseGuards,
   Query,
   ParseUUIDPipe,
+  UseInterceptors,
+  UploadedFile,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  BadRequestException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -18,6 +26,7 @@ import { QueryProductDto } from './dto/query-product.dto';
 import { AttachProductMediaDto } from './dto/attach-product-media.dto';
 import { SetFeaturedMediaDto } from './dto/set-featured-media.dto';
 import { ReorderProductMediaDto } from './dto/reorder-product-media.dto';
+import { UploadProductMediaDto } from './dto/upload-product-media.dto';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { PermissionGuard } from '../../common/guards/permission.guard';
@@ -27,6 +36,8 @@ import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '@amos/shared';
+import { Express } from 'express';
+import 'multer';
 
 @ApiTags('Products')
 @ApiBearerAuth()
@@ -105,6 +116,59 @@ export class ProductsController {
     @Body() dto: AttachProductMediaDto,
   ) {
     return this.productsService.attachMedia(tenantId, storeId, userId, id, dto);
+  }
+
+  @Post(':id/media/upload')
+  @ApiOperation({ summary: 'Upload and attach one image to a store-scoped product' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        altText: { type: 'string', maxLength: 300 },
+      },
+    },
+  })
+  @ApiResponse({ status: 201, description: 'Image uploaded and attached successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid image or product gallery limit reached' })
+  @ApiResponse({ status: 404, description: 'Product not found in store scope' })
+  @RequirePermissions(Permissions.PRODUCTS_UPDATE)
+  @UseInterceptors(FileInterceptor('file', { limits: { files: 1, fileSize: 10 * 1024 * 1024 } }))
+  async uploadMedia(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') userId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UploadProductMediaDto,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 })],
+        fileIsRequired: true,
+        errorHttpStatusCode: 400,
+        exceptionFactory(error) {
+          if (error.includes('expected size')) {
+            return new PayloadTooLargeException('Image exceeds the 10MB size limit');
+          }
+          return new BadRequestException(error);
+        },
+      }),
+    ) file: Express.Multer.File,
+  ) {
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!allowedTypes.has(file.mimetype.toLowerCase())) {
+      throw new UnsupportedMediaTypeException('Only JPEG, PNG, and WebP images are allowed');
+    }
+    return this.productsService.uploadMedia(
+      tenantId,
+      storeId,
+      userId,
+      id,
+      file.buffer,
+      file.originalname,
+      dto.altText,
+    );
   }
 
   @Patch(':id/media/featured')

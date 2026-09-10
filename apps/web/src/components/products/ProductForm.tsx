@@ -1,9 +1,8 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Archive, Boxes, ExternalLink, ImageIcon, PackagePlus, Plus, Save, Store, TriangleAlert } from 'lucide-react';
+import { Archive, Boxes, ExternalLink, PackagePlus, Plus, Save, Store, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useStoreContext } from '@/components/layout/StoreContext';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -30,6 +29,7 @@ import {
   ScopeChip,
   StoreRequiredState,
 } from '@/components/operations/OperationsPrimitives';
+import { ProductMediaManager } from './ProductMediaManager';
 
 type FormState = {
   name: string;
@@ -273,10 +273,6 @@ export function ProductForm({ productId }: { productId?: string }) {
                   </div>
                 </Section>
 
-                <Section title="الصور" description="تعرض هذه الشاشة الوسائط المرتبطة والآمنة فقط.">
-                  {product?.media.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{product.media.map((media) => <div key={media.id} className="relative aspect-square overflow-hidden rounded-xl border border-[rgb(var(--amos-border))]"><Image src={media.url} alt={media.altText} fill sizes="160px" className="object-cover" /></div>)}</div>
-                    : <div className="flex items-center gap-3 rounded-xl border border-dashed border-[rgb(var(--amos-border))] p-4"><ImageIcon className="h-5 w-5 text-[rgb(var(--amos-text-muted))]" /><p className="amos-muted text-xs">لا توجد صور مرتبطة. رفع الوسائط من شاشة المنتج مؤجل حتى اكتمال تفويض الوسائط الدقيق.</p></div>}
-                </Section>
               </div>
 
               <div className="space-y-5">
@@ -299,6 +295,13 @@ export function ProductForm({ productId }: { productId?: string }) {
 
             {product && productId && (
               <>
+                <ProductMediaManager
+                  storeId={selectedStoreId}
+                  product={product}
+                  onChanged={() => setRefresh((value) => value + 1)}
+                  onError={(mediaError) => { setSuccess(null); setError(mediaError); }}
+                  onSuccess={(message) => { setError(null); setSuccess(message); }}
+                />
                 <Section title="المتغيرات" description="كل متغير يحمل SKU وسعرًا مستقلين؛ الرصيد لا يُعدّل من هنا.">
                   <div className="grid gap-3 lg:grid-cols-2">{product.variants.map((variant) => <VariantEditor key={variant.id} productId={productId} storeId={selectedStoreId} variant={variant} onSaved={() => setRefresh((value) => value + 1)} onError={setError} />)}</div>
                   <form onSubmit={addVariant} className="mt-4 grid gap-3 rounded-xl border border-dashed border-[rgb(var(--amos-border))] p-4 sm:grid-cols-2 lg:grid-cols-3">

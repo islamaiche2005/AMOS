@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsInt, Min, IsEnum, IsDateString } from 'class-validator';
+import { IsOptional, IsString, IsInt, Min, Max, IsEnum, IsDateString, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class FindAllMediaDto {
@@ -15,6 +15,7 @@ export class FindAllMediaDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   take?: number;
 
   @ApiPropertyOptional({ description: 'Search by filename' })
@@ -40,6 +41,7 @@ export class FindAllMediaDto {
   @ApiPropertyOptional({ description: 'Sort field' })
   @IsOptional()
   @IsString()
+  @IsIn(['createdAt', 'updatedAt', 'originalName', 'size'])
   sortBy?: string;
 
   @ApiPropertyOptional({ description: 'Sort order', enum: ['asc', 'desc'] })

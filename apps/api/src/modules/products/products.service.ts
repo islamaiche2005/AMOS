@@ -3,6 +3,7 @@ import { Prisma, ProductVisibility, StorageDriver } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { StorageService } from '../storage/storage.service';
+import { MediaService } from '../media/media.service';
 import { AttachProductMediaDto } from './dto/attach-product-media.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
@@ -12,10 +13,13 @@ import { UpdateProductDto } from './dto/update-product.dto';
 
 @Injectable()
 export class ProductsService {
+  private static readonly MAX_PRODUCT_MEDIA = 20;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly storage: StorageService,
+    private readonly mediaService: MediaService,
   ) {}
 
   private mapStatusToVisibility(status?: string): ProductVisibility {
@@ -79,17 +83,19 @@ export class ProductsService {
       store: { select: { id: true, name: true, slug: true } },
       featuredMedia: {
         select: {
-          id: true, path: true, storageDriver: true, altText: true,
+          id: true, tenantId: true, path: true, storageDriver: true, altText: true, deletedAt: true,
           variants: { select: { variant: true, path: true } },
         },
       },
       productMedia: {
         orderBy: [{ position: 'asc' as const }, { id: 'asc' as const }],
+        take: ProductsService.MAX_PRODUCT_MEDIA,
+        where: { media: { tenantId, deletedAt: null } },
         select: {
           position: true,
           media: {
             select: {
-              id: true, path: true, storageDriver: true, altText: true,
+              id: true, tenantId: true, path: true, storageDriver: true, altText: true,
               variants: { select: { variant: true, path: true } },
             },
           },
@@ -98,7 +104,36 @@ export class ProductsService {
       images: {
         where: { tenantId },
         orderBy: [{ position: 'asc' as const }, { id: 'asc' as const }],
+        take: ProductsService.MAX_PRODUCT_MEDIA,
         select: { id: true, url: true, altText: true, position: true },
+      },
+      variants: {
+        where: { tenantId },
+        orderBy: [{ position: 'asc' as const }, { id: 'asc' as const }],
+        include: {
+          inventory: {
+            where: { tenantId, warehouse: { tenantId, storeId, deletedAt: null } },
+            select: {
+              id: true, onHand: true, available: true, reserved: true,
+              allocated: true, damaged: true, status: true,
+              warehouse: {
+                select: { id: true, name: true, code: true, isActive: true, operationalStatus: true },
+              },
+            },
+          },
+        },
+      },
+    } satisfies Prisma.ProductInclude;
+  }
+
+  private productListInclude(tenantId: string, storeId: string) {
+    return {
+      store: { select: { id: true, name: true, slug: true } },
+      featuredMedia: {
+        select: {
+          id: true, tenantId: true, path: true, storageDriver: true, altText: true, deletedAt: true,
+          variants: { select: { variant: true, path: true } },
+        },
       },
       variants: {
         where: { tenantId },
@@ -191,7 +226,7 @@ export class ProductsService {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: [{ [orderField]: direction }, { id: 'asc' }],
-        include: this.productInclude(tenantId, storeId),
+        include: this.productListInclude(tenantId, storeId),
       }),
       this.prisma.product.count({ where }),
       this.prisma.product.count({ where: { ...statusWhere, visibility: ProductVisibility.PUBLIC } }),
@@ -301,21 +336,121 @@ export class ProductsService {
     return { success: true };
   }
 
+  async uploadMedia(
+    tenantId: string,
+    storeId: string,
+    userId: string,
+    id: string,
+    buffer: Buffer,
+    originalName: string,
+    altText?: string,
+  ) {
+    const product = await this.findScopedProduct(tenantId, storeId, id);
+    const attachedCount = await this.prisma.productMedia.count({ where: { productId: id } });
+    if (attachedCount >= ProductsService.MAX_PRODUCT_MEDIA) {
+      throw new BadRequestException(`A product can have at most ${ProductsService.MAX_PRODUCT_MEDIA} images`);
+    }
+
+    const media = await this.mediaService.create({
+      tenantId,
+      buffer,
+      originalName,
+      altText: this.normalizeOptional(altText) ?? undefined,
+      deduplicate: false,
+    });
+
+    let association: { id: string; position: number; isPrimary: boolean };
+    try {
+      association = await this.prisma.$transaction(async (tx) => {
+        const scopedProduct = await tx.product.findFirst({
+          where: { id, tenantId, storeId, deletedAt: null },
+          select: { id: true, featuredMediaId: true },
+        });
+        if (!scopedProduct) throw new NotFoundException('Product not found in store scope');
+
+        const last = await tx.productMedia.findFirst({
+          where: { productId: id },
+          orderBy: [{ position: 'desc' }, { id: 'desc' }],
+          select: { position: true },
+        });
+        const position = (last?.position ?? -1) + 1;
+        const link = await tx.productMedia.create({
+          data: { productId: id, mediaId: media.id, position },
+          select: { id: true },
+        });
+        const primaryUpdate = scopedProduct.featuredMediaId === null
+          ? await tx.product.updateMany({
+            where: { id, tenantId, storeId, deletedAt: null, featuredMediaId: null },
+            data: { featuredMediaId: media.id },
+          })
+          : { count: 0 };
+        return { id: link.id, position, isPrimary: primaryUpdate.count === 1 };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      await this.mediaService.deleteUnreferencedForTenant(tenantId, media.id).catch(() => undefined);
+      throw error;
+    }
+
+    await this.auditService.logAction({
+      tenantId, userId, storeId, module: 'Products', action: 'products.upload_media',
+      entityType: 'Product', entityId: product.id,
+      metadata: { mediaId: media.id, productMediaId: association.id, position: association.position },
+    });
+    return {
+      id: media.id,
+      productMediaId: association.id,
+      url: this.mediaUrl(media),
+      altText: media.altText ?? product.name,
+      position: association.position,
+      isPrimary: association.isPrimary,
+      storageDriver: media.storageDriver,
+    };
+  }
+
   async attachMedia(tenantId: string, storeId: string, userId: string, id: string, dto: AttachProductMediaDto) {
     const product = await this.findScopedProduct(tenantId, storeId, id);
+    const requestedIds = [...new Set(dto.mediaIds)];
     const mediaList = await this.prisma.media.findMany({
-      where: { id: { in: dto.mediaIds }, tenantId, deletedAt: null }, select: { id: true },
+      where: {
+        id: { in: requestedIds },
+        tenantId,
+        deletedAt: null,
+        products: {
+          some: { product: { tenantId, storeId, deletedAt: null } },
+        },
+        NOT: {
+          products: { some: { product: { storeId: { not: storeId } } } },
+        },
+      },
+      select: { id: true },
     });
-    if (mediaList.length !== new Set(dto.mediaIds).size) {
-      throw new BadRequestException('One or more media items are unavailable in tenant scope');
+    if (mediaList.length !== requestedIds.length) {
+      throw new BadRequestException('One or more media items are unavailable in this store scope');
     }
-    const current = await this.prisma.productMedia.findMany({ where: { productId: id }, orderBy: { position: 'desc' } });
-    let position = current[0]?.position + 1 || 0;
-    const existingIds = new Set(current.map((item) => item.mediaId));
-    const additions = [...new Set(dto.mediaIds)]
-      .filter((mediaId) => !existingIds.has(mediaId))
-      .map((mediaId) => ({ productId: id, mediaId, position: position++ }));
-    if (additions.length) await this.prisma.productMedia.createMany({ data: additions, skipDuplicates: true });
+    const additions = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.productMedia.findMany({
+        where: { productId: id },
+        orderBy: [{ position: 'desc' }, { id: 'desc' }],
+      });
+      let position = (current[0]?.position ?? -1) + 1;
+      const existingIds = new Set(current.map((item) => item.mediaId));
+      const next = requestedIds
+        .filter((mediaId) => !existingIds.has(mediaId))
+        .map((mediaId) => ({ productId: id, mediaId, position: position++ }));
+      if (current.length + next.length > ProductsService.MAX_PRODUCT_MEDIA) {
+        throw new BadRequestException(`A product can have at most ${ProductsService.MAX_PRODUCT_MEDIA} images`);
+      }
+      if (next.length) {
+        await tx.productMedia.createMany({ data: next, skipDuplicates: true });
+        if (!product.featuredMediaId) {
+          await tx.product.updateMany({
+            where: { id, tenantId, storeId, deletedAt: null, featuredMediaId: null },
+            data: { featuredMediaId: next[0].mediaId },
+          });
+        }
+      }
+      return next;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     await this.auditService.logAction({
       tenantId, userId, storeId, module: 'Products', action: 'products.attach_media',
       entityType: 'Product', entityId: product.id,
@@ -326,11 +461,17 @@ export class ProductsService {
 
   async setFeaturedMedia(tenantId: string, storeId: string, userId: string, id: string, dto: SetFeaturedMediaDto) {
     const product = await this.findScopedProduct(tenantId, storeId, id);
-    const link = await this.prisma.productMedia.findFirst({
-      where: { productId: id, mediaId: dto.mediaId, media: { tenantId, deletedAt: null } },
-    });
-    if (!link) throw new BadRequestException('Media must be attached to this product first');
-    await this.prisma.product.update({ where: { id }, data: { featuredMediaId: dto.mediaId } });
+    await this.prisma.$transaction(async (tx) => {
+      const link = await tx.productMedia.findFirst({
+        where: { productId: id, mediaId: dto.mediaId, media: { tenantId, deletedAt: null } },
+      });
+      if (!link) throw new BadRequestException('Media must be attached to this product first');
+      const updated = await tx.product.updateMany({
+        where: { id, tenantId, storeId, deletedAt: null },
+        data: { featuredMediaId: dto.mediaId },
+      });
+      if (updated.count !== 1) throw new NotFoundException('Product not found in store scope');
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     await this.auditService.logAction({
       tenantId, userId, storeId, module: 'Products', action: 'products.set_featured_media',
       entityType: 'Product', entityId: product.id, metadata: { featuredMediaId: dto.mediaId },
@@ -340,20 +481,23 @@ export class ProductsService {
 
   async reorderMedia(tenantId: string, storeId: string, userId: string, id: string, dto: ReorderProductMediaDto) {
     const product = await this.findScopedProduct(tenantId, storeId, id);
-    const current = await this.prisma.productMedia.findMany({ where: { productId: id } });
-    const submitted = new Set(dto.mediaIds);
-    if (submitted.size !== dto.mediaIds.length || current.length !== dto.mediaIds.length) {
-      throw new BadRequestException('Reorder list must contain each attached media ID exactly once');
-    }
-    const currentIds = new Set(current.map((item) => item.mediaId));
-    if (dto.mediaIds.some((mediaId) => !currentIds.has(mediaId))) {
-      throw new BadRequestException('Reorder list contains media not attached to this product');
-    }
-    await this.prisma.$transaction(dto.mediaIds.map((mediaId, position) =>
-      this.prisma.productMedia.update({
-        where: { productId_mediaId: { productId: id, mediaId } }, data: { position },
-      }),
-    ));
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.productMedia.findMany({ where: { productId: id } });
+      const submitted = new Set(dto.mediaIds);
+      if (submitted.size !== dto.mediaIds.length || current.length !== dto.mediaIds.length) {
+        throw new BadRequestException('Reorder list must contain each attached media ID exactly once');
+      }
+      const currentIds = new Set(current.map((item) => item.mediaId));
+      if (dto.mediaIds.some((mediaId) => !currentIds.has(mediaId))) {
+        throw new BadRequestException('Reorder list contains media not attached to this product');
+      }
+      for (const [position, mediaId] of dto.mediaIds.entries()) {
+        await tx.productMedia.update({
+          where: { productId_mediaId: { productId: id, mediaId } },
+          data: { position },
+        });
+      }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     await this.auditService.logAction({
       tenantId, userId, storeId, module: 'Products', action: 'products.reorder_media',
       entityType: 'Product', entityId: product.id,
@@ -363,14 +507,30 @@ export class ProductsService {
 
   async detachMedia(tenantId: string, storeId: string, userId: string, id: string, mediaId: string) {
     const product = await this.findScopedProduct(tenantId, storeId, id);
-    const link = await this.prisma.productMedia.findFirst({ where: { productId: id, mediaId, media: { tenantId } } });
-    if (!link) throw new NotFoundException('Media attachment not found on this product');
     await this.prisma.$transaction(async (tx) => {
+      const link = await tx.productMedia.findFirst({
+        where: { productId: id, mediaId, media: { tenantId, deletedAt: null } },
+      });
+      if (!link) throw new NotFoundException('Media attachment not found on this product');
       await tx.productMedia.delete({ where: { productId_mediaId: { productId: id, mediaId } } });
       if (product.featuredMediaId === mediaId) {
-        await tx.product.update({ where: { id }, data: { featuredMediaId: null } });
+        await tx.product.updateMany({
+          where: { id, tenantId, storeId, deletedAt: null, featuredMediaId: mediaId },
+          data: { featuredMediaId: null },
+        });
       }
-    });
+      const remaining = await tx.productMedia.findMany({
+        where: { productId: id },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+        select: { mediaId: true },
+      });
+      for (const [position, item] of remaining.entries()) {
+        await tx.productMedia.update({
+          where: { productId_mediaId: { productId: id, mediaId: item.mediaId } },
+          data: { position },
+        });
+      }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     await this.auditService.logAction({
       tenantId, userId, storeId, module: 'Products', action: 'products.detach_media',
       entityType: 'Product', entityId: product.id, metadata: { mediaId },
@@ -410,7 +570,7 @@ export class ProductsService {
   }
 
   private mediaUrl(media: any): string | null {
-    if (!media) return null;
+    if (!media || media.deletedAt) return null;
     const preferred = media.variants?.find((item: any) => item.variant === 'medium')
       ?? media.variants?.find((item: any) => item.variant === 'thumbnail');
     const url = this.storage.getUrl(preferred?.path ?? media.path, media.storageDriver as StorageDriver);
@@ -424,15 +584,31 @@ export class ProductsService {
       url: this.mediaUrl(link.media),
       altText: link.media.altText ?? product.name,
       position: link.position,
+      isPrimary: link.media.id === product.featuredMediaId,
+      manageable: true,
     })).filter((item: any) => Boolean(item.url));
-    if (!media.length && product.featuredMedia) {
+    if (!media.length && product.featuredMedia?.tenantId === product.tenantId) {
       const url = this.mediaUrl(product.featuredMedia);
-      if (url) media.push({ id: product.featuredMedia.id, url, altText: product.featuredMedia.altText ?? product.name, position: 0 });
+      if (url) media.push({
+        id: product.featuredMedia.id,
+        url,
+        altText: product.featuredMedia.altText ?? product.name,
+        position: 0,
+        isPrimary: true,
+        manageable: true,
+      });
     }
     if (!media.length) {
       for (const image of product.images ?? []) {
         if (/^https?:\/\//i.test(image.url) || image.url.startsWith('/')) {
-          media.push({ id: image.id, url: image.url, altText: image.altText ?? product.name, position: image.position });
+          media.push({
+            id: image.id,
+            url: image.url,
+            altText: image.altText ?? product.name,
+            position: image.position,
+            isPrimary: false,
+            manageable: false,
+          });
         }
       }
     }

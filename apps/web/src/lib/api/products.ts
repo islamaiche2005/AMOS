@@ -22,7 +22,11 @@ export interface ProductVariant {
   }>;
   stock: ProductStock;
 }
-export interface ProductMedia { id: string; url: string; altText: string; position: number; isPrimary?: boolean }
+export interface ProductMedia { id: string; url: string; altText: string; position: number; isPrimary?: boolean; manageable?: boolean }
+export interface UploadedProductMedia extends ProductMedia {
+  productMediaId: string;
+  storageDriver: string;
+}
 export interface Product {
   id: string;
   tenantId: string;
@@ -102,6 +106,30 @@ export async function updateProduct(storeId: string, productId: string, input: P
 }
 export async function archiveProduct(storeId: string, productId: string) {
   await apiClient.delete(`${productBase(storeId)}/${encodeURIComponent(productId)}`);
+}
+export async function uploadProductMedia(
+  storeId: string,
+  productId: string,
+  file: File,
+  altText?: string,
+) {
+  const form = new FormData();
+  form.append('file', file);
+  if (altText?.trim()) form.append('altText', altText.trim());
+  const response = await apiClient.post<UploadedProductMedia>(
+    `${productBase(storeId)}/${encodeURIComponent(productId)}/media/upload`,
+    form,
+  );
+  return response.data;
+}
+export async function setProductPrimaryMedia(storeId: string, productId: string, mediaId: string) {
+  await apiClient.patch(`${productBase(storeId)}/${encodeURIComponent(productId)}/media/featured`, { mediaId });
+}
+export async function reorderProductMedia(storeId: string, productId: string, mediaIds: string[]) {
+  await apiClient.patch(`${productBase(storeId)}/${encodeURIComponent(productId)}/media/order`, { mediaIds });
+}
+export async function detachProductMedia(storeId: string, productId: string, mediaId: string) {
+  await apiClient.delete(`${productBase(storeId)}/${encodeURIComponent(productId)}/media/${encodeURIComponent(mediaId)}`);
 }
 export async function createVariant(storeId: string, productId: string, input: VariantInput) {
   const response = await apiClient.post<ProductVariant>(
