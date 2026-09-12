@@ -52,6 +52,7 @@ export class WebhookService {
     }
     const storeId = account.warehouse.storeId;
 
+    this.registry.assertCapability(providerCode, 'WEBHOOKS');
     const provider = this.registry.getProvider(providerCode);
     const externalCorrelation = payload.id || payload.webhook_id || payload.tracking_number ||
       createHash('sha256').update(JSON.stringify(payload)).digest('hex');

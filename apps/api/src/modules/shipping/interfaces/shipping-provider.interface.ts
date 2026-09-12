@@ -48,6 +48,43 @@ export interface ProviderCapabilities {
   returnShipments: boolean;
 }
 
+export const COURIER_CAPABILITIES = [
+  'TEST_CREDENTIALS',
+  'QUOTE_RATES',
+  'CREATE_SHIPMENT',
+  'TRACK_SHIPMENT',
+  'CANCEL_SHIPMENT',
+  'UPDATE_SHIPMENT',
+  'GET_LABEL',
+  'HOME_DELIVERY',
+  'STOP_DESK',
+  'LOCATIONS',
+  'WEBHOOKS',
+] as const;
+
+export type CourierCapability = (typeof COURIER_CAPABILITIES)[number];
+
+export type ProviderVerificationStatus =
+  | 'VERIFIED_INTERNAL'
+  | 'UNVERIFIED_EXTERNAL'
+  | 'VERIFIED_OFFICIAL';
+
+export interface CourierCredentialFieldDefinition {
+  key: string;
+  label: string;
+  required: boolean;
+  secret: boolean;
+}
+
+export interface CourierProviderProfile {
+  code: string;
+  displayName: string;
+  verificationStatus: ProviderVerificationStatus;
+  adapterAvailable: boolean;
+  capabilities: readonly CourierCapability[];
+  credentialFields: readonly CourierCredentialFieldDefinition[];
+}
+
 export enum ProviderStatus {
   HEALTHY = 'HEALTHY',
   DEGRADED = 'DEGRADED',

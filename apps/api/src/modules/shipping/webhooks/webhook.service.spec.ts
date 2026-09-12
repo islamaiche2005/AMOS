@@ -15,7 +15,10 @@ describe('Shipping WebhookService security', () => {
       shipment: { findFirst: jest.fn().mockResolvedValue({ id: 'shipment-1', tenantId: 'tenant-1' }) },
     };
     const provider: any = { verifyWebhookSignature: jest.fn().mockResolvedValue(validSignature) };
-    const registry: any = { getProvider: jest.fn().mockReturnValue(provider) };
+    const registry: any = {
+      assertCapability: jest.fn(),
+      getProvider: jest.fn().mockReturnValue(provider),
+    };
     const handoff: any = { sync: jest.fn().mockResolvedValue(undefined) };
     const encryption: any = { decrypt: jest.fn(() => JSON.stringify({ apiKey: 'key' })) };
     return { service: new WebhookService(prisma, registry, handoff, encryption), prisma, provider, handoff, encryption };
@@ -40,6 +43,17 @@ describe('Shipping WebhookService security', () => {
       malformed.service.processWebhook('MAYSTRO', 'account-1', { id: 'event-1' }, 'valid'),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(malformed.provider.verifyWebhookSignature).not.toHaveBeenCalled();
+  });
+
+  it('fails closed before provider code when WEBHOOKS is not a verified capability', async () => {
+    const h = harness(true);
+    const registry = (h.service as any).registry;
+    registry.assertCapability.mockImplementation(() => {
+      throw new BadRequestException('OPERATION_NOT_SUPPORTED');
+    });
+    await expect(h.service.processWebhook('MAYSTRO', 'account-1', { id: 'event-1' }, 'valid'))
+      .rejects.toThrow('OPERATION_NOT_SUPPORTED');
+    expect(h.provider.verifyWebhookSignature).not.toHaveBeenCalled();
   });
 
   it('persists only an allowlisted webhook log shape without customer PII or credentials', async () => {

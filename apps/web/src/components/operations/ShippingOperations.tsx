@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Search, Truck } from 'lucide-react';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
@@ -156,7 +157,14 @@ export function ShippingOperations() {
         eyebrow="SHIPMENT CONTROL"
         title="عمليات الشحن"
         description="قائمة شحنات حقيقية ومحدودة الصفحات ضمن المتجر المحدد، دون اتصال مباشر بأي شركة توصيل."
-        actions={selectedStore ? <ScopeChip>{selectedStore.name}</ScopeChip> : undefined}
+        actions={selectedStore ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/dashboard/shipping/courier-accounts" className="amos-button-secondary">
+              حسابات التوصيل
+            </Link>
+            <ScopeChip>{selectedStore.name}</ScopeChip>
+          </div>
+        ) : undefined}
       />
 
       {isStoreLoading ? (

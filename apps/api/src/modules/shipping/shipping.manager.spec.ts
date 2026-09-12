@@ -119,4 +119,16 @@ describe('ShippingManager', () => {
     validation.mockRestore();
   });
 
+  it('rejects an unverified external create operation before adapter execution', async () => {
+    const provider = registry.getProvider('YALIDINE') as any;
+    const create = jest.spyOn(provider, 'createShipment');
+    await expect(manager.createShipmentWithContext('YALIDINE', {
+      tenantId: 'tenant-1',
+      environment: 'SANDBOX',
+      configuration: { isProduction: false, apiKey: '' },
+      credentials: {},
+    }, {} as any)).rejects.toThrow('OPERATION_NOT_SUPPORTED');
+    expect(create).not.toHaveBeenCalled();
+  });
+
 });

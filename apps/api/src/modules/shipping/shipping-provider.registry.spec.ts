@@ -7,7 +7,7 @@ import { ZRExpressProvider } from './providers/zr-express.provider';
 import { NoestProvider } from './providers/noest.provider';
 import { MaystroProvider } from './providers/maystro.provider';
 import { SHIPPING_PROVIDERS } from './shipping-provider.registry';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 describe('ShippingProviderRegistry', () => {
   let registry: ShippingProviderRegistry;
@@ -62,5 +62,35 @@ describe('ShippingProviderRegistry', () => {
     const mockMeta = metadataList.find(m => m.name === 'Mock');
     expect(mockMeta).toBeDefined();
     expect(mockMeta?.displayName).toBe('Mock Shipping Provider');
+  });
+
+  it('returns deterministic canonical MOCK capability and verification truth', () => {
+    const profile = registry.getProviderProfile('mock');
+    expect(profile).toMatchObject({
+      code: 'MOCK',
+      verificationStatus: 'VERIFIED_INTERNAL',
+      adapterAvailable: true,
+    });
+    expect(profile.capabilities).toEqual(expect.arrayContaining([
+      'TEST_CREDENTIALS',
+      'CREATE_SHIPMENT',
+      'TRACK_SHIPMENT',
+      'HOME_DELIVERY',
+      'STOP_DESK',
+    ]));
+  });
+
+  it('does not treat source-derived external adapters as production-verified', () => {
+    const profile = registry.getProviderProfile('YALIDINE');
+    expect(profile.verificationStatus).toBe('UNVERIFIED_EXTERNAL');
+    expect(profile.capabilities).toEqual([]);
+    expect(registry.supportsCapability('YALIDINE', 'CREATE_SHIPMENT')).toBe(false);
+  });
+
+  it('fails unsupported operations explicitly', () => {
+    expect(() => registry.assertCapability('YALIDINE', 'CREATE_SHIPMENT'))
+      .toThrow(BadRequestException);
+    expect(() => registry.assertCapability('YALIDINE', 'CREATE_SHIPMENT'))
+      .toThrow('OPERATION_NOT_SUPPORTED');
   });
 });

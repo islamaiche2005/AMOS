@@ -92,6 +92,11 @@ describe('ShipmentHandoffService', () => {
     };
     manager = {
       isRegistered: jest.fn((code: string) => code === 'MOCK'),
+      supportsCapability: jest.fn((code: string) => code === 'MOCK'),
+      getProviderProfile: jest.fn((code: string) => ({
+        code,
+        capabilities: ['CREATE_SHIPMENT', 'TRACK_SHIPMENT', 'HOME_DELIVERY', 'STOP_DESK'],
+      })),
       createShipmentWithContext: jest.fn().mockResolvedValue({
         providerShipmentId: 'MOCK-REF-1', trackingNumber: 'MOCK-TRACK-1', status: 'WAITING_PICKUP',
       }),
@@ -163,6 +168,16 @@ describe('ShipmentHandoffService', () => {
   it('rejects a provider that is not enabled for the exact store', async () => {
     tx.storeShippingProvider.findFirst.mockResolvedValue(null);
     await expect((service as any).prepare(scope, 'order-1', 'account-1')).rejects.toThrow('not enabled for this store');
+  });
+
+  it('rejects an unsupported delivery mode before creating a shipment', async () => {
+    tx.order.findFirst.mockResolvedValue({ ...order, deliveryType: DeliveryType.OFFICE });
+    manager.supportsCapability.mockImplementation(
+      (code: string, capability: string) => code === 'MOCK' && capability !== 'STOP_DESK',
+    );
+    await expect((service as any).prepare(scope, 'order-1', 'account-1'))
+      .rejects.toThrow('OPERATION_NOT_SUPPORTED');
+    expect(tx.shipment.create).not.toHaveBeenCalled();
   });
 
   it('lists only enabled exact-warehouse accounts with an allowed adapter', async () => {

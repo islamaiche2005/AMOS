@@ -1,6 +1,8 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ShippingProviderRegistry } from './shipping-provider.registry';
 import {
+  CourierCapability,
+  CourierProviderProfile,
   CreateShipmentPayload,
   ShipmentTrackingInfo,
   ShipmentDetails,
@@ -38,6 +40,7 @@ export class ShippingManager {
     context: ShippingProviderContext,
     payload: NormalizedCourierShipmentRequest,
   ): Promise<ShipmentTrackingInfo> {
+    this.registry.assertCapability(providerId, 'CREATE_SHIPMENT');
     const provider = this.registry.getProvider(providerId);
     await this.validateConfiguration(providerId, context);
     return provider.createShipment(context, payload);
@@ -48,6 +51,7 @@ export class ShippingManager {
     context: ShippingProviderContext,
     trackingNumber: string,
   ): Promise<ShipmentDetails> {
+    this.registry.assertCapability(providerId, 'TRACK_SHIPMENT');
     const provider = this.registry.getProvider(providerId);
     if (!provider.capabilities.tracking) {
       throw new BadRequestException('Courier adapter does not support tracking');
@@ -62,6 +66,14 @@ export class ShippingManager {
 
   isRegistered(providerId: string): boolean {
     return this.registry.hasProvider(providerId);
+  }
+
+  getProviderProfile(providerId: string): CourierProviderProfile {
+    return this.registry.getProviderProfile(providerId);
+  }
+
+  supportsCapability(providerId: string, capability: CourierCapability): boolean {
+    return this.registry.supportsCapability(providerId, capability);
   }
 
   async trackShipment(_tenantId: string, _providerId: string, _trackingNumber: string): Promise<ShipmentDetails> {

@@ -85,11 +85,16 @@ export class ShipmentHandoffService {
     return accounts
       .filter((account) => enabledCodes.has(account.provider.code))
       .filter((account) => this.isAdapterAllowed(account.provider.code))
+      .filter((account) => this.manager.supportsCapability(account.provider.code, 'CREATE_SHIPMENT'))
       .map((account) => ({
         id: account.id,
         name: account.name,
         warehouseId: account.warehouseId,
         provider: account.provider,
+        capabilities: this.manager.getProviderProfile(account.provider.code).capabilities,
+        deliveryModes: this.manager.getProviderProfile(account.provider.code).capabilities
+          .filter((capability) => capability === 'HOME_DELIVERY' || capability === 'STOP_DESK')
+          .map((capability) => capability === 'HOME_DELIVERY' ? 'HOME' : 'STOP_DESK'),
       }));
   }
 
@@ -279,6 +284,9 @@ export class ShipmentHandoffService {
       if (order.currency !== 'DZD') {
         throw new BadRequestException('Courier handoff currently requires DZD order currency');
       }
+      const deliveryMode = order.deliveryType === DeliveryType.OFFICE ? 'STOP_DESK' : 'HOME';
+      this.assertAdapterAllowed(account.provider.code);
+      this.assertDeliveryModeSupported(account.provider.code, deliveryMode);
 
       let shipment = await tx.shipment.findFirst({
         where: {
@@ -620,12 +628,20 @@ export class ShipmentHandoffService {
   private isAdapterAllowed(providerCode: string): boolean {
     return providerCode === 'MOCK'
       && this.config.get<string>('NODE_ENV') !== 'production'
-      && this.manager.isRegistered(providerCode);
+      && this.manager.isRegistered(providerCode)
+      && this.manager.supportsCapability(providerCode, 'CREATE_SHIPMENT');
   }
 
   private assertAdapterAllowed(providerCode: string) {
     if (!this.isAdapterAllowed(providerCode)) {
       throw new BadRequestException('Courier adapter is not verified for shipment handoff');
+    }
+  }
+
+  private assertDeliveryModeSupported(providerCode: string, deliveryMode: 'HOME' | 'STOP_DESK') {
+    const capability = deliveryMode === 'HOME' ? 'HOME_DELIVERY' : 'STOP_DESK';
+    if (!this.manager.supportsCapability(providerCode, capability)) {
+      throw new BadRequestException('OPERATION_NOT_SUPPORTED: Courier delivery mode is unsupported');
     }
   }
 }

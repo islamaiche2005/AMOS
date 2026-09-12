@@ -34,6 +34,11 @@ import { ShippingPricingRulesService } from "./pricing/shipping-pricing-rules.se
 import { ShippingPricingRulesController } from "./pricing/shipping-pricing-rules.controller";
 import { ShipmentOperationsController } from "./shipment-operations.controller";
 import { ShipmentHandoffService } from "./shipment-handoff.service";
+import {
+  CourierAccountsController,
+  CourierProvidersController,
+} from "./courier-accounts.controller";
+import { CourierAccountsService } from "./courier-accounts.service";
 
 @Module({
   imports: [
@@ -45,6 +50,8 @@ import { ShipmentHandoffService } from "./shipment-handoff.service";
   ],
   controllers: [
     ShipmentOperationsController,
+    CourierAccountsController,
+    CourierProvidersController,
     WebhookController,
     ShippingCompaniesController,
     ShippingRatesController,
@@ -83,6 +90,7 @@ import { ShipmentHandoffService } from "./shipment-handoff.service";
     ShippingManager,
     ShipmentsService,
     ShipmentHandoffService,
+    CourierAccountsService,
     WebhookService,
     RetryEngineService,
     RetryEngineProcessor,

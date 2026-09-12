@@ -172,6 +172,8 @@ export interface EligibleCourierAccount {
   name: string;
   warehouseId: string;
   provider: { id: string; code: string; name: string };
+  capabilities: string[];
+  deliveryModes: Array<'HOME' | 'STOP_DESK'>;
 }
 
 export interface ShipmentHandoffResult {

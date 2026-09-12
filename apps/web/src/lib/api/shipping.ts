@@ -1,5 +1,13 @@
 import { apiClient as defaultClient } from '../api-client';
-import { ShippingCompany, ShippingRate, ShipmentResponse } from '../../types/shipping';
+import {
+  CourierAccount,
+  CourierAccountInput,
+  CourierCredentialTestResult,
+  CourierProviderProfile,
+  ShippingCompany,
+  ShippingRate,
+  ShipmentResponse,
+} from '../../types/shipping';
 
 export const getShippingApi = (client = defaultClient) => ({
   // Companies
@@ -66,3 +74,65 @@ export const getShippingApi = (client = defaultClient) => ({
 });
 
 export const shippingApi = getShippingApi();
+
+const courierAccountsBase = (storeId: string) =>
+  `/stores/${encodeURIComponent(storeId)}/courier-accounts`;
+
+export const courierAccountsApi = {
+  providers: async (storeId: string) => {
+    const response = await defaultClient.get<CourierProviderProfile[]>(
+      `/stores/${encodeURIComponent(storeId)}/courier-providers`,
+    );
+    return response.data;
+  },
+  enableProvider: async (storeId: string, providerCode: string) => {
+    const response = await defaultClient.post<{
+      id: string;
+      storeId: string;
+      code: string;
+      providerName: string;
+      isActive: boolean;
+      isDefault: boolean;
+    }>(
+      `/stores/${encodeURIComponent(storeId)}/courier-providers/${encodeURIComponent(providerCode)}/enable`,
+    );
+    return response.data;
+  },
+  list: async (storeId: string) => {
+    const response = await defaultClient.get<CourierAccount[]>(courierAccountsBase(storeId));
+    return response.data;
+  },
+  detail: async (storeId: string, accountId: string) => {
+    const response = await defaultClient.get<CourierAccount>(
+      `${courierAccountsBase(storeId)}/${encodeURIComponent(accountId)}`,
+    );
+    return response.data;
+  },
+  create: async (storeId: string, input: CourierAccountInput) => {
+    const response = await defaultClient.post<CourierAccount>(courierAccountsBase(storeId), input);
+    return response.data;
+  },
+  update: async (
+    storeId: string,
+    accountId: string,
+    input: Partial<Omit<CourierAccountInput, 'providerCode'>>,
+  ) => {
+    const response = await defaultClient.patch<CourierAccount>(
+      `${courierAccountsBase(storeId)}/${encodeURIComponent(accountId)}`,
+      input,
+    );
+    return response.data;
+  },
+  disable: async (storeId: string, accountId: string) => {
+    const response = await defaultClient.post<CourierAccount>(
+      `${courierAccountsBase(storeId)}/${encodeURIComponent(accountId)}/disable`,
+    );
+    return response.data;
+  },
+  testCredentials: async (storeId: string, accountId: string) => {
+    const response = await defaultClient.post<CourierCredentialTestResult>(
+      `${courierAccountsBase(storeId)}/${encodeURIComponent(accountId)}/test-credentials`,
+    );
+    return response.data;
+  },
+};
