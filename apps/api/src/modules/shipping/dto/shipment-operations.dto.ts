@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ShipmentStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -11,6 +11,12 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+
+export class UpdateShipmentStatusDto {
+  @ApiProperty({ enum: ShipmentStatus })
+  @IsEnum(ShipmentStatus)
+  status!: ShipmentStatus;
+}
 
 export class ShipmentOperationsQueryDto {
   @ApiPropertyOptional({ minimum: 1, default: 1 })

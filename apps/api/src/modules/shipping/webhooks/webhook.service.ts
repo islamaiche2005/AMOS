@@ -12,7 +12,7 @@ import { sanitizeSensitiveData } from '../../../common/security/sensitive-data-s
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ShippingProviderContext } from '../interfaces/shipping-provider.interface';
 import { ShippingProviderRegistry } from '../shipping-provider.registry';
-import { ShipmentsService } from '../shipments.service';
+import { ShipmentHandoffService } from '../shipment-handoff.service';
 
 @Injectable()
 export class WebhookService {
@@ -21,7 +21,7 @@ export class WebhookService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: ShippingProviderRegistry,
-    private readonly shipmentsService: ShipmentsService,
+    private readonly handoffService: ShipmentHandoffService,
     private readonly encryptionService: EncryptionService,
   ) {}
 
@@ -42,11 +42,15 @@ export class WebhookService {
         enabled: true,
         provider: { code: providerCode },
       },
-      include: { provider: true },
+      include: { provider: true, warehouse: true },
     });
     if (!account) {
       throw new NotFoundException('Webhook provider account could not be resolved');
     }
+    if (!account.warehouseId || !account.warehouse?.storeId) {
+      throw new ForbiddenException('Webhook account has no authoritative Store scope');
+    }
+    const storeId = account.warehouse.storeId;
 
     const provider = this.registry.getProvider(providerCode);
     const externalCorrelation = payload.id || payload.webhook_id || payload.tracking_number ||
@@ -101,17 +105,28 @@ export class WebhookService {
       const shipment = await this.prisma.shipment.findFirst({
         where: {
           tenantId: account.tenantId,
+          courierAccountId: account.id,
+          providerId: account.providerId,
+          warehouseId: account.warehouseId,
+          order: {
+            tenantId: account.tenantId,
+            storeId,
+            deletedAt: null,
+          },
           packages: { some: { trackingNumber } },
         },
       });
       if (shipment) {
-        await this.shipmentsService.syncShipmentStatus(
-          account.tenantId,
-          'SYSTEM_WEBHOOK',
+        await this.handoffService.sync(
+          {
+            tenantId: account.tenantId,
+            storeId,
+            actorId: 'SYSTEM_WEBHOOK',
+          },
           shipment.id,
         );
       } else {
-        this.logger.warn(`Webhook received for an unknown tenant-scoped tracking number`);
+        this.logger.warn('Webhook received for an unknown account-scoped tracking number');
       }
     }
 

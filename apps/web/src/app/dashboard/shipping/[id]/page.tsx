@@ -8,24 +8,36 @@ import { SectionHeader } from '@/components/dashboard/SectionHeader';
 import { WilayaPricesTable } from '@/components/shipping/WilayaPricesTable';
 import { shippingApi } from '@/lib/api/shipping';
 import { ShippingCompany } from '@/types/shipping';
+import { useStoreContext } from '@/components/layout/StoreContext';
 
 export default function ShippingCompanyDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
   const companyId = id as string;
+  const { selectedStoreId, isLoading: isStoreLoading } = useStoreContext();
 
   const [company, setCompany] = useState<ShippingCompany | null>(null);
 
   useEffect(() => {
-    shippingApi.getCompany(companyId)
-      .then(setCompany)
+    setCompany(null);
+    if (!selectedStoreId) return;
+    let active = true;
+    shippingApi.getCompany(selectedStoreId, companyId)
+      .then((result) => { if (active) setCompany(result); })
       .catch((err) => {
         console.error(err);
-        router.push('/dashboard/shipping');
+        if (active) router.push('/dashboard/shipping');
       });
-  }, [companyId, router]);
+    return () => { active = false; };
+  }, [companyId, router, selectedStoreId]);
 
-  if (!company) {
+  if (!selectedStoreId && !isStoreLoading) {
+    return (
+      <PageContainer><ContentLayout><div>Select a Store to view this shipping company.</div></ContentLayout></PageContainer>
+    );
+  }
+
+  if (!company || isStoreLoading) {
     return (
       <PageContainer>
         <ContentLayout>

@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ShippingManager } from './shipping.manager';
 import { ShippingProviderRegistry } from './shipping-provider.registry';
-import { ProviderConfigurationResolver } from './provider-configuration.resolver';
 import { MockShippingProvider } from './providers/mock-shipping.provider';
 import { EcotrackProvider } from './providers/ecotrack.provider';
 import { YalidineProvider } from './providers/yalidine.provider';
@@ -13,7 +12,6 @@ import { EmsProvider } from './providers/ems.provider';
 import { SHIPPING_PROVIDERS } from './shipping-provider.registry';
 import { ConfigService } from '@nestjs/config';
 import { BadRequestException } from '@nestjs/common';
-import { ProviderStatus } from './interfaces/shipping-provider.interface';
 
 describe('ShippingManager', () => {
   let manager: ShippingManager;
@@ -32,7 +30,6 @@ describe('ShippingManager', () => {
         MaystroProvider,
         DhdProvider,
         EmsProvider,
-        ProviderConfigurationResolver,
         {
           provide: SHIPPING_PROVIDERS,
           useFactory: (...providers: any[]) => providers,
@@ -99,16 +96,15 @@ describe('ShippingManager', () => {
     expect(result.trackingNumber).toMatch(/^MOCK-TRACK-/);
   });
 
-  it('should throw BadRequestException if tracking is unsupported', async () => {
-    // Override capability temporarily for testing
-    const mockProvider = registry.getProvider('MOCK') as any;
-    const originalTracking = mockProvider.capabilities.tracking;
-    mockProvider.capabilities.tracking = false;
-
-    await expect(manager.trackShipment('tenant-1', 'MOCK', 'TRK-123')).rejects.toThrow(BadRequestException);
-
-    // Restore
-    mockProvider.capabilities.tracking = originalTracking;
+  it.each([
+    () => manager.createShipment('tenant-1', undefined, {} as any),
+    () => manager.trackShipment('tenant-1', 'MOCK', 'TRK-123'),
+    () => manager.syncShipment('tenant-1', 'MOCK', 'TRK-123'),
+    () => manager.cancelShipment('tenant-1', 'MOCK', 'TRK-123'),
+    () => manager.getProviderHealth('tenant-1', 'MOCK'),
+  ])('fences legacy calls that omit exact courier-account context', async (operation) => {
+    await expect(operation()).rejects.toThrow(BadRequestException);
+    await expect(operation()).rejects.toThrow('Explicit Store, Warehouse, CourierAccount');
   });
 
   it('fails closed when adapter configuration validation rejects', async () => {
@@ -123,9 +119,4 @@ describe('ShippingManager', () => {
     validation.mockRestore();
   });
 
-  it('should successfully get provider health', async () => {
-    const health = await manager.getProviderHealth('tenant-1', 'MOCK');
-    expect(health.status).toBe(ProviderStatus.HEALTHY);
-    expect(health.version).toBe('1.0.0');
-  });
 });

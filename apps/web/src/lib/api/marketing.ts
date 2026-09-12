@@ -47,32 +47,39 @@ export interface MarketingAnalyticsData {
 
 export interface MarketingPixel {
   id: string;
+  storeId: string;
   pixelId: string;
-  name?: string;
-  platform?: string;
-  enabled: boolean;
+  name: string;
+  provider: 'meta' | 'tiktok' | 'snapchat' | 'google';
+  isActive: boolean;
+  settings?: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
 }
 
 // Client-side API functions (for use in 'use client' components)
 export const marketingApi = {
-  getPixels: async () => {
-    const res = await apiClient.get('/marketing/pixels');
+  getAnalytics: async (storeId: string, params?: Record<string, string>) => {
+    const res = await apiClient.get(`/stores/${storeId}/marketing/analytics`, { params });
+    return res.data as MarketingAnalyticsData;
+  },
+
+  getPixels: async (storeId: string) => {
+    const res = await apiClient.get(`/stores/${storeId}/marketing/pixels`);
     return res.data as MarketingPixel[];
   },
 
-  createPixel: async (data: Partial<MarketingPixel>) => {
-    const res = await apiClient.post('/marketing/pixels', data);
+  createPixel: async (storeId: string, data: Partial<MarketingPixel>) => {
+    const res = await apiClient.post(`/stores/${storeId}/marketing/pixels`, data);
     return res.data as MarketingPixel;
   },
 
-  updatePixel: async (id: string, data: Partial<MarketingPixel>) => {
-    const res = await apiClient.patch(`/marketing/pixels/${id}`, data);
+  updatePixel: async (storeId: string, id: string, data: Partial<MarketingPixel>) => {
+    const res = await apiClient.patch(`/stores/${storeId}/marketing/pixels/${id}`, data);
     return res.data as MarketingPixel;
   },
 
-  deletePixel: async (id: string) => {
-    await apiClient.delete(`/marketing/pixels/${id}`);
-  }
+  deletePixel: async (storeId: string, id: string) => {
+    await apiClient.delete(`/stores/${storeId}/marketing/pixels/${id}`);
+  },
 };

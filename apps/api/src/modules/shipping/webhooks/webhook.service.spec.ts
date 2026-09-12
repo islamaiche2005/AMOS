@@ -6,6 +6,8 @@ describe('Shipping WebhookService security', () => {
     const account = {
       id: 'account-1', tenantId: 'tenant-1', providerId: 'provider-db-1', enabled: true,
       apiCredentials: 'v1:encrypted-courier-credentials', provider: { id: 'provider-db-1', code: 'MAYSTRO' },
+      warehouseId: 'warehouse-1',
+      warehouse: { id: 'warehouse-1', tenantId: 'tenant-1', storeId: 'store-1' },
     };
     const prisma: any = {
       courierAccount: { findFirst: jest.fn().mockResolvedValue(account) },
@@ -14,9 +16,9 @@ describe('Shipping WebhookService security', () => {
     };
     const provider: any = { verifyWebhookSignature: jest.fn().mockResolvedValue(validSignature) };
     const registry: any = { getProvider: jest.fn().mockReturnValue(provider) };
-    const shipments: any = { syncShipmentStatus: jest.fn().mockResolvedValue(undefined) };
+    const handoff: any = { sync: jest.fn().mockResolvedValue(undefined) };
     const encryption: any = { decrypt: jest.fn(() => JSON.stringify({ apiKey: 'key' })) };
-    return { service: new WebhookService(prisma, registry, shipments, encryption), prisma, provider, shipments, encryption };
+    return { service: new WebhookService(prisma, registry, handoff, encryption), prisma, provider, handoff, encryption };
   }
 
   it('fails closed when the exact account or signature cannot be resolved', async () => {
@@ -75,10 +77,23 @@ describe('Shipping WebhookService security', () => {
     expect(h.prisma.webhookDeliveryLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ signature: null, processed: false }) }));
   });
 
-  it('resolves an exact account and tenant-scopes shipment lookup', async () => {
+  it('resolves exact account, warehouse, Store, provider, and shipment scope', async () => {
     const h = harness(true);
     await expect(h.service.processWebhook('MAYSTRO', 'account-1', { id: 'event-1', tracking_number: 'TRACK-1' }, 'valid')).resolves.toEqual({ processed: true, idempotent: false });
     expect(h.prisma.courierAccount.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: 'account-1', provider: { code: 'MAYSTRO' } }) }));
-    expect(h.prisma.shipment.findFirst).toHaveBeenCalledWith({ where: { tenantId: 'tenant-1', packages: { some: { trackingNumber: 'TRACK-1' } } } });
+    expect(h.prisma.shipment.findFirst).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant-1',
+        courierAccountId: 'account-1',
+        providerId: 'provider-db-1',
+        warehouseId: 'warehouse-1',
+        order: { tenantId: 'tenant-1', storeId: 'store-1', deletedAt: null },
+        packages: { some: { trackingNumber: 'TRACK-1' } },
+      },
+    });
+    expect(h.handoff.sync).toHaveBeenCalledWith(
+      { tenantId: 'tenant-1', storeId: 'store-1', actorId: 'SYSTEM_WEBHOOK' },
+      'shipment-1',
+    );
   });
 });

@@ -3,16 +3,18 @@ import { AuthGuard } from '../../../common/guards/auth.guard';
 import { TenantGuard } from '../../../common/guards/tenant.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { PermissionGuard } from '../../../common/guards/permission.guard';
+import { Permissions } from '@amos/shared';
 
 @Controller('analytics/executive')
-@UseGuards(AuthGuard, TenantGuard)
+@UseGuards(AuthGuard, TenantGuard, PermissionGuard)
 export class ExecutiveDashboardController {
   private readonly logger = new Logger(ExecutiveDashboardController.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('today')
-  @RequirePermissions('ANALYTICS_READ')
+  @RequirePermissions(Permissions.ANALYTICS_READ)
   async getTodayMetrics(@Request() req: any) {
     const tenantId = req.user.tenantId;
     

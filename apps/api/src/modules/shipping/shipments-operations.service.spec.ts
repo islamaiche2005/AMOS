@@ -7,6 +7,7 @@ describe('ShipmentsService operations list', () => {
 
   beforeEach(() => {
     prisma = {
+      store: { findFirst: jest.fn().mockResolvedValue({ id: 'store-b' }) },
       shipment: {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
@@ -14,7 +15,6 @@ describe('ShipmentsService operations list', () => {
     };
     service = new ShipmentsService(
       prisma,
-      {} as any,
       { logAction: jest.fn() } as any,
       { emit: jest.fn() } as any,
       { transitionShipment: jest.fn() } as any,

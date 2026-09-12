@@ -5,6 +5,7 @@ import {
   Body,
   Param,
   ParseUUIDPipe,
+  Patch,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -17,7 +18,10 @@ import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { CurrentTenant } from '../../common/decorators/tenant.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { ShipmentOperationsQueryDto } from './dto/shipment-operations.dto';
+import {
+  ShipmentOperationsQueryDto,
+  UpdateShipmentStatusDto,
+} from './dto/shipment-operations.dto';
 import {
   EligibleCourierAccountsQueryDto,
   ShipmentHandoffDto,
@@ -46,6 +50,17 @@ export class ShipmentOperationsController {
     return this.shipmentsService.listForStore(tenantId, storeId, query);
   }
 
+  @Get('order/:orderId')
+  @RequirePermissions(Permissions.SHIPMENTS_READ)
+  @ApiOperation({ summary: 'Get the latest shipment for an order in this Store' })
+  getForOrder(
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    return this.shipmentsService.getShipmentForOrderInStore(tenantId, storeId, orderId);
+  }
+
   @Get('courier-accounts')
   @RequirePermissions(Permissions.SHIPMENTS_CREATE)
   @ApiOperation({ summary: 'List exact warehouse-scoped eligible courier accounts' })
@@ -70,6 +85,25 @@ export class ShipmentOperationsController {
       { tenantId, storeId, actorId },
       dto.orderId,
       dto.courierAccountId,
+    );
+  }
+
+  @Patch(':shipmentId/status')
+  @RequirePermissions(Permissions.SHIPMENTS_UPDATE)
+  @ApiOperation({ summary: 'Apply a canonical manual status in this Store' })
+  updateStatus(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser('userId') actorId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('shipmentId', new ParseUUIDPipe()) shipmentId: string,
+    @Body() dto: UpdateShipmentStatusDto,
+  ) {
+    return this.shipmentsService.updateShipmentStatusInStore(
+      tenantId,
+      storeId,
+      actorId,
+      shipmentId,
+      dto.status,
     );
   }
 

@@ -7,7 +7,7 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { PermissionGuard } from '../../common/guards/permission.guard';
 import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { ShipmentOperationsQueryDto } from './dto/shipment-operations.dto';
+import { ShipmentOperationsQueryDto, UpdateShipmentStatusDto } from './dto/shipment-operations.dto';
 import { ShipmentHandoffDto } from './dto/shipment-handoff.dto';
 import { ShipmentOperationsController } from './shipment-operations.controller';
 
@@ -29,6 +29,14 @@ describe('ShipmentOperationsController', () => {
     expect(Reflect.getMetadata(
       PERMISSIONS_KEY,
       ShipmentOperationsController.prototype.sync,
+    )).toEqual([Permissions.SHIPMENTS_UPDATE]);
+    expect(Reflect.getMetadata(
+      PERMISSIONS_KEY,
+      ShipmentOperationsController.prototype.getForOrder,
+    )).toEqual([Permissions.SHIPMENTS_READ]);
+    expect(Reflect.getMetadata(
+      PERMISSIONS_KEY,
+      ShipmentOperationsController.prototype.updateStatus,
     )).toEqual([Permissions.SHIPMENTS_UPDATE]);
     expect(Reflect.getMetadata(GUARDS_METADATA, ShipmentOperationsController)).toEqual(
       expect.arrayContaining([
@@ -108,6 +116,33 @@ describe('ShipmentOperationsController', () => {
 
     expect(errors.map((error) => error.property)).toEqual(
       expect.arrayContaining(['limit', 'status']),
+    );
+  });
+
+  it('accepts only a canonical manual shipment state', async () => {
+    expect(await validate(plainToInstance(UpdateShipmentStatusDto, {
+      status: 'IN_TRANSIT',
+    }))).toHaveLength(0);
+    expect((await validate(plainToInstance(UpdateShipmentStatusDto, {
+      status: 'PROVIDER_PRIVATE_STATE',
+    }))).map((error) => error.property)).toContain('status');
+  });
+
+  it('delegates order reads and manual status with the exact Store scope', async () => {
+    const shipments = {
+      getShipmentForOrderInStore: jest.fn().mockResolvedValue(null),
+      updateShipmentStatusInStore: jest.fn().mockResolvedValue({ id: 'shipment-1' }),
+    };
+    const controller = new ShipmentOperationsController(shipments as any, {} as any);
+    await controller.getForOrder('tenant-1', 'store-1', 'order-1');
+    await controller.updateStatus(
+      'tenant-1', 'actor-1', 'store-1', 'shipment-1', { status: 'IN_TRANSIT' as any },
+    );
+    expect(shipments.getShipmentForOrderInStore).toHaveBeenCalledWith(
+      'tenant-1', 'store-1', 'order-1',
+    );
+    expect(shipments.updateShipmentStatusInStore).toHaveBeenCalledWith(
+      'tenant-1', 'store-1', 'actor-1', 'shipment-1', 'IN_TRANSIT',
     );
   });
 });

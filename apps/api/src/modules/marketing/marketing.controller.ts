@@ -1,12 +1,27 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { Permissions } from '@amos/shared';
 import { MarketingService } from './marketing.service';
 import { CreatePixelDto, UpdatePixelDto, GetMarketingAnalyticsDto } from './dto/marketing.dto';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
+import { PermissionGuard } from '../../common/guards/permission.guard';
+import { StoreAccessGuard } from '../../common/guards/store-access.guard';
+import { CurrentTenant } from '../../common/decorators/tenant.decorator';
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 
-@Controller('marketing')
-@UseGuards(AuthGuard, TenantGuard)
+@Controller('stores/:storeId/marketing')
+@UseGuards(AuthGuard, TenantGuard, PermissionGuard, StoreAccessGuard)
 export class MarketingController {
   constructor(private readonly marketingService: MarketingService) {}
 
@@ -15,12 +30,12 @@ export class MarketingController {
   // ============================================
 
   @Get('analytics')
+  @RequirePermissions(Permissions.ANALYTICS_READ)
   async getAnalytics(
-    @CurrentUser() user: any,
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Query() dto: GetMarketingAnalyticsDto,
-    @Query('storeId') storeId?: string,
   ) {
-    const tenantId = user.tenantId;
     return this.marketingService.getAnalytics(tenantId, storeId, dto);
   }
 
@@ -29,44 +44,52 @@ export class MarketingController {
   // ============================================
 
   @Get('pixels')
-  async getPixels(@CurrentUser() user: any, @Query('storeId') storeId?: string) {
-    const tenantId = user.tenantId;
+  @RequirePermissions(Permissions.SETTINGS_READ)
+  async getPixels(
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+  ) {
     return this.marketingService.getPixels(tenantId, storeId);
   }
 
   @Get('pixels/:id')
-  async getPixel(@CurrentUser() user: any, @Param('id') id: string) {
-    const tenantId = user.tenantId;
-    return this.marketingService.getPixelById(tenantId, id);
+  @RequirePermissions(Permissions.SETTINGS_READ)
+  async getPixel(
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.marketingService.getPixelById(tenantId, storeId, id);
   }
 
   @Post('pixels')
+  @RequirePermissions(Permissions.SETTINGS_MANAGE)
   async createPixel(
-    @CurrentUser() user: any,
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Body() dto: CreatePixelDto,
-    @Query('storeId') storeId?: string,
   ) {
-    const tenantId = user.tenantId;
     return this.marketingService.createPixel(tenantId, storeId, dto);
   }
 
   @Patch('pixels/:id')
+  @RequirePermissions(Permissions.SETTINGS_MANAGE)
   async updatePixel(
-    @CurrentUser() user: any,
-    @Param('id') id: string,
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdatePixelDto,
   ) {
-    const tenantId = user.tenantId;
-    return this.marketingService.updatePixel(tenantId, id, dto);
+    return this.marketingService.updatePixel(tenantId, storeId, id, dto);
   }
 
   @Delete('pixels/:id')
+  @RequirePermissions(Permissions.SETTINGS_MANAGE)
   async deletePixel(
-    @CurrentUser() user: any,
-    @Param('id') id: string,
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    const tenantId = user.tenantId;
-    return this.marketingService.deletePixel(tenantId, id);
+    return this.marketingService.deletePixel(tenantId, storeId, id);
   }
 }
-

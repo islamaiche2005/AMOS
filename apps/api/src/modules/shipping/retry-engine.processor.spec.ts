@@ -13,16 +13,10 @@ describe('RetryEngineProcessor canonical shipment boundary', () => {
         update: jest.fn().mockResolvedValue({}),
       },
     };
-    const shippingManager: any = {
-      createShipment: jest.fn(),
-    };
-    const transitions: any = { transitionShipment: jest.fn().mockResolvedValue({}) };
-    const processor = new RetryEngineProcessor(prisma, shippingManager, transitions);
+    const processor = new RetryEngineProcessor(prisma);
 
     await expect(processor.process({ data: { retryRecordId: 'retry-1' }, opts: {} } as any))
-      .rejects.toThrow('ShipmentSyncJob');
-    expect(shippingManager.createShipment).not.toHaveBeenCalled();
-    expect(transitions.transitionShipment).not.toHaveBeenCalled();
+      .rejects.toThrow('scoped courier-account shipment path');
   });
 
   it('persists a bounded safe error for fenced legacy retry records', async () => {
@@ -37,12 +31,25 @@ describe('RetryEngineProcessor canonical shipment boundary', () => {
         update: jest.fn().mockResolvedValue({}),
       },
     };
-    const shippingManager: any = { createShipment: jest.fn() };
-    const processor = new RetryEngineProcessor(prisma, shippingManager, { transitionShipment: jest.fn() } as any);
+    const processor = new RetryEngineProcessor(prisma);
     await expect(processor.process({ data: { retryRecordId: 'retry-1' }, opts: { attempts: 5 } } as any)).rejects.toThrow();
     const lastError = prisma.retryQueue.update.mock.calls.at(-1)[0].data.lastError;
-    expect(lastError).toContain('ShipmentSyncJob');
+    expect(lastError).toContain('scoped courier-account shipment path');
     expect(lastError.length).toBeLessThanOrEqual(255);
-    expect(shippingManager.createShipment).not.toHaveBeenCalled();
+  });
+
+  it('also fences the legacy SYNC_SHIPMENT retry action', async () => {
+    const prisma: any = {
+      retryQueue: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'retry-2', action: 'SYNC_SHIPMENT', status: 'PENDING', retryCount: 0,
+          payload: { tenantId: 'tenant-1', providerId: 'MOCK', trackingNumber: 'TRACK-1' },
+        }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const processor = new RetryEngineProcessor(prisma);
+    await expect(processor.process({ data: { retryRecordId: 'retry-2' }, opts: {} } as any))
+      .rejects.toThrow('Legacy SYNC_SHIPMENT retry is disabled');
   });
 });

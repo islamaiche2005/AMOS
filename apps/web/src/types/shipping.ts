@@ -2,17 +2,23 @@ export interface ShippingCompany {
   id: string;
   storeId: string;
   shippingProviderId: string;
+  code: string;
+  providerName: string;
+  logoUrl?: string | null;
   displayName: string;
   isActive: boolean;
-  settings?: any;
+  isDefault: boolean;
+  settings?: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ShippingRate {
   id: string;
+  storeId: string;
   storeShippingProviderId: string;
   wilayaId: string;
+  wilaya?: { id: string; code: number; nameAr: string; nameFr: string; nameEn: string };
   homeDeliveryPrice: number;
   officeDeliveryPrice: number;
   homeDeliveryEnabled: boolean;

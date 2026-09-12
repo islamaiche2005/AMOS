@@ -8,11 +8,12 @@ export class StoreAccessGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const { user, params } = request;
+    const { user, params, query } = request;
 
-    const storeId = params.storeId as string;
+    const candidate = params.storeId ?? query?.storeId;
+    const storeId = typeof candidate === 'string' ? candidate : undefined;
     if (!storeId) {
-      return true; // No storeId param in route, bypass check
+      return true; // No explicit Store scope on this route.
     }
 
     if (!user) return false;

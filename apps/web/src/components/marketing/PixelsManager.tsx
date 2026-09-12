@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { marketingApi, MarketingPixel } from '@/lib/api/marketing';
 import { Plus, Trash2, Edit2 } from 'lucide-react';
+import { useStoreContext } from '@/components/layout/StoreContext';
 
 export function PixelsManager() {
+  const { selectedStoreId, isLoading: isStoreLoading } = useStoreContext();
   const [pixels, setPixels] = useState<MarketingPixel[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   
@@ -14,14 +16,14 @@ export function PixelsManager() {
   const [formData, setFormData] = useState({
     name: '',
     pixelId: '',
-    platform: 'meta',
-    enabled: true
+    provider: 'meta' as MarketingPixel['provider'],
+    isActive: true,
   });
 
-  const loadPixels = async () => {
+  const loadPixels = async (storeId: string) => {
     setIsLoading(true);
     try {
-      const data = await marketingApi.getPixels();
+      const data = await marketingApi.getPixels(storeId);
       setPixels(data || []);
     } catch (e) {
       console.error('Failed to load pixels', e);
@@ -31,20 +33,26 @@ export function PixelsManager() {
   };
 
   useEffect(() => {
-    loadPixels();
-  }, []);
+    setPixels([]);
+    setIsEditing(false);
+    setEditingId(null);
+    setFormData({ name: '', pixelId: '', provider: 'meta', isActive: true });
+    if (selectedStoreId) void loadPixels(selectedStoreId);
+    else setIsLoading(false);
+  }, [selectedStoreId]);
 
   const handleSave = async () => {
+    if (!selectedStoreId) return;
     try {
       if (isEditing && editingId) {
-        await marketingApi.updatePixel(editingId, formData);
+        await marketingApi.updatePixel(selectedStoreId, editingId, formData);
       } else {
-        await marketingApi.createPixel(formData);
+        await marketingApi.createPixel(selectedStoreId, formData);
       }
       setIsEditing(false);
       setEditingId(null);
-      setFormData({ name: '', pixelId: '', platform: 'meta', enabled: true });
-      loadPixels();
+      setFormData({ name: '', pixelId: '', provider: 'meta', isActive: true });
+      void loadPixels(selectedStoreId);
     } catch (e) {
       console.error('Failed to save pixel', e);
     }
@@ -54,18 +62,19 @@ export function PixelsManager() {
     setFormData({
       name: pixel.name || '',
       pixelId: pixel.pixelId,
-      platform: pixel.platform || 'meta',
-      enabled: pixel.enabled
+      provider: pixel.provider,
+      isActive: pixel.isActive,
     });
     setEditingId(pixel.id);
     setIsEditing(true);
   };
 
   const handleDelete = async (id: string) => {
+    if (!selectedStoreId) return;
     if (confirm('Are you sure you want to delete this pixel?')) {
       try {
-        await marketingApi.deletePixel(id);
-        loadPixels();
+        await marketingApi.deletePixel(selectedStoreId, id);
+        void loadPixels(selectedStoreId);
       } catch (e) {
         console.error('Failed to delete pixel', e);
       }
@@ -73,9 +82,10 @@ export function PixelsManager() {
   };
 
   const handleToggle = async (pixel: MarketingPixel) => {
+    if (!selectedStoreId) return;
     try {
-      await marketingApi.updatePixel(pixel.id, { enabled: !pixel.enabled });
-      loadPixels();
+      await marketingApi.updatePixel(selectedStoreId, pixel.id, { isActive: !pixel.isActive });
+      void loadPixels(selectedStoreId);
     } catch (e) {
       console.error('Failed to toggle pixel', e);
     }
@@ -103,8 +113,8 @@ export function PixelsManager() {
               <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Platform</label>
               <select 
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                value={formData.platform} 
-                onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
+                value={formData.provider}
+                onChange={(e) => setFormData({ ...formData, provider: e.target.value as MarketingPixel['provider'] })}
               >
                 <option value="meta">Meta (Facebook)</option>
                 <option value="tiktok">TikTok</option>
@@ -125,8 +135,8 @@ export function PixelsManager() {
               <input 
                 type="checkbox"
                 className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                checked={formData.enabled}
-                onChange={(e) => setFormData({ ...formData, enabled: e.target.checked })}
+                checked={formData.isActive}
+                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
               />
               <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Enabled</label>
             </div>
@@ -138,14 +148,14 @@ export function PixelsManager() {
                 onClick={() => {
                 setIsEditing(false);
                 setEditingId(null);
-                setFormData({ name: '', pixelId: '', platform: 'meta', enabled: true });
+                setFormData({ name: '', pixelId: '', provider: 'meta', isActive: true });
               }}>
                 Cancel
               </button>
             )}
             <button 
               className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
-              onClick={handleSave} disabled={!formData.pixelId}>
+              onClick={handleSave} disabled={!selectedStoreId || !formData.pixelId || isStoreLoading}>
               {isEditing ? 'Update Pixel' : 'Save Pixel'}
             </button>
           </div>
@@ -157,7 +167,11 @@ export function PixelsManager() {
           <h3 className="font-semibold leading-none tracking-tight">Configured Pixels</h3>
         </div>
         <div className="p-6 pt-0">
-          {isLoading ? (
+          {!selectedStoreId && !isStoreLoading ? (
+            <div className="text-center py-8 text-muted-foreground border rounded-md bg-slate-50">
+              Select a Store to manage its pixels.
+            </div>
+          ) : isLoading || isStoreLoading ? (
             <div className="text-center py-4">Loading...</div>
           ) : pixels.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground border rounded-md bg-slate-50">
@@ -179,13 +193,13 @@ export function PixelsManager() {
                   {pixels.map(pixel => (
                     <tr key={pixel.id} className="hover:bg-slate-50/50">
                       <td className="px-4 py-3 font-medium">{pixel.name || 'Unnamed Pixel'}</td>
-                      <td className="px-4 py-3 capitalize">{pixel.platform}</td>
+                      <td className="px-4 py-3 capitalize">{pixel.provider}</td>
                       <td className="px-4 py-3 font-mono text-sm">{pixel.pixelId}</td>
                       <td className="px-4 py-3">
                         <input 
                           type="checkbox"
                           className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                          checked={pixel.enabled} 
+                          checked={pixel.isActive}
                           onChange={() => handleToggle(pixel)}
                         />
                       </td>

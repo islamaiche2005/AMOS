@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
@@ -8,24 +8,25 @@ import { RequirePermissions } from '../../common/decorators/permissions.decorato
 import { Permissions } from '@amos/shared';
 import { ShippingRatesService, CreateRateDto, UpdateRateDto } from './shipping-rates.service';
 import { PermissionGuard } from '../../common/guards/permission.guard';
+import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 
 @ApiTags('Shipping Rates')
 @ApiBearerAuth()
-@UseGuards(AuthGuard, TenantGuard, PermissionGuard)
-@Controller({ version: '1', path: 'shipping-companies/:companyId/rates' })
+@UseGuards(AuthGuard, TenantGuard, PermissionGuard, StoreAccessGuard)
+@Controller({ version: '1', path: 'stores/:storeId/shipping-companies/:companyId/rates' })
 export class ShippingRatesController {
   constructor(private readonly ratesService: ShippingRatesService) {}
 
   @Get()
   @RequirePermissions(Permissions.SHIPPING_READ)
-  list(@CurrentTenant() tenantId: string, @Param('companyId') companyId: string) {
-    return this.ratesService.listRates(tenantId, companyId);
+  list(@CurrentTenant() tenantId: string, @Param('storeId', new ParseUUIDPipe()) storeId: string, @Param('companyId', new ParseUUIDPipe()) companyId: string) {
+    return this.ratesService.listRates(tenantId, storeId, companyId);
   }
 
   @Get(':id')
   @RequirePermissions(Permissions.SHIPPING_READ)
-  get(@CurrentTenant() tenantId: string, @Param('companyId') companyId: string, @Param('id') id: string) {
-    return this.ratesService.getRate(tenantId, companyId, id);
+  get(@CurrentTenant() tenantId: string, @Param('storeId', new ParseUUIDPipe()) storeId: string, @Param('companyId', new ParseUUIDPipe()) companyId: string, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.ratesService.getRate(tenantId, storeId, companyId, id);
   }
 
   @Post()
@@ -33,10 +34,11 @@ export class ShippingRatesController {
   create(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('companyId') companyId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() dto: CreateRateDto
   ) {
-    return this.ratesService.createRate(tenantId, userId, companyId, dto);
+    return this.ratesService.createRate(tenantId, storeId, userId, companyId, dto);
   }
 
   @Patch(':id')
@@ -44,11 +46,12 @@ export class ShippingRatesController {
   update(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('companyId') companyId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('companyId', new ParseUUIDPipe()) companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateRateDto
   ) {
-    return this.ratesService.updateRate(tenantId, userId, companyId, id, dto);
+    return this.ratesService.updateRate(tenantId, storeId, userId, companyId, id, dto);
   }
 
   @Delete(':id')
@@ -56,9 +59,10 @@ export class ShippingRatesController {
   delete(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('companyId') companyId: string,
-    @Param('id') id: string
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('companyId', new ParseUUIDPipe()) companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string
   ) {
-    return this.ratesService.deleteRate(tenantId, userId, companyId, id);
+    return this.ratesService.deleteRate(tenantId, storeId, userId, companyId, id);
   }
 }

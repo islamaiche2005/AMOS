@@ -1,13 +1,25 @@
-import { IsString, IsOptional, IsBoolean, IsObject, IsEnum, IsDateString } from 'class-validator';
+import {
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class CreatePixelDto {
   @IsString()
+  @IsIn(['meta', 'tiktok', 'snapchat', 'google'])
   provider!: string;
 
   @IsString()
+  @MaxLength(255)
   pixelId!: string;
 
   @IsString()
+  @MaxLength(100)
   name!: string;
 
   @IsOptional()
@@ -16,20 +28,23 @@ export class CreatePixelDto {
 
   @IsOptional()
   @IsObject()
-  settings?: any;
+  settings?: Record<string, unknown>;
 }
 
 export class UpdatePixelDto {
   @IsOptional()
   @IsString()
+  @IsIn(['meta', 'tiktok', 'snapchat', 'google'])
   provider?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   pixelId?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   name?: string;
 
   @IsOptional()
@@ -38,7 +53,7 @@ export class UpdatePixelDto {
 
   @IsOptional()
   @IsObject()
-  settings?: any;
+  settings?: Record<string, unknown>;
 }
 
 export enum AnalyticsRange {

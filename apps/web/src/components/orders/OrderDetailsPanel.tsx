@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { ALLOWED_UI_STATUSES, ORDER_STATUS_MAP } from '../../lib/orderStatusMapper';
 import { shippingApi } from '../../lib/api/shipping';
 import { ShipmentResponse, SHIPMENT_STATUSES } from '../../types/shipping';
+import Link from 'next/link';
 
 interface OrderDetailsPanelProps {
   order: OrderResponseDto;
@@ -34,40 +35,27 @@ export function OrderDetailsPanel({ order }: OrderDetailsPanelProps) {
   const [shipment, setShipment] = useState<ShipmentResponse | null>(null);
   const [loadingShipment, setLoadingShipment] = useState(true);
 
-  const fetchShipment = async () => {
+  const fetchShipment = React.useCallback(async () => {
     try {
       setLoadingShipment(true);
-      const data = await shippingApi.getShipmentForOrder(order.id);
+      const data = await shippingApi.getShipmentForOrder(order.storeId, order.id);
       setShipment(data);
     } catch (err) {
       console.error('Failed to fetch shipment', err);
     } finally {
       setLoadingShipment(false);
     }
-  };
+  }, [order.id, order.storeId]);
 
   React.useEffect(() => {
     fetchShipment();
-  }, [order.id]);
-
-  const handleCreateShipment = async () => {
-    try {
-      setIsUpdating(true);
-      await shippingApi.createShipment(order.id, 'YALIDINE'); // Default to first for MVP or read from order
-      await fetchShipment();
-    } catch (err) {
-      console.error(err);
-      alert('Failed to create shipment');
-    } finally {
-      setIsUpdating(false);
-    }
-  };
+  }, [fetchShipment]);
 
   const handleShipmentStatusChange = async (newStatus: string) => {
     if (!shipment) return;
     try {
       setIsUpdating(true);
-      await shippingApi.updateShipmentStatus(shipment.id, newStatus);
+      await shippingApi.updateShipmentStatus(order.storeId, shipment.id, newStatus);
       await fetchShipment();
     } catch (err) {
       console.error(err);
@@ -255,13 +243,12 @@ export function OrderDetailsPanel({ order }: OrderDetailsPanelProps) {
             ) : (
               <div className="text-sm">
                 <p className="text-surface-500 mb-3">لا توجد شحنة لهذا الطلب.</p>
-                <button
-                  onClick={handleCreateShipment}
-                  disabled={isUpdating}
-                  className="w-full bg-brand-600 text-white px-3 py-2 rounded-md font-medium hover:bg-brand-700 transition"
+                <Link
+                  href="/dashboard/fulfillment"
+                  className="block w-full bg-brand-600 text-white px-3 py-2 rounded-md font-medium hover:bg-brand-700 transition text-center"
                 >
-                  إنشاء شحنة
-                </button>
+                  تجهيز الطلب واختيار حساب الشحن
+                </Link>
               </div>
             )}
           </div>

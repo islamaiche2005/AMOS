@@ -2,8 +2,6 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ShippingManager } from './shipping.manager';
-import { OperationalStateTransitionsService } from '../operational-states/operational-state-transitions.service';
 import { safePersistedErrorMessage } from '../../common/security/safe-persisted-error';
 
 @Processor('shipping-retries')
@@ -12,8 +10,6 @@ export class RetryEngineProcessor extends WorkerHost {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly shippingManager: ShippingManager,
-    private readonly transitions: OperationalStateTransitionsService,
   ) {
     super();
   }
@@ -37,21 +33,13 @@ export class RetryEngineProcessor extends WorkerHost {
     try {
       this.logger.log(`Attempting retry ${retryRecord.retryCount + 1} for ${retryRecord.action}`);
 
-      if (retryRecord.action === 'CREATE_SHIPMENT') {
+      if (
+        retryRecord.action === 'CREATE_SHIPMENT' ||
+        retryRecord.action === 'SYNC_SHIPMENT'
+      ) {
         throw new Error(
-          'Legacy CREATE_SHIPMENT retry is disabled; use the scoped ShipmentSyncJob handoff path',
+          `Legacy ${retryRecord.action} retry is disabled; use the scoped courier-account shipment path`,
         );
-      } else if (retryRecord.action === 'SYNC_SHIPMENT') {
-        const payload = retryRecord.payload as any;
-        await this.shippingManager.syncShipment(payload.tenantId, payload.providerId, payload.trackingNumber);
-        
-        await this.prisma.retryQueue.update({
-          where: { id: retryRecord.id },
-          data: {
-            status: 'COMPLETED',
-            retryCount: retryRecord.retryCount + 1,
-          }
-        });
       }
     } catch (error: any) {
       this.logger.error(`Retry failed for ${retryRecord.action}: ${safePersistedErrorMessage(error)}`);

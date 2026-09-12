@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
@@ -8,24 +8,32 @@ import { RequirePermissions } from '../../common/decorators/permissions.decorato
 import { Permissions } from '@amos/shared';
 import { ShippingCompaniesService, CreateCompanyDto, UpdateCompanyDto } from './shipping-companies.service';
 import { PermissionGuard } from '../../common/guards/permission.guard';
+import { StoreAccessGuard } from '../../common/guards/store-access.guard';
 
 @ApiTags('Shipping Companies')
 @ApiBearerAuth()
-@UseGuards(AuthGuard, TenantGuard, PermissionGuard)
-@Controller({ version: '1', path: 'shipping-companies' })
+@UseGuards(AuthGuard, TenantGuard, PermissionGuard, StoreAccessGuard)
+@Controller({ version: '1', path: 'stores/:storeId/shipping-companies' })
 export class ShippingCompaniesController {
   constructor(private readonly companiesService: ShippingCompaniesService) {}
 
   @Get()
   @RequirePermissions(Permissions.SHIPPING_READ)
-  list(@CurrentTenant() tenantId: string) {
-    return this.companiesService.listCompanies(tenantId);
+  list(
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+  ) {
+    return this.companiesService.listCompanies(tenantId, storeId);
   }
 
   @Get(':id')
   @RequirePermissions(Permissions.SHIPPING_READ)
-  get(@CurrentTenant() tenantId: string, @Param('id') id: string) {
-    return this.companiesService.getCompany(tenantId, id);
+  get(
+    @CurrentTenant() tenantId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.companiesService.getCompany(tenantId, storeId, id);
   }
 
   @Post()
@@ -33,9 +41,10 @@ export class ShippingCompaniesController {
   create(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Body() dto: CreateCompanyDto
   ) {
-    return this.companiesService.createCompany(tenantId, userId, dto);
+    return this.companiesService.createCompany(tenantId, storeId, userId, dto);
   }
 
   @Patch(':id')
@@ -43,10 +52,11 @@ export class ShippingCompaniesController {
   update(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateCompanyDto
   ) {
-    return this.companiesService.updateCompany(tenantId, userId, id, dto);
+    return this.companiesService.updateCompany(tenantId, storeId, userId, id, dto);
   }
 
   @Delete(':id')
@@ -54,8 +64,9 @@ export class ShippingCompaniesController {
   delete(
     @CurrentTenant() tenantId: string,
     @CurrentUser('userId') userId: string,
-    @Param('id') id: string
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('id', new ParseUUIDPipe()) id: string
   ) {
-    return this.companiesService.deleteCompany(tenantId, userId, id);
+    return this.companiesService.deleteCompany(tenantId, storeId, userId, id);
   }
 }

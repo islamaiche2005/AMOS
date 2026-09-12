@@ -22,10 +22,8 @@ import { WebhookService } from "./webhooks/webhook.service";
 import { RetryEngineService } from "./retry-engine.service";
 import { RetryEngineProcessor } from "./retry-engine.processor";
 import { BullModule } from "@nestjs/bullmq";
-import { ProviderConfigurationResolver } from "./provider-configuration.resolver";
 import { ShippingManager } from "./shipping.manager";
 import { ShipmentsService } from "./shipments.service";
-import { ShipmentsController } from "./shipments.controller";
 import { ShippingCompaniesService } from "./shipping-companies.service";
 import { ShippingCompaniesController } from "./shipping-companies.controller";
 import { ShippingRatesService } from "./shipping-rates.service";
@@ -46,7 +44,6 @@ import { ShipmentHandoffService } from "./shipment-handoff.service";
     }),
   ],
   controllers: [
-    ShipmentsController, 
     ShipmentOperationsController,
     WebhookController,
     ShippingCompaniesController,
@@ -83,7 +80,6 @@ import { ShipmentHandoffService } from "./shipment-handoff.service";
       ],
     },
     ShippingProviderRegistry,
-    ProviderConfigurationResolver,
     ShippingManager,
     ShipmentsService,
     ShipmentHandoffService,

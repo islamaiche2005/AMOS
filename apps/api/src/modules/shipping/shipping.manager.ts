@@ -1,47 +1,26 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { ShippingProviderRegistry } from './shipping-provider.registry';
-import { 
-  CreateShipmentPayload, 
-  ShipmentTrackingInfo, 
+import {
+  CreateShipmentPayload,
+  ShipmentTrackingInfo,
   ShipmentDetails,
-  ProviderHealthCheck
+  ProviderHealthCheck,
 } from './interfaces/shipping-provider.interface';
 import {
   NormalizedCourierShipmentRequest,
   ShippingProviderContext,
 } from './interfaces/shipping-provider.interface';
-import { ProviderConfigurationResolver } from './provider-configuration.resolver';
 
 @Injectable()
 export class ShippingManager {
-  private readonly logger = new Logger(ShippingManager.name);
-
-  constructor(
-    private readonly registry: ShippingProviderRegistry,
-    private readonly configResolver: ProviderConfigurationResolver,
-  ) {}
-
-  private async getProviderAndContext(tenantId: string, requestedCompanyId?: string) {
-    const companyId = requestedCompanyId || 'MOCK';
-    const context = await this.configResolver.buildContext(tenantId, companyId);
-    
-    // context.credentials.engineId comes from the resolver if it's a real company
-    const providerId = context.credentials.engineId || companyId;
-    const provider = this.registry.getProvider(providerId);
-    
-    return { provider, context };
-  }
+  constructor(private readonly registry: ShippingProviderRegistry) {}
 
   async createShipment(
-    tenantId: string, 
-    requestedProviderId: string | undefined, 
-    payload: CreateShipmentPayload
+    _tenantId: string,
+    _requestedProviderId: string | undefined,
+    _payload: CreateShipmentPayload,
   ): Promise<{ providerId: string; trackingInfo: ShipmentTrackingInfo }> {
-    const { provider, context } = await this.getProviderAndContext(tenantId, requestedProviderId);
-    this.logger.log(`Dispatching createShipment to provider: ${provider.providerId}`);
-    
-    const trackingInfo = await provider.createShipment(context, payload);
-    return { providerId: provider.providerId, trackingInfo };
+    throw this.explicitContextRequired();
   }
 
   async validateConfiguration(
@@ -85,38 +64,25 @@ export class ShippingManager {
     return this.registry.hasProvider(providerId);
   }
 
-  async trackShipment(tenantId: string, providerId: string, trackingNumber: string): Promise<ShipmentDetails> {
-    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
-    
-    if (!provider.capabilities.tracking) {
-      throw new BadRequestException(`Provider ${provider.providerId} does not support real-time tracking`);
-    }
-
-    return provider.trackShipment(context, trackingNumber);
+  async trackShipment(_tenantId: string, _providerId: string, _trackingNumber: string): Promise<ShipmentDetails> {
+    throw this.explicitContextRequired();
   }
 
-  async syncShipment(tenantId: string, providerId: string, trackingNumber: string): Promise<string> {
-    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
-    
-    if (!provider.capabilities.tracking) {
-      throw new BadRequestException(`Provider ${provider.providerId} does not support status synchronization`);
-    }
-
-    return provider.syncShipment(context, trackingNumber);
+  async syncShipment(_tenantId: string, _providerId: string, _trackingNumber: string): Promise<string> {
+    throw this.explicitContextRequired();
   }
 
-  async cancelShipment(tenantId: string, providerId: string, trackingNumber: string): Promise<boolean> {
-    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
-    
-    if (!provider.capabilities.cancellation) {
-      throw new BadRequestException(`Provider ${provider.providerId} does not support shipment cancellation`);
-    }
-
-    return provider.cancelShipment(context, trackingNumber);
+  async cancelShipment(_tenantId: string, _providerId: string, _trackingNumber: string): Promise<boolean> {
+    throw this.explicitContextRequired();
   }
 
-  async getProviderHealth(tenantId: string, providerId: string): Promise<ProviderHealthCheck> {
-    const { provider, context } = await this.getProviderAndContext(tenantId, providerId);
-    return provider.healthCheck(context);
+  async getProviderHealth(_tenantId: string, _providerId: string): Promise<ProviderHealthCheck> {
+    throw this.explicitContextRequired();
+  }
+
+  private explicitContextRequired() {
+    return new BadRequestException(
+      'Explicit Store, Warehouse, CourierAccount, and provider context is required',
+    );
   }
 }
