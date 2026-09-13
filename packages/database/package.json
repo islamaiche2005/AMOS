@@ -17,6 +17,7 @@
     "migrate:deploy": "npx prisma migrate deploy",
     "migrate:reset": "npx prisma migrate reset",
     "seed": "npx ts-node prisma/seed.ts",
+    "seed:wilayas": "npx ts-node prisma/reconcile-wilayas.ts",
     "studio": "npx prisma studio",
     "build": "npx tsc",
     "clean": "rm -rf dist node_modules"

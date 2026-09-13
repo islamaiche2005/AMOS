@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { reconcileWilayas } from './wilaya-seed';
 
 const prisma = new PrismaClient();
 
@@ -9,24 +10,7 @@ async function main() {
   // 1. Core Plans (Skipped due to Phase 21 schema changes)
 
   // 2. Default Wilayas
-  const wilayasData = [
-    { code: 1, nameAr: 'أدرار', nameFr: 'Adrar', nameEn: 'Adrar' },
-    { code: 2, nameAr: 'الشلف', nameFr: 'Chlef', nameEn: 'Chlef' },
-    { code: 3, nameAr: 'الأغواط', nameFr: 'Laghouat', nameEn: 'Laghouat' },
-    { code: 4, nameAr: 'أم البواقي', nameFr: 'Oum El Bouaghi', nameEn: 'Oum El Bouaghi' },
-    { code: 5, nameAr: 'باتنة', nameFr: 'Batna', nameEn: 'Batna' },
-    { code: 6, nameAr: 'بجاية', nameFr: 'Béjaïa', nameEn: 'Béjaïa' },
-    { code: 16, nameAr: 'الجزائر', nameFr: 'Alger', nameEn: 'Algiers' },
-    { code: 31, nameAr: 'وهران', nameFr: 'Oran', nameEn: 'Oran' },
-  ];
-
-  for (const w of wilayasData) {
-    await prisma.wilaya.upsert({
-      where: { code: w.code },
-      update: {},
-      create: w,
-    });
-  }
+  await reconcileWilayas(prisma);
 
   // 3. System Permissions
   const permissionsData = [
