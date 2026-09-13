@@ -18,6 +18,8 @@
     "migrate:reset": "npx prisma migrate reset",
     "seed": "npx ts-node prisma/seed.ts",
     "seed:wilayas": "npx ts-node prisma/reconcile-wilayas.ts",
+    "seed:communes:dry-run": "npx ts-node prisma/reconcile-communes.ts --dry-run",
+    "seed:communes": "npx ts-node prisma/reconcile-communes.ts",
     "studio": "npx prisma studio",
     "build": "npx tsc",
     "clean": "rm -rf dist node_modules"
