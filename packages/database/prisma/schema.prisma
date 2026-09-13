@@ -256,8 +256,8 @@ model PlanFeature {
 }
 
 model Wilaya {
-  id                   String                @id @default(uuid())
-  code                 Int                   @unique
+  id                   String                  @id @default(uuid())
+  code                 Int                     @unique
   nameAr               String
   nameFr               String
   nameEn               String
@@ -265,8 +265,11 @@ model Wilaya {
   shippingPricingRules ShippingPricingRule[]
   customerAddresses    CustomerAddress[]
   orderAddresses       OrderAddress[]
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
+  communes             Commune[]               @relation("WilayaCommunes")
+  providerMappings     ProviderWilayaMapping[] @relation("ProviderWilayaMappings")
+  pickupPoints         PickupPoint[]           @relation("PickupPointWilaya")
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
 
   @@map("wilayas")
 }
@@ -442,9 +445,9 @@ model StoreShippingProvider {
   isDefault   Boolean @default(false)
   settings    Json? // For non-secret configuration only. Secrets require future credentialReference.
 
-  rates                ShippingRate[]
-  pricingRules         ShippingPricingRule[]
-  orders               Order[]
+  rates        ShippingRate[]
+  pricingRules ShippingPricingRule[]
+  orders       Order[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -946,8 +949,8 @@ model Product {
   tags        ProductTag[]
   variants    ProductVariant[]
 
-  featuredMediaId String?
-  featuredMedia   Media?         @relation("ProductFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
+  featuredMediaId      String?
+  featuredMedia        Media?                @relation("ProductFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
   productMedia         ProductMedia[]
   images               ProductImage[]
   orderItems           OrderItem[]
@@ -996,12 +999,12 @@ model ProductVariant {
   tenantId  String
   tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
-  attributeValues     VariantAttributeValue[]
-  images              ProductImage[]
-  inventory           Inventory[]
-  orderItems          OrderItem[]
-  shipmentItems       ShipmentItem[]
-  returnItems         OrderReturnItem[]
+  attributeValues      VariantAttributeValue[]
+  images               ProductImage[]
+  inventory            Inventory[]
+  orderItems           OrderItem[]
+  shipmentItems        ShipmentItem[]
+  returnItems          OrderReturnItem[]
   shippingPricingRules ShippingPricingRule[]
 
   createdAt          DateTime            @default(now())
@@ -1790,10 +1793,10 @@ model Shipment {
   warehouseId String
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
 
-  providerId       String?
-  provider         ShipmentProvider? @relation(fields: [providerId], references: [id])
-  courierAccountId String?
-  courierAccount   CourierAccount?   @relation(fields: [courierAccountId], references: [id])
+  providerId         String?
+  provider           ShipmentProvider? @relation(fields: [providerId], references: [id])
+  courierAccountId   String?
+  courierAccount     CourierAccount?   @relation(fields: [courierAccountId], references: [id])
   providerShipmentId String?
 
   status              ShipmentStatus @default(CREATED)
@@ -2012,12 +2015,12 @@ model ShippingPricingRule {
   storeShippingProvider   StoreShippingProvider?       @relation(fields: [storeShippingProviderId], references: [id], onDelete: Cascade)
 
   // Pricing
-  basePrice     Decimal @default(0) @db.Decimal(10, 2)
-  codFee        Decimal @default(0) @db.Decimal(10, 2)
-  insuranceFee  Decimal @default(0) @db.Decimal(10, 2)
-  surcharge     Decimal @default(0) @db.Decimal(10, 2)
-  fuelSurcharge Decimal @default(0) @db.Decimal(10, 2)
-  remoteAreaFee Decimal @default(0) @db.Decimal(10, 2)
+  basePrice      Decimal @default(0) @db.Decimal(10, 2)
+  codFee         Decimal @default(0) @db.Decimal(10, 2)
+  insuranceFee   Decimal @default(0) @db.Decimal(10, 2)
+  surcharge      Decimal @default(0) @db.Decimal(10, 2)
+  fuelSurcharge  Decimal @default(0) @db.Decimal(10, 2)
+  remoteAreaFee  Decimal @default(0) @db.Decimal(10, 2)
   currency       String  @default("DZD")
   isFreeShipping Boolean @default(false)
 
@@ -2075,12 +2078,13 @@ model ShipmentProvider {
   documentationUrl String?
   enabled          Boolean @default(true)
 
-  capabilities ProviderCapability?
-  accounts     CourierAccount[]
-  shipments    Shipment[]
-  syncJobs     ShipmentSyncJob[]
-  webhookLogs  WebhookDeliveryLog[]
-  pickupPoints PickupPoint[]
+  capabilities   ProviderCapability?
+  accounts       CourierAccount[]
+  shipments      Shipment[]
+  syncJobs       ShipmentSyncJob[]
+  webhookLogs    WebhookDeliveryLog[]
+  pickupPoints   PickupPoint[]
+  wilayaMappings ProviderWilayaMapping[] @relation("ShipmentProviderWilayaMappings")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2306,6 +2310,11 @@ model PickupPoint {
   providerId String
   provider   ShipmentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
 
+  wilayaId   String?
+  wilayaRef  Wilaya?  @relation("PickupPointWilaya", fields: [wilayaId], references: [id], onDelete: Restrict)
+  communeId  String?
+  communeRef Commune? @relation("PickupPointCommune", fields: [communeId], references: [id], onDelete: Restrict)
+
   code    String
   name    String
   wilaya  String
@@ -2314,13 +2323,85 @@ model PickupPoint {
   lat     Decimal? @db.Decimal(10, 7)
   lng     Decimal? @db.Decimal(10, 7)
 
-  isActive Boolean @default(true)
+  isActive      Boolean   @default(true)
+  source        String?
+  sourceVersion String?
+  verifiedAt    DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([providerId, code])
+  @@index([providerId, wilayaId, isActive])
+  @@index([providerId, communeId, isActive])
   @@map("pickup_points")
+}
+
+model Commune {
+  id            String   @id @default(uuid())
+  wilayaId      String
+  wilaya        Wilaya   @relation("WilayaCommunes", fields: [wilayaId], references: [id], onDelete: Restrict)
+  code          String
+  nameAr        String
+  nameFr        String
+  nameEn        String?
+  source        String
+  sourceVersion String
+  verifiedAt    DateTime
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  providerMappings ProviderCommuneMapping[]
+  pickupPoints     PickupPoint[]            @relation("PickupPointCommune")
+
+  @@unique([wilayaId, code])
+  @@index([wilayaId, isActive])
+  @@map("communes")
+}
+
+model ProviderWilayaMapping {
+  id               String           @id @default(uuid())
+  providerId       String
+  provider         ShipmentProvider @relation("ShipmentProviderWilayaMappings", fields: [providerId], references: [id], onDelete: Restrict)
+  wilayaId         String
+  wilaya           Wilaya           @relation("ProviderWilayaMappings", fields: [wilayaId], references: [id], onDelete: Restrict)
+  providerWilayaId String
+  source           String
+  sourceVersion    String
+  verifiedAt       DateTime
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  communeMappings ProviderCommuneMapping[]
+
+  @@unique([providerId, wilayaId])
+  @@unique([providerId, providerWilayaId])
+  @@index([providerId, isActive])
+  @@index([wilayaId, isActive])
+  @@map("provider_wilaya_mappings")
+}
+
+model ProviderCommuneMapping {
+  id                      String                @id @default(uuid())
+  providerWilayaMappingId String
+  providerWilayaMapping   ProviderWilayaMapping @relation(fields: [providerWilayaMappingId], references: [id], onDelete: Restrict)
+  communeId               String
+  commune                 Commune               @relation(fields: [communeId], references: [id], onDelete: Restrict)
+  providerCommuneId       String
+  source                  String
+  sourceVersion           String
+  verifiedAt              DateTime
+  isActive                Boolean               @default(true)
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+
+  @@unique([providerWilayaMappingId, communeId])
+  @@unique([providerWilayaMappingId, providerCommuneId])
+  @@index([providerWilayaMappingId, isActive])
+  @@index([communeId, isActive])
+  @@map("provider_commune_mappings")
 }
 
 model RetryQueue {

@@ -39,6 +39,11 @@ import {
   CourierProvidersController,
 } from "./courier-accounts.controller";
 import { CourierAccountsService } from "./courier-accounts.service";
+import {
+  CommunesController,
+  PlatformLocationReferenceController,
+} from "./provider-location-reference.controller";
+import { ProviderLocationReferenceService } from "./provider-location-reference.service";
 
 @Module({
   imports: [
@@ -52,6 +57,8 @@ import { CourierAccountsService } from "./courier-accounts.service";
     ShipmentOperationsController,
     CourierAccountsController,
     CourierProvidersController,
+    CommunesController,
+    PlatformLocationReferenceController,
     WebhookController,
     ShippingCompaniesController,
     ShippingRatesController,
@@ -91,6 +98,7 @@ import { CourierAccountsService } from "./courier-accounts.service";
     ShipmentsService,
     ShipmentHandoffService,
     CourierAccountsService,
+    ProviderLocationReferenceService,
     WebhookService,
     RetryEngineService,
     RetryEngineProcessor,
